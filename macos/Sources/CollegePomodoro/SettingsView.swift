@@ -491,7 +491,7 @@ struct AboutTab: View {
             Divider()
             row("OS build", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString) · \(machine())")
             Divider()
-            row("Updates", "Updates ship as a new app package; install it over this one. Your data is kept.")
+            UpdateRow(updater: model.updater)
             Divider()
             row("Data folder", Store.defaultURL.deletingLastPathComponent().path)
         }
@@ -518,5 +518,23 @@ struct AboutTab: View {
         #else
         return "Intel"
         #endif
+    }
+}
+
+struct UpdateRow: View {
+    @ObservedObject var updater: Updater
+    @Environment(\.md) var md
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Updates").frame(width: 120, alignment: .leading)
+            Text(updater.status).foregroundStyle(md.onSurfaceVariant).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            if updater.available != nil {
+                PillButton(title: updater.busy ? "Updating…" : "Update & restart", icon: "arrow.down.circle") { Task { await updater.install() } }
+                    .disabled(updater.busy)
+            }
+            PillButton(title: "Check update", icon: "arrow.triangle.2.circlepath", kind: .tonal) { Task { await updater.check(manual: true) } }
+                .disabled(updater.busy)
+        }.padding(.vertical, 7)
     }
 }

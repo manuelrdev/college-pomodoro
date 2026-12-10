@@ -24,6 +24,7 @@ final class AppModel: ObservableObject {
     let store: Store
     let sync: SyncService
     let audio = AudioEngine()
+    let updater = Updater()
 
     @Published var lib = Library()
     @Published var selection = "today"
@@ -72,6 +73,9 @@ final class AppModel: ObservableObject {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
         audio.setNoise("none", volume: 0)
+        Task { [weak self] in
+            await self?.updater.check(manual: false) { msg in self?.banner = msg }
+        }
     }
 
     private func handle(_ e: SyncEvent) {

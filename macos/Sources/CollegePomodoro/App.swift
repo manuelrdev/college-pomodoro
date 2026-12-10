@@ -38,6 +38,7 @@ struct CollegePomodoroApp: App {
                 Button("Today") { model.selection = "today" }.keyboardShortcut("1")
                 Button("Calendar") { model.selection = "calendar" }.keyboardShortcut("2")
                 Button("Focus Timer") { model.selection = "focus" }.keyboardShortcut("3")
+                Button("Check for Update…") { model.showSettings = true; model.settingsTab = "about"; Task { await model.updater.check(manual: true) } }
                 Button("Sync Now") { Task { await model.sync.syncAll() } }.keyboardShortcut("s", modifiers: [.command, .shift])
             }
         }

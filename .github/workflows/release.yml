@@ -1,0 +1,52 @@
+# Push a tag like v1.0.1 (scripts/release.sh does it) to build both apps and publish
+# one GitHub release with CollegePomodoro-windows-x64.exe, CollegePomodoro-macos.zip
+# and SHA256SUMS.txt. The apps' "Check update" button installs from that release.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check tag matches Cargo.toml version
+        shell: bash
+        run: |
+          v=$(grep '^version' windows/Cargo.toml | head -1 | cut -d'"' -f2)
+          test "v$v" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} != Cargo version $v"; exit 1; }
+      - run: cargo test --release --lib
+        working-directory: windows
+      - run: cargo build --release
+        working-directory: windows
+      - shell: bash
+        run: cp windows/target/release/college-pomodoro.exe CollegePomodoro-windows-x64.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: CollegePomodoro-windows-x64.exe }
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+        working-directory: macos
+      - run: ./scripts/make-app.sh
+        working-directory: macos
+      - run: ditto -c -k --keepParent "macos/dist/College Pomodoro.app" CollegePomodoro-macos.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: CollegePomodoro-macos.zip }
+  publish:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - run: cd dist && sha256sum CollegePomodoro-windows-x64.exe CollegePomodoro-macos.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=$(awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## "v"( |$)" {f=1; next} /^## / {f=0} f' docs/CHANGELOG.md)
+          gh release create "$GITHUB_REF_NAME" dist/* --title "College Pomodoro ${GITHUB_REF_NAME#v}" --notes "${notes:-See the commit history.}"

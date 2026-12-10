@@ -1,5 +1,7 @@
 # College Pomodoro & Semester Study Planner
 
+**Download:** https://manuelrdev.github.io/college-pomodoro/ (Windows and Mac tabs)
+
 Two native apps that share one data contract and sync over Wi‑Fi with a pairing code:
 
 | | macOS | Windows |
@@ -67,5 +69,11 @@ This produces `macos/dist/College Pomodoro.app`, a universal (Apple Silicon and 
 
 - Custom backgrounds stay on the computer where you add them. Built-in scenes and every other setting sync.
 - Sync is local network only. Devices catch up the next time they see each other.
-- Updates: install a newer build over the old one. Your data folder is kept.
+- Updates: **Settings → About → Check update** asks GitHub for the latest release; **Update & restart** downloads it, checks it against `SHA256SUMS.txt`, replaces the app and reopens it. Your data folder is kept. The apps also check quietly at launch.
+
+## Releasing a new version
+
+1. Add a `## <version>` section to `docs/CHANGELOG.md`.
+2. Run `scripts/release.sh <version>` (for example `scripts/release.sh 1.0.1`).
+3. GitHub Actions (`.github/workflows/release.yml`) builds and tests both apps and publishes the release. Each app's Check update button then offers it.
 - The "Group" toggle exists in Settings but has no feature behind it yet (the spec doesn't define one).

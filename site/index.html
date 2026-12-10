@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>College Pomodoro — Download</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --bg: #0f1414; --surface: #1b2121; --surface-high: #252b2b; --on: #dee4e3; --muted: #bec8c7;
+    --primary: #6bd7da; --on-primary: #003738; --tonal: #324b4b; --on-tonal: #cce8e7; --outline: #3f4948;
+  }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #f4fbfa; --surface: #e9efee; --surface-high: #e3e9e8; --on: #161d1d; --muted: #3f4948;
+      --primary: #00696c; --on-primary: #ffffff; --tonal: #cce8e7; --on-tonal: #051f20; --outline: #bec8c7; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--on); font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 24px 80px; }
+  header { display: flex; gap: 18px; align-items: center; margin-bottom: 28px; }
+  header img { width: 72px; height: 72px; }
+  h1 { font-size: 30px; margin: 0; font-weight: 600; }
+  header p { margin: 2px 0 0; color: var(--muted); }
+  .tabs { display: inline-flex; border: 1px solid var(--outline); border-radius: 9999px; overflow: hidden; margin-bottom: 18px; }
+  .tabs button { all: unset; cursor: pointer; padding: 9px 22px; font-weight: 500; color: var(--on); }
+  .tabs button + button { border-left: 1px solid var(--outline); }
+  .tabs button[aria-selected="true"] { background: var(--tonal); color: var(--on-tonal); }
+  .tabs button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+  .panel { background: var(--surface); border-radius: 24px; padding: 28px; }
+  .panel[hidden] { display: none; }
+  .panel h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; }
+  .meta { color: var(--muted); margin: 0 0 20px; }
+  .dl { display: inline-flex; align-items: center; gap: 10px; background: var(--primary); color: var(--on-primary);
+        text-decoration: none; font-weight: 600; padding: 13px 26px; border-radius: 9999px; }
+  .dl:hover { filter: brightness(1.08); }
+  ol { padding-left: 20px; margin: 22px 0 0; }
+  li { margin: 6px 0; }
+  code { background: var(--surface-high); padding: 1px 6px; border-radius: 6px; font-size: 13px; }
+  .note { margin-top: 18px; padding: 14px 16px; background: var(--surface-high); border-radius: 12px; color: var(--muted); font-size: 14px; }
+  footer { margin-top: 28px; color: var(--muted); font-size: 13px; }
+  footer a, .panel a:not(.dl) { color: var(--primary); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="icon.png" alt="">
+    <div>
+      <h1>College Pomodoro</h1>
+      <p>Semester study planner and focus timer. Your Mac and Windows PC sync over Wi‑Fi with a pairing code.</p>
+    </div>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Choose your computer">
+    <button role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="true">Windows</button>
+    <button role="tab" id="tab-mac" aria-controls="panel-mac" aria-selected="false" tabindex="-1">Mac</button>
+  </div>
+
+  <section class="panel" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows">
+    <h2>College Pomodoro for Windows</h2>
+    <p class="meta"><span class="ver">Latest version</span> · Windows 10 and 11 (64-bit)</p>
+    <a class="dl" href="https://github.com/manuelrdev/college-pomodoro/releases/latest/download/CollegePomodoro-windows-x64.exe">Download for Windows</a>
+    <ol>
+      <li>Save <code>CollegePomodoro-windows-x64.exe</code> in a folder you keep, for example <code>Documents\College Pomodoro</code>, and open it.</li>
+      <li>The app isn't signed with a paid certificate, so SmartScreen may warn the first time: choose <b>More info → Run anyway</b>.</li>
+      <li>When Windows Firewall asks, allow <b>private networks</b> so it can sync with your Mac.</li>
+    </ol>
+    <div class="note">To update later: open <b>Settings → About → Check update</b>, then <b>Update &amp; restart</b>. Your tasks and settings are kept.</div>
+  </section>
+
+  <section class="panel" role="tabpanel" id="panel-mac" aria-labelledby="tab-mac" hidden>
+    <h2>College Pomodoro for Mac</h2>
+    <p class="meta"><span class="ver">Latest version</span> · macOS 14 or later · Apple Silicon and Intel</p>
+    <a class="dl" href="https://github.com/manuelrdev/college-pomodoro/releases/latest/download/CollegePomodoro-macos.zip">Download for Mac</a>
+    <ol>
+      <li>Open the downloaded zip and drag <b>College Pomodoro</b> into your <b>Applications</b> folder.</li>
+      <li>The app isn't notarized, so the first time <b>right-click it → Open</b>, then confirm. (Or allow it in System Settings → Privacy &amp; Security.)</li>
+      <li>Allow <b>Local Network</b> access when asked so it can sync with your Windows PC.</li>
+    </ol>
+    <div class="note">To update later: open <b>Settings → About → Check update</b>, then <b>Update &amp; restart</b>. Your tasks and settings are kept.</div>
+  </section>
+
+  <footer>
+    <span id="released"></span>
+    <a href="https://github.com/manuelrdev/college-pomodoro/releases">All releases</a> ·
+    <a href="https://github.com/manuelrdev/college-pomodoro">Source code</a>
+  </footer>
+</main>
+<script>
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  function select(tab) {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', on);
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    tab.focus();
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => select(t));
+    t.addEventListener('keydown', e => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') select(tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]);
+    });
+  });
+  // Open the tab that matches this computer.
+  if (/Mac/i.test(navigator.platform || navigator.userAgent)) select(document.getElementById('tab-mac'));
+  // Show the latest version number.
+  fetch('https://api.github.com/repos/manuelrdev/college-pomodoro/releases/latest')
+    .then(r => r.ok ? r.json() : null)
+    .then(r => {
+      if (!r) return;
+      document.querySelectorAll('.ver').forEach(e => e.textContent = 'Version ' + r.tag_name.replace(/^v/, ''));
+      document.getElementById('released').textContent = 'Released ' + new Date(r.published_at).toLocaleDateString() + ' · ';
+    })
+    .catch(() => {});
+</script>
+</body>
+</html>

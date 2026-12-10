@@ -124,6 +124,7 @@ struct App {
     banner_until: Option<Instant>,
     system_dark: bool,
     pair_open: bool,
+    update: Option<pomodoro_core::updater::Release>,
 }
 
 impl App {
@@ -937,6 +938,44 @@ impl App {
     }
 }
 
+/// Ask GitHub for a newer release. `manual` shows "up to date" / errors; the launch check stays quiet.
+fn check_update(manual: bool) {
+    with_app(|a| {
+        a.ui().set_update_busy(true);
+        if manual {
+            a.ui().set_update_status(ss("Checking GitHub for updates…"));
+        }
+    });
+    std::thread::spawn(move || {
+        let r = pomodoro_core::updater::check(env!("CARGO_PKG_VERSION"), pomodoro_core::updater::WINDOWS_ASSET);
+        let _ = slint::invoke_from_event_loop(move || {
+            with_app(|a| {
+                let ui = a.ui();
+                ui.set_update_busy(false);
+                match r {
+                    Ok(Some(rel)) => {
+                        ui.set_update_available(true);
+                        ui.set_update_status(ss(format!("Version {} is available (you have {}).", rel.version, env!("CARGO_PKG_VERSION"))));
+                        if !manual {
+                            a.banner(&format!("College Pomodoro {} is available — Settings → About → Update & restart.", rel.version));
+                        }
+                        a.update = Some(rel);
+                    }
+                    Ok(None) => {
+                        ui.set_update_available(false);
+                        ui.set_update_status(ss(format!("You're up to date (version {}).", env!("CARGO_PKG_VERSION"))));
+                    }
+                    Err(e) => {
+                        if manual {
+                            ui.set_update_status(ss(e));
+                        }
+                    }
+                }
+            });
+        });
+    });
+}
+
 fn rand_index(n: usize) -> usize {
     (rand::random::<u64>() as usize) % n.max(1)
 }
@@ -1096,6 +1135,7 @@ fn main() -> Result<(), slint::PlatformError> {
         banner_until: None,
         system_dark: ui.get_system_dark(),
         pair_open: false,
+        update: None,
     }));
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
     {
@@ -1115,6 +1155,8 @@ fn main() -> Result<(), slint::PlatformError> {
     }
     sync.start();
     tray_init();
+    pomodoro_core::updater::cleanup_old();
+    check_update(false);
 
     // ---------- callbacks ----------
     macro_rules! on {
@@ -1494,6 +1536,29 @@ fn main() -> Result<(), slint::PlatformError> {
         }
         a.after_write();
     });
+    ui.on_check_update(|| check_update(true));
+    on!(on_install_update, |a| {
+        let Some(rel) = a.update.clone() else { return };
+        if !cfg!(windows) {
+            a.ui().set_update_status(ss("Installing updates is only supported in the Windows build."));
+            return;
+        }
+        a.ui().set_update_busy(true);
+        a.ui().set_update_status(ss(format!("Downloading version {}…", rel.version)));
+        std::thread::spawn(move || {
+            let r = pomodoro_core::updater::install_windows(&rel);
+            let _ = slint::invoke_from_event_loop(move || match r {
+                Ok(()) => {
+                    // The new version is already starting; close this one.
+                    std::process::exit(0);
+                }
+                Err(e) => with_app(|a| {
+                    a.ui().set_update_busy(false);
+                    a.ui().set_update_status(ss(e));
+                }),
+            });
+        });
+    });
     on!(on_shortcut, |a, key: SharedString, ctrl: bool, shift: bool| {
         let ui = a.ui();
         match (key.as_str(), ctrl, shift) {
@@ -1506,6 +1571,7 @@ fn main() -> Result<(), slint::PlatformError> {
             ("3", true, _) => { a.view = "focus".into(); a.refresh(); }
             ("s" | "S", true, true) => { let s = a.sync.clone(); std::thread::spawn(move || { s.sync_all(); }); }
             (",", true, _) => { ui.set_show_settings(true); a.refresh_settings(); }
+            ("u" | "U", true, false) => check_update(true),
             ("F11", _, _) => { let w = ui.window(); w.set_fullscreen(!w.is_fullscreen()); }
             _ => {}
         }

@@ -7,3 +7,4 @@ pub mod store;
 pub mod sync;
 pub mod theme;
 pub mod views;
+pub mod updater;

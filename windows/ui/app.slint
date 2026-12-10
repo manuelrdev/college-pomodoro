@@ -274,6 +274,11 @@ export component AppWindow inherits Window {
     in property <string> about-data;
     in-out property <bool> show-delete-confirm;
     in-out property <string> delete-typed;
+    in property <string> update-status: "Your data is kept when the app updates.";
+    in property <bool> update-available;
+    in property <bool> update-busy;
+    callback check-update();
+    callback install-update();
     callback set-bool(string, bool);
     callback set-index(string, int);
     callback set-float(string, float);
@@ -1084,8 +1089,11 @@ export component AppWindow inherits Window {
                                 Divider { }
                                 HorizontalLayout { padding-top: 7px; padding-bottom: 7px; Text { text: "OS build"; width: 120px; color: Theme.md.on-surface; } Text { text: about-os; color: Theme.md.on-surface-variant; } }
                                 Divider { }
-                                HorizontalLayout { padding-top: 7px; padding-bottom: 7px; Text { text: "Updates"; width: 120px; color: Theme.md.on-surface; }
-                                    Text { text: "Updates ship as a new installer; run it over this one. Your data is kept."; color: Theme.md.on-surface-variant; wrap: word-wrap; horizontal-stretch: 1; } }
+                                HorizontalLayout { padding-top: 7px; padding-bottom: 7px; spacing: 8px;
+                                    Text { text: "Updates"; width: 120px; color: Theme.md.on-surface; vertical-alignment: center; }
+                                    Text { text: update-status; color: Theme.md.on-surface-variant; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+                                    if update-available: PillButton { text: update-busy ? "Updating…" : "Update & restart"; enabled: !update-busy; has-icon: true; icon: Icons.save; clicked => { root.install-update(); } }
+                                    PillButton { text: "Check update"; kind: 1; enabled: !update-busy; has-icon: true; icon: Icons.sync; clicked => { root.check-update(); } } }
                                 Divider { }
                                 HorizontalLayout { padding-top: 7px; padding-bottom: 7px; Text { text: "Data folder"; width: 120px; color: Theme.md.on-surface; }
                                     Text { text: about-data; color: Theme.md.on-surface-variant; wrap: word-wrap; horizontal-stretch: 1; } }
