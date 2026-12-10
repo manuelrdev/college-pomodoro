@@ -206,7 +206,10 @@ struct Avatar: View {
             if let data = Data(base64Encoded: profile.avatarJpegB64), let img = NSImage(data: data) {
                 Image(nsImage: img).resizable().scaledToFill()
             } else {
-                Text(String((profile.username.isEmpty ? "C" : profile.username).prefix(1)).uppercased())
+                Group {
+                    if profile.username.trimmingCharacters(in: .whitespaces).isEmpty { Image(systemName: "person.fill") }
+                    else { Text(String(profile.username.trimmingCharacters(in: .whitespaces).prefix(1)).uppercased()) }
+                }
                     .font(.system(size: size * 0.45, weight: .semibold))
                     .foregroundStyle(md.onPrimaryContainer)
                     .frame(maxWidth: .infinity, maxHeight: .infinity).background(md.primaryContainer)

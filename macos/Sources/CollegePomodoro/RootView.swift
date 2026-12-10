@@ -7,15 +7,26 @@ struct RootView: View {
 
     var body: some View {
         let md = model.colors
-        VStack(spacing: 0) {
-            TopBar()
-            HStack(spacing: 0) {
-                SidebarView().frame(width: 272)
-                ZStack(alignment: .bottom) {
-                    content
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if model.selection != "focus" && (model.status != .idle || model.activeTaskId != nil) {
-                        FloatingTimerPill().padding(.bottom, 20).transition(.move(edge: .bottom).combined(with: .opacity))
+        Group {
+            if model.lib.profile.username.trimmingCharacters(in: .whitespaces).isEmpty {
+                OnboardingView()
+            } else {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        Color.clear.frame(height: 40) // macOS traffic lights
+                        SidebarProfileButton().padding(.horizontal, 12).padding(.bottom, 4)
+                        SidebarView()
+                    }
+                    .frame(width: 272).background(md.surfaceLow)
+                    VStack(spacing: 0) {
+                        TopBar()
+                        ZStack(alignment: .bottom) {
+                            content
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            if model.selection != "focus" && (model.status != .idle || model.activeTaskId != nil) {
+                                FloatingTimerPill().padding(.bottom, 20).transition(.move(edge: .bottom).combined(with: .opacity))
+                            }
+                        }
                     }
                 }
             }
@@ -26,6 +37,9 @@ struct RootView: View {
         .tint(md.primary)
         .onAppear { model.systemDark = systemScheme == .dark }
         .onChange(of: systemScheme) { _, s in model.systemDark = s == .dark }
+        .sheet(isPresented: $model.showProfile) {
+            ProfileView().environmentObject(model).environment(\.md, md)
+        }
         .sheet(isPresented: $model.showSettings) {
             SettingsView().environmentObject(model).environment(\.md, md)
         }
@@ -51,21 +65,17 @@ struct RootView: View {
     }
 }
 
-/// Top app bar: avatar + name on the left, ONLY the Settings gear on the right.
+/// Top bar over the content: only the Settings gear, on the right.
 struct TopBar: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.md) var md
     var body: some View {
-        HStack(spacing: 10) {
-            Color.clear.frame(width: 70) // macOS traffic lights live here
-            Avatar(profile: model.lib.profile, size: 28)
-            Text(model.lib.profile.username.isEmpty ? "College Pomodoro" : model.lib.profile.username)
-                .font(.system(size: 14, weight: .semibold)).foregroundStyle(md.onSurface)
+        HStack {
             Spacer()
             IconButton(icon: "gearshape", label: "Settings", size: 34) { model.showSettings = true }
         }
         .padding(.horizontal, 12).frame(height: 52)
-        .background(md.surfaceLow)
+        .background(md.background)
     }
 }
 

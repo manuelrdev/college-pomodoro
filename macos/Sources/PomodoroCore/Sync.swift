@@ -316,7 +316,7 @@ public final class SyncService: @unchecked Sendable {
         let h = try await c.recvJSON()
         if (h["type"] as? String) == "error" {
             throw SyncError((h["message"] as? String) == "pairing_closed"
-                ? "That device is not in pairing mode. Open Settings → General → Pair a device there first."
+                ? "That device is not in pairing mode. Click your name in the sidebar there, then Pair a device."
                 : "Pairing refused: \(h["message"] as? String ?? "unknown")")
         }
         let pkH = try b64(h, "public_key"), nonceH = try b64(h, "nonce")

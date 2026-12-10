@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+- New welcome screen on first launch: your name, high school or college student, degree name and an optional photo.
+- Your name and photo now sit at the top of the sidebar. Click them for your profile, account and pairing with your other computer.
+- The Settings gear on the right keeps all the other app settings.
+- The app now opens on the Calendar.
+- Mac: fixed the Focus Timer screen blocking clicks on the sidebar.
+- Windows: fixed the calendar squeezing all days into one column.
+
 ## 1.0.2
 - Mac: "Update & restart" now always restarts, even while Settings is open.
 

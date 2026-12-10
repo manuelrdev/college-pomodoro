@@ -600,9 +600,13 @@ impl App {
         let s = &d.settings;
 
         // shell
-        let name = if d.profile.username.is_empty() { "College Pomodoro".to_string() } else { d.profile.username.clone() };
-        ui.set_initial(ss(name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or("C".into())));
+        let name = d.profile.username.trim().to_string();
+        ui.set_needs_onboarding(name.is_empty());
+        ui.set_initial(ss(name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or("?".into())));
         ui.set_username(ss(&name));
+        ui.set_profile_subtitle(ss(d.profile.subtitle()));
+        ui.set_education(ss(if d.profile.education.is_empty() { "college" } else { d.profile.education.as_str() }));
+        ui.set_degree_name(ss(&d.profile.degree_name));
         let avatar = base64::engine::general_purpose::STANDARD
             .decode(&d.profile.avatar_jpeg_b64)
             .ok()
@@ -1117,7 +1121,7 @@ fn main() -> Result<(), slint::PlatformError> {
         sync: sync.clone(),
         audio: Audio::new(),
         data: Data::default(),
-        view: "today".into(),
+        view: "calendar".into(),
         search: String::new(),
         sort: 0,
         month: NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap(),
@@ -1445,12 +1449,30 @@ fn main() -> Result<(), slint::PlatformError> {
         a.put(PROFILE, "profile", &prof);
         a.after_write();
     });
-    on!(on_save_username, |a, name: SharedString| {
+    on!(on_save_profile, |a, name: SharedString, education: SharedString, degree: SharedString| {
+        if name.trim().is_empty() {
+            a.banner("Please enter your name.");
+            return;
+        }
+        let first_run = a.data.profile.username.trim().is_empty();
         let mut prof = a.data.profile.clone();
         prof.username = name.trim().to_string();
+        prof.education = education.to_string();
+        prof.degree_name = degree.trim().to_string();
         a.put(PROFILE, "profile", &prof);
+        if first_run {
+            a.view = "calendar".into();
+        }
         a.after_write();
-        a.banner("Username saved.");
+        if !first_run {
+            a.banner("Profile saved.");
+        }
+    });
+    on!(on_open_profile, |a| {
+        let ui = a.ui();
+        ui.set_profile_degree_draft(ss(&a.data.profile.degree_name));
+        ui.set_show_profile(true);
+        a.refresh_settings();
     });
     on!(on_delete_data, |a| {
         let _ = a.store.lock().unwrap().delete_study_data();
@@ -1609,7 +1631,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // Developer aid: CPOMO_SNAPSHOT_DIR=<dir> saves PNGs of each main screen, then quits.
     let _snap_timer = std::env::var("CPOMO_SNAPSHOT_DIR").ok().map(|dir| {
         let weak = ui.as_weak();
-        let steps = ["today", "calendar", "focus", "settings:1", "settings:4", "settings:2"];
+        let steps = ["calendar", "today", "focus", "profile", "settings:1", "settings:5"];
         let mut i = 0usize;
         let t = slint::Timer::default();
         t.start(slint::TimerMode::Repeated, Duration::from_millis(1500), move || {
@@ -1626,7 +1648,11 @@ fn main() -> Result<(), slint::PlatformError> {
             }
             let step = steps[i];
             with_app(|a| {
-                if let Some(tab) = step.strip_prefix("settings:") {
+                a.ui().set_show_profile(false);
+                if step == "profile" {
+                    a.ui().set_show_profile(true);
+                    a.refresh_settings();
+                } else if let Some(tab) = step.strip_prefix("settings:") {
                     a.ui().set_settings_tab(tab.parse().unwrap());
                     a.ui().set_show_settings(true);
                     a.refresh_settings();

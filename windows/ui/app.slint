@@ -138,10 +138,19 @@ export component AppWindow inherits Window {
 
     // ---------- shell ----------
     in property <string> username;
+    in property <string> profile-subtitle;
+    in property <string> education: "college";
+    in property <string> degree-name;
+    in property <bool> needs-onboarding;
+    in-out property <bool> show-profile;
+    callback save-profile(string, string, string);
+    in-out property <string> profile-degree-draft;
+    in-out property <string> onboarding-degree;
+    callback open-profile();
     in property <image> avatar;
     in property <bool> has-avatar;
     in property <string> initial: "C";
-    in-out property <string> view: "today";
+    in-out property <string> view: "calendar";
     in property <[NavItem]> nav;
     in property <string> banner;
     callback navigate(string);
@@ -244,7 +253,7 @@ export component AppWindow inherits Window {
 
     // ---------- settings ----------
     in-out property <bool> show-settings;
-    in-out property <int> settings-tab;
+    in-out property <int> settings-tab: 1;
     in property <SettingsData> st;
     in property <[string]> pomodoro-options;
     in property <[string]> short-options;
@@ -293,7 +302,6 @@ export component AppWindow inherits Window {
     callback unpair(string);
     callback upload-avatar();
     callback remove-avatar();
-    callback save-username(string);
     callback delete-data();
     callback export-backup();
     callback preview-alarm();
@@ -321,22 +329,39 @@ export component AppWindow inherits Window {
         return reject;
     }
     VerticalLayout {
-        // Top app bar: avatar + name, and ONLY the Settings gear on the right.
+        // Top row: the drawer's profile button (aligned with the sidebar) and ONLY the Settings gear on the right.
         Rectangle {
-            height: 52px;
-            background: Theme.md.surface-low;
+            height: 60px;
+            background: Theme.md.background;
             HorizontalLayout {
-                padding-left: 16px; padding-right: 12px; spacing: 10px;
                 Rectangle {
-                    width: 30px; height: 30px; y: (parent.height - self.height) / 2;
-                    border-radius: 15px; clip: true;
-                    background: Theme.md.primary-container;
-                    if has-avatar: Image { source: avatar; width: 30px; height: 30px; image-fit: cover; }
-                    if !has-avatar: Text { text: initial; color: Theme.md.on-primary-container; font-size: 14px; font-weight: 600; }
+                    width: 272px;
+                    background: Theme.md.surface-low;
+                    prof := Rectangle {
+                        x: 12px; width: parent.width - 24px; height: 48px; y: parent.height - self.height - 4px;
+                        border-radius: 14px;
+                        background: prof-ta.has-hover ? Theme.md.on-surface.with-alpha(0.06) : transparent;
+                        HorizontalLayout {
+                            padding-left: 8px; padding-right: 8px; spacing: 10px;
+                            Rectangle {
+                                width: 36px; height: 36px; y: (parent.height - self.height) / 2;
+                                border-radius: 18px; clip: true;
+                                background: Theme.md.primary-container;
+                                if has-avatar: Image { source: avatar; width: 36px; height: 36px; image-fit: cover; }
+                                if !has-avatar: Text { text: initial; color: Theme.md.on-primary-container; font-size: 16px; font-weight: 600; }
+                            }
+                            VerticalLayout {
+                                alignment: center; horizontal-stretch: 1;
+                                Text { text: username; color: Theme.md.on-surface; font-size: 14px; font-weight: 600; overflow: elide; }
+                                if profile-subtitle != "": Text { text: profile-subtitle; color: Theme.md.on-surface-variant; font-size: 11px; overflow: elide; }
+                            }
+                        }
+                        prof-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-profile(); } }
+                    }
                 }
-                Text { text: username; color: Theme.md.on-surface; font-size: 14px; font-weight: 600; vertical-alignment: center; }
                 Rectangle { horizontal-stretch: 1; }
                 IconButton { icon: Icons.gear; size: 36px; tooltip: "Settings"; y: (parent.height - self.height) / 2; clicked => { root.open-settings(); } }
+                Rectangle { width: 12px; }
             }
         }
         HorizontalLayout {
@@ -492,7 +517,7 @@ export component AppWindow inherits Window {
                                 height: 32px;
                                 for d in ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]: Text {
                                     text: d; font-size: 12px; font-weight: 500; color: Theme.md.on-surface-variant;
-                                    horizontal-alignment: center; vertical-alignment: center; horizontal-stretch: 1; width: 1px;
+                                    horizontal-alignment: center; vertical-alignment: center; horizontal-stretch: 1; min-width: 0px; preferred-width: 0px;
                                 }
                             }
                             Divider { }
@@ -501,7 +526,7 @@ export component AppWindow inherits Window {
                                 HorizontalLayout {
                                     vertical-stretch: 1;
                                     for col in 7: HorizontalLayout {
-                                        horizontal-stretch: 1; width: 1px;
+                                        horizontal-stretch: 1; min-width: 0px; preferred-width: 0px;
                                         DayCell {
                                             horizontal-stretch: 1;
                                             d: root.days[row * 7 + col];
@@ -817,107 +842,58 @@ export component AppWindow inherits Window {
         Text { text: "Plays while a focus session is running."; font-size: 11px; color: Theme.md.on-surface-variant; }
     }
 
-    if show-delete-confirm: Dialog {
-        title: "Delete all study data?"; dialog-width: 440px;
-        close => { root.show-delete-confirm = false; }
-        Text { text: "This cannot be undone. Paired devices will also remove this data at their next sync. Type DELETE to confirm."; wrap: word-wrap; color: Theme.md.on-surface; }
-        LineEdit { text <=> root.delete-typed; placeholder-text: "DELETE"; }
-        HorizontalLayout { alignment: end; spacing: 8px;
-            PillButton { text: "Cancel"; kind: 2; clicked => { root.show-delete-confirm = false; } }
-            PillButton { text: "Delete Data"; enabled: root.delete-typed == "DELETE"; clicked => { root.delete-data(); root.show-delete-confirm = false; } } }
-    }
-
-    // ---------------- settings ----------------
-    if show-settings: Rectangle {
+    // ---------------- profile & sync (opened from the name in the sidebar) ----------------
+    if show-profile: Rectangle {
         background: #00000088;
-        TouchArea { clicked => { root.show-settings = false; } }
+        TouchArea { clicked => { root.show-profile = false; } }
         Rectangle {
-            width: min(920px, parent.width - 40px);
-            height: min(660px, parent.height - 40px);
+            width: min(760px, parent.width - 40px);
+            height: min(700px, parent.height - 40px);
             border-radius: Theme.r-modal;
             background: Theme.md.surface-high;
             clip: true;
             TouchArea { }
-            HorizontalLayout {
-                Rectangle {
-                    width: 230px;
-                    background: Theme.md.surface-low;
+            VerticalLayout {
+                HorizontalLayout { padding: 12px; padding-left: 28px;
+                    Text { text: "Profile & Sync"; font-size: 20px; font-weight: 600; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                    IconButton { icon: Icons.close; tooltip: "Close profile"; clicked => { root.show-profile = false; } } }
+                ScrollView {
+                    vertical-stretch: 1;
                     VerticalLayout {
-                        padding: 16px; spacing: 4px; alignment: start;
-                        Text { text: "Settings"; font-size: 20px; font-weight: 600; color: Theme.md.on-surface; height: 44px; vertical-alignment: center; }
-                        for tab[i] in ["Account", "General", "Pomodoro Timer", "Projects", "Appearance & Theme", "About"]: Rectangle {
-                            height: 38px; border-radius: 19px;
-                            background: root.settings-tab == i ? Theme.md.secondary-container : (tta.has-hover ? Theme.md.on-surface.with-alpha(0.06) : transparent);
-                            HorizontalLayout { padding-left: 14px; spacing: 10px;
-                                Icon { y: (parent.height - self.height) / 2; width: 16px; height: 16px;
-                                    source: i == 0 ? Icons.user : i == 1 ? Icons.gear : i == 2 ? Icons.timer : i == 3 ? Icons.folder : i == 4 ? Icons.palette : Icons.info;
-                                    tint: root.settings-tab == i ? Theme.md.on-secondary-container : Theme.md.on-surface-variant; }
-                                Text { text: tab; vertical-alignment: center; font-weight: root.settings-tab == i ? 600 : 400;
-                                    color: root.settings-tab == i ? Theme.md.on-secondary-container : Theme.md.on-surface; } }
-                            tta := TouchArea { mouse-cursor: pointer; clicked => { root.settings-tab = i; } }
-                        }
-                    }
-                }
-                VerticalLayout {
-                    HorizontalLayout { alignment: end; padding: 10px;
-                        IconButton { icon: Icons.close; tooltip: "Close settings"; clicked => { root.show-settings = false; } } }
-                    ScrollView {
-                        vertical-stretch: 1;
-                        VerticalLayout {
-                            padding-left: 28px; padding-right: 28px; padding-bottom: 28px; spacing: 18px;
-
-                            // ----- Account -----
-                            if settings-tab == 0: SectionCard {
+                        padding-left: 28px; padding-right: 28px; padding-bottom: 28px; spacing: 18px; alignment: start;
+                            SectionCard {
                                 title: "Profile";
-                                HorizontalLayout { spacing: 16px; padding-top: 8px; padding-bottom: 8px;
-                                    Rectangle { width: 64px; height: 64px; border-radius: 32px; clip: true; background: Theme.md.primary-container;
-                                        if has-avatar: Image { source: avatar; width: 64px; height: 64px; image-fit: cover; }
-                                        if !has-avatar: Text { text: initial; font-size: 28px; color: Theme.md.on-primary-container; } }
-                                    VerticalLayout { alignment: center; spacing: 6px;
-                                        HorizontalLayout { spacing: 8px; alignment: start;
-                                            PillButton { text: "Upload"; kind: 1; has-icon: true; icon: Icons.upload; clicked => { root.upload-avatar(); } }
-                                            if has-avatar: PillButton { text: "Remove"; kind: 2; clicked => { root.remove-avatar(); } } }
-                                        Text { text: "JPEG, PNG or WebP. Synced to your paired devices."; font-size: 11px; color: Theme.md.on-surface-variant; } } }
-                                Divider { }
-                                HorizontalLayout { spacing: 10px; padding-top: 8px; padding-bottom: 8px;
-                                    Text { text: "Username"; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
-                                    uname := LineEdit { text: root.username == "College Pomodoro" ? "" : root.username; width: 260px; accepted(t) => { root.save-username(t); } }
-                                    PillButton { text: "Save"; kind: 1; clicked => { root.save-username(uname.text); } } }
+                                VerticalLayout { padding-top: 10px; padding-bottom: 10px; spacing: 14px;
+                                    HorizontalLayout { spacing: 16px;
+                                        Rectangle { width: 72px; height: 72px; border-radius: 36px; clip: true; background: Theme.md.primary-container;
+                                            if has-avatar: Image { source: avatar; width: 72px; height: 72px; image-fit: cover; }
+                                            if !has-avatar: Text { text: initial; font-size: 30px; color: Theme.md.on-primary-container; } }
+                                        VerticalLayout { alignment: center; spacing: 6px;
+                                            HorizontalLayout { spacing: 8px; alignment: start;
+                                                PillButton { text: has-avatar ? "Change photo" : "Add photo"; kind: 1; has-icon: true; icon: Icons.upload; clicked => { root.upload-avatar(); } }
+                                                if has-avatar: PillButton { text: "Remove"; kind: 2; clicked => { root.remove-avatar(); } } }
+                                            Text { text: "Optional · JPEG, PNG or WebP"; font-size: 11px; color: Theme.md.on-surface-variant; } } }
+                                    Text { text: "Your name"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
+                                    pname := LineEdit { text: root.username; placeholder-text: "First name or nickname"; }
+                                    Text { text: "What are you?"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
+                                    pseg := Segmented { options: ["High school student", "College student"]; selected: root.education == "high_school" ? 0 : 1; }
+                                    if pseg.selected == 1: Text { text: "Degree name"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
+                                    if pseg.selected == 1: pdeg := LineEdit { text: root.degree-name; placeholder-text: "For example Electrical Engineering (optional)";
+                                        edited(t) => { root.profile-degree-draft = t; } }
+                                    HorizontalLayout { alignment: end; spacing: 8px;
+                                        PillButton { text: "Save"; kind: 0;
+                                            clicked => { root.save-profile(pname.text, pseg.selected == 0 ? "high_school" : "college", pseg.selected == 1 ? root.profile-degree-draft : ""); } } }
+                                }
                             }
-                            if settings-tab == 0: SectionCard {
+                            SectionCard {
                                 title: "Account";
                                 VerticalLayout { padding-top: 10px; padding-bottom: 10px; spacing: 4px;
                                     Text { text: "Local account — no email or password"; color: Theme.md.on-surface; font-weight: 600; }
                                     Text { wrap: word-wrap; font-size: 11px; color: Theme.md.on-surface-variant;
                                         text: "Your study data lives in a local database on each computer and syncs directly between your Windows PC and Mac over Wi‑Fi after you pair them with a code. Nothing is uploaded to a cloud service, so there is no email, password or online account to manage."; } }
                             }
-                            if settings-tab == 0: SectionCard {
-                                title: "Account Management";
-                                HorizontalLayout { spacing: 12px; padding-top: 10px; padding-bottom: 10px;
-                                    VerticalLayout { horizontal-stretch: 1; spacing: 2px;
-                                        Text { text: "Delete Data"; color: Theme.md.on-surface; }
-                                        Text { wrap: word-wrap; font-size: 11px; color: Theme.md.on-surface-variant;
-                                            text: "Removes all semesters, courses, tasks, calendar items and focus records — also on paired devices. Settings and profile are kept."; } }
-                                    PillButton { text: "Delete Data…"; kind: 3; y: (parent.height - self.height) / 2; clicked => { root.delete-typed = ""; root.show-delete-confirm = true; } } }
-                            }
-
-                            // ----- General -----
-                            if settings-tab == 1: SectionCard {
-                                title: "Behavior";
-                                ToggleRow { title: "Play task completion sound"; checked: st.play-completion-sound; toggled(v) => { root.set-bool("play_completion_sound", v); } }
-                                Divider { }
-                                ToggleRow { title: "Add new tasks on top"; checked: st.add-new-tasks-on-top; toggled(v) => { root.set-bool("add_new_tasks_on_top", v); } }
-                            }
-                            if settings-tab == 1: SectionCard {
-                                title: "Optional Features";
-                                ToggleRow { title: "Focus Time Ranking"; subtitle: "Adds a 7‑day course ranking to the focus status panel."; checked: st.enable-focus-ranking; toggled(v) => { root.set-bool("enable_focus_ranking", v); } }
-                                Divider { }
-                                ToggleRow { title: "Forest"; subtitle: "Grows a tree in the status panel for each Pomodoro today."; checked: st.enable-forest; toggled(v) => { root.set-bool("enable_forest", v); } }
-                                Divider { }
-                                ToggleRow { title: "Group"; subtitle: "Reserved — no group features yet (nothing is shared with other people)."; checked: st.enable-group; toggled(v) => { root.set-bool("enable_group", v); } }
-                            }
-                            if settings-tab == 1: SectionCard {
-                                title: "Sync (Wi‑Fi, Windows ⇄ Mac)";
+                            SectionCard {
+                                title: "Sync with your Mac (Wi‑Fi)";
                                 HorizontalLayout { spacing: 8px; padding-top: 8px; padding-bottom: 8px;
                                     Rectangle { width: 8px; height: 8px; border-radius: 4px; y: (parent.height - self.height) / 2; background: sync-online ? #4CAF50 : Theme.md.outline; }
                                     Text { text: sync-status; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
@@ -943,7 +919,7 @@ export component AppWindow inherits Window {
                                     background: Theme.md.surface-high; border-radius: Theme.r-row;
                                     VerticalLayout { padding: 14px; spacing: 8px;
                                         if pair-code != "": Text { wrap: word-wrap; color: Theme.md.on-surface;
-                                            text: "On your Mac open Settings → General → Join with code, choose “" + root.device-name + "” and type:"; }
+                                            text: "On your Mac open Profile → Join with code, choose “" + root.device-name + "” and type:"; }
                                         if pair-code != "": Text { text: pair-code; font-size: 34px; font-weight: 700; color: Theme.md.primary; font-family: "Consolas"; }
                                         Text { text: pair-left; font-size: 11px; color: Theme.md.on-surface-variant; wrap: word-wrap; }
                                         if pair-code != "": Text { text: pair-address; font-size: 11px; color: Theme.md.on-surface-variant; wrap: word-wrap; }
@@ -972,6 +948,85 @@ export component AppWindow inherits Window {
                                         if join-error != "": Text { text: join-error; font-size: 11px; color: Theme.md.error; wrap: word-wrap; }
                                     }
                                 }
+                            }
+
+                            SectionCard {
+                                title: "Account Management";
+                                HorizontalLayout { spacing: 12px; padding-top: 10px; padding-bottom: 10px;
+                                    VerticalLayout { horizontal-stretch: 1; spacing: 2px;
+                                        Text { text: "Delete Data"; color: Theme.md.on-surface; }
+                                        Text { wrap: word-wrap; font-size: 11px; color: Theme.md.on-surface-variant;
+                                            text: "Removes all semesters, courses, tasks, calendar items and focus records — also on paired devices. Settings and profile are kept."; } }
+                                    PillButton { text: "Delete Data…"; kind: 3; y: (parent.height - self.height) / 2; clicked => { root.delete-typed = ""; root.show-delete-confirm = true; } } }
+                            }
+
+                    }
+                }
+            }
+        }
+    }
+
+    // ---------------- settings ----------------
+    if show-settings: Rectangle {
+        background: #00000088;
+        TouchArea { clicked => { root.show-settings = false; } }
+        Rectangle {
+            width: min(920px, parent.width - 40px);
+            height: min(660px, parent.height - 40px);
+            border-radius: Theme.r-modal;
+            background: Theme.md.surface-high;
+            clip: true;
+            TouchArea { }
+            HorizontalLayout {
+                Rectangle {
+                    width: 230px;
+                    background: Theme.md.surface-low;
+                    VerticalLayout {
+                        padding: 16px; spacing: 4px; alignment: start;
+                        Text { text: "Settings"; font-size: 20px; font-weight: 600; color: Theme.md.on-surface; height: 44px; vertical-alignment: center; }
+                        for tab[j] in ["General", "Pomodoro Timer", "Projects", "Appearance & Theme", "About"]: Rectangle {
+                            property <int> i: j + 1;
+                            height: 38px; border-radius: 19px;
+                            background: root.settings-tab == i ? Theme.md.secondary-container : (tta.has-hover ? Theme.md.on-surface.with-alpha(0.06) : transparent);
+                            HorizontalLayout { padding-left: 14px; spacing: 10px;
+                                Icon { y: (parent.height - self.height) / 2; width: 16px; height: 16px;
+                                    source: i == 1 ? Icons.gear : i == 2 ? Icons.timer : i == 3 ? Icons.folder : i == 4 ? Icons.palette : Icons.info;
+                                    tint: root.settings-tab == i ? Theme.md.on-secondary-container : Theme.md.on-surface-variant; }
+                                Text { text: tab; vertical-alignment: center; font-weight: root.settings-tab == i ? 600 : 400;
+                                    color: root.settings-tab == i ? Theme.md.on-secondary-container : Theme.md.on-surface; } }
+                            tta := TouchArea { mouse-cursor: pointer; clicked => { root.settings-tab = i; } }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    HorizontalLayout { alignment: end; padding: 10px;
+                        IconButton { icon: Icons.close; tooltip: "Close settings"; clicked => { root.show-settings = false; } } }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding-left: 28px; padding-right: 28px; padding-bottom: 28px; spacing: 18px;
+
+                            // ----- General -----
+                            if settings-tab == 1: SectionCard {
+                                title: "Behavior";
+                                ToggleRow { title: "Play task completion sound"; checked: st.play-completion-sound; toggled(v) => { root.set-bool("play_completion_sound", v); } }
+                                Divider { }
+                                ToggleRow { title: "Add new tasks on top"; checked: st.add-new-tasks-on-top; toggled(v) => { root.set-bool("add_new_tasks_on_top", v); } }
+                            }
+                            if settings-tab == 1: SectionCard {
+                                title: "Optional Features";
+                                ToggleRow { title: "Focus Time Ranking"; subtitle: "Adds a 7‑day course ranking to the focus status panel."; checked: st.enable-focus-ranking; toggled(v) => { root.set-bool("enable_focus_ranking", v); } }
+                                Divider { }
+                                ToggleRow { title: "Forest"; subtitle: "Grows a tree in the status panel for each Pomodoro today."; checked: st.enable-forest; toggled(v) => { root.set-bool("enable_forest", v); } }
+                                Divider { }
+                                ToggleRow { title: "Group"; subtitle: "Reserved — no group features yet (nothing is shared with other people)."; checked: st.enable-group; toggled(v) => { root.set-bool("enable_group", v); } }
+                            }
+                            if settings-tab == 1: SectionCard {
+                                title: "Account & Sync";
+                                HorizontalLayout { spacing: 12px; padding-top: 10px; padding-bottom: 10px;
+                                    Text { wrap: word-wrap; font-size: 11px; color: Theme.md.on-surface-variant; horizontal-stretch: 1; vertical-alignment: center;
+                                        text: "Your profile, account and pairing with your Mac are under your name at the top of the sidebar."; }
+                                    PillButton { text: "Open Profile"; kind: 1; y: (parent.height - self.height) / 2; clicked => { root.show-settings = false; root.open-profile(); } } }
                             }
 
                             // ----- Pomodoro Timer -----
@@ -1114,6 +1169,49 @@ export component AppWindow inherits Window {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if show-delete-confirm: Dialog {
+        title: "Delete all study data?"; dialog-width: 440px;
+        close => { root.show-delete-confirm = false; }
+        Text { text: "This cannot be undone. Paired devices will also remove this data at their next sync. Type DELETE to confirm."; wrap: word-wrap; color: Theme.md.on-surface; }
+        LineEdit { text <=> root.delete-typed; placeholder-text: "DELETE"; }
+        HorizontalLayout { alignment: end; spacing: 8px;
+            PillButton { text: "Cancel"; kind: 2; clicked => { root.show-delete-confirm = false; } }
+            PillButton { text: "Delete Data"; enabled: root.delete-typed == "DELETE"; clicked => { root.delete-data(); root.show-delete-confirm = false; } } }
+    }
+
+    // ---------------- first run: who are you? ----------------
+    if needs-onboarding: Rectangle {
+        background: Theme.md.background;
+        TouchArea { }
+        Rectangle {
+            width: 520px; height: ob.preferred-height;
+            border-radius: 28px;
+            background: Theme.md.surface-low;
+            ob := VerticalLayout { padding: 36px; spacing: 14px;
+                Text { text: "Welcome"; font-size: 30px; font-weight: 600; color: Theme.md.on-surface; }
+                Text { text: "Tell us a little about you. You can change this any time by clicking your name."; wrap: word-wrap; color: Theme.md.on-surface-variant; }
+                HorizontalLayout { spacing: 16px; padding-top: 8px;
+                    Rectangle { width: 72px; height: 72px; border-radius: 36px; clip: true; background: Theme.md.primary-container;
+                        if has-avatar: Image { source: avatar; width: 72px; height: 72px; image-fit: cover; }
+                        if !has-avatar: Icon { source: Icons.user; width: 32px; height: 32px; tint: Theme.md.on-primary-container; } }
+                    VerticalLayout { alignment: center; spacing: 6px;
+                        HorizontalLayout { spacing: 8px; alignment: start;
+                            PillButton { text: has-avatar ? "Change photo" : "Add photo"; kind: 1; has-icon: true; icon: Icons.upload; clicked => { root.upload-avatar(); } }
+                            if has-avatar: PillButton { text: "Remove"; kind: 2; clicked => { root.remove-avatar(); } } }
+                        Text { text: "Optional · JPEG, PNG or WebP"; font-size: 11px; color: Theme.md.on-surface-variant; } } }
+                Text { text: "Your name"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
+                oname := LineEdit { placeholder-text: "First name or nickname"; }
+                Text { text: "What are you?"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
+                oseg := Segmented { options: ["High school student", "College student"]; selected: 1; }
+                if oseg.selected == 1: Text { text: "Degree name"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
+                if oseg.selected == 1: LineEdit { placeholder-text: "For example Electrical Engineering (optional)"; edited(t) => { root.onboarding-degree = t; } }
+                HorizontalLayout { alignment: end; padding-top: 10px;
+                    PillButton { text: "Get started"; kind: 0; enabled: oname.text != "";
+                        clicked => { root.save-profile(oname.text, oseg.selected == 0 ? "high_school" : "college", oseg.selected == 1 ? root.onboarding-degree : ""); } } }
             }
         }
     }

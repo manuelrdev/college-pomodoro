@@ -362,7 +362,7 @@ impl SyncService {
         let h = recv_json(&mut s).map_err(io)?;
         if h["type"] == "error" {
             return Err(match h["message"].as_str() {
-                Some("pairing_closed") => "That device is not in pairing mode. Open Settings → General → Pair a device there first.".into(),
+                Some("pairing_closed") => "That device is not in pairing mode. Click your name in the sidebar there, then Pair a device.".into(),
                 m => format!("Pairing refused: {}", m.unwrap_or("unknown")),
             });
         }

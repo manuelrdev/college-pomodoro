@@ -27,10 +27,11 @@ final class AppModel: ObservableObject {
     let updater = Updater()
 
     @Published var lib = Library()
-    @Published var selection = "today"
+    @Published var selection = "calendar"
     @Published var search = ""
     @Published var showSettings = false
-    @Published var settingsTab = "account"
+    @Published var settingsTab = "general"
+    @Published var showProfile = false
     @Published var syncTick = 0
     @Published var banner: String?
     @Published var systemDark = true

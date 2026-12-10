@@ -6,7 +6,7 @@ struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.md) var md
     @Environment(\.dismiss) var dismiss
-    let tabs = [("account", "Account", "person.crop.circle"), ("general", "General", "gearshape"), ("timer", "Pomodoro Timer", "timer"),
+    let tabs = [("general", "General", "gearshape"), ("timer", "Pomodoro Timer", "timer"),
                 ("projects", "Projects", "folder"), ("appearance", "Appearance & Theme", "paintpalette"), ("about", "About", "info.circle")]
 
     var body: some View {
@@ -30,12 +30,11 @@ struct SettingsView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         switch model.settingsTab {
-                        case "general": GeneralTab()
                         case "timer": TimerTab()
                         case "projects": ProjectsTab()
                         case "appearance": AppearanceTab()
                         case "about": AboutTab()
-                        default: AccountTab()
+                        default: GeneralTab()
                         }
                     }
                     .padding(.horizontal, 28).padding(.bottom, 28)
@@ -67,81 +66,7 @@ func settingBinding<T>(_ model: AppModel, _ kp: WritableKeyPath<StudySettings, T
     Binding(get: { model.settings[keyPath: kp] }, set: { v in model.updateSettings { $0[keyPath: kp] = v } })
 }
 
-// MARK: Account
-
-struct AccountTab: View {
-    @EnvironmentObject var model: AppModel
-    @Environment(\.md) var md
-    @State private var name = ""
-    @State private var confirmDelete = false
-    @State private var typed = ""
-    var body: some View {
-        Section2(title: "Profile") {
-            HStack(spacing: 16) {
-                Avatar(profile: model.lib.profile, size: 64)
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        PillButton(title: "Upload", icon: "photo", kind: .tonal) { uploadAvatar() }
-                        if !model.lib.profile.avatarJpegB64.isEmpty { PillButton(title: "Remove", kind: .text) { model.updateProfile { $0.avatarJpegB64 = "" } } }
-                    }
-                    Text("JPEG, PNG or WebP. Synced to your paired devices.").font(.caption).foregroundStyle(md.onSurfaceVariant)
-                }
-            }.padding(.vertical, 8)
-            Divider()
-            HStack {
-                Text("Username")
-                Spacer()
-                TextField("Your name", text: $name).textFieldStyle(.roundedBorder).frame(width: 260)
-                    .onSubmit { model.updateProfile { $0.username = name } }
-                PillButton(title: "Save", kind: .tonal) { model.updateProfile { $0.username = name } }
-            }.padding(.vertical, 8)
-        }
-        Section2(title: "Account") {
-            VStack(alignment: .leading, spacing: 6) {
-                Label("Local account — no email or password", systemImage: "lock.shield")
-                Text("Your study data lives in a local database on each computer and syncs directly between your Mac and Windows PC over Wi‑Fi after you pair them with a code. Nothing is uploaded to a cloud service, so there is no email, password or online account to manage.")
-                    .font(.caption).foregroundStyle(md.onSurfaceVariant).fixedSize(horizontal: false, vertical: true)
-            }.padding(.vertical, 8)
-        }
-        Section2(title: "Account Management") {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Delete Data")
-                    Text("Removes all semesters, courses, tasks, calendar items and focus records — also on paired devices. Settings and profile are kept.")
-                        .font(.caption).foregroundStyle(md.onSurfaceVariant).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                PillButton(title: "Delete Data…", kind: .outlined) { typed = ""; confirmDelete = true }
-            }.padding(.vertical, 8)
-        }
-        .sheet(isPresented: $confirmDelete) {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Delete all study data?").font(.title3.weight(.semibold))
-                Text("This cannot be undone. Paired devices will also remove this data at their next sync. Type DELETE to confirm.")
-                    .fixedSize(horizontal: false, vertical: true)
-                TextField("DELETE", text: $typed).textFieldStyle(.roundedBorder)
-                HStack {
-                    Spacer()
-                    PillButton(title: "Cancel", kind: .text) { confirmDelete = false }
-                    PillButton(title: "Delete Data") {
-                        model.store.deleteStudyData(); model.afterWrite(); model.activeTaskId = nil; confirmDelete = false
-                        model.banner = "All study data deleted."
-                    }.disabled(typed != "DELETE").opacity(typed == "DELETE" ? 1 : 0.4)
-                }
-            }.padding(24).frame(width: 420).background(md.surfaceHigh).environment(\.md, md)
-        }
-        .onAppear { name = model.lib.profile.username }
-    }
-
-    func uploadAvatar() {
-        let p = NSOpenPanel()
-        p.allowedContentTypes = [.jpeg, .png, .webP, .heic]
-        guard p.runModal() == .OK, let url = p.url, let img = NSImage(contentsOf: url), let jpeg = resizedJPEG(img, maxSide: 256, quality: 0.85) else { return }
-        model.updateProfile { $0.avatarJpegB64 = jpeg.base64EncodedString() }
-    }
-}
-
-// MARK: General (+ Wi‑Fi sync)
+// MARK: General
 
 struct GeneralTab: View {
     @EnvironmentObject var model: AppModel
@@ -158,7 +83,14 @@ struct GeneralTab: View {
             Divider()
             ToggleRow(title: "Group", subtitle: "Reserved — no group features yet (nothing is shared with other people).", isOn: settingBinding(model, \.enableGroup))
         }
-        SyncSection()
+        Section2(title: "Account & Sync") {
+            HStack {
+                Text("Your profile, account and pairing with your other computer are under your name at the top of the sidebar.")
+                    .font(.caption).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                PillButton(title: "Open Profile", kind: .tonal) { model.showSettings = false; model.showProfile = true }
+            }.padding(.vertical, 8)
+        }
     }
 }
 
@@ -175,7 +107,7 @@ struct SyncSection: View {
 
     var body: some View {
         let _ = model.syncTick
-        Section2(title: "Sync (Wi‑Fi, Mac ⇄ Windows)") {
+        Section2(title: "Sync with your Windows PC (Wi‑Fi)") {
             HStack {
                 Circle().fill(model.sync.isOnline ? Color.green : md.outline).frame(width: 8, height: 8)
                 Text(model.sync.peers.isEmpty ? "Not paired yet" : (model.sync.isOnline ? "Online" : "Paired device not reachable"))
@@ -227,7 +159,7 @@ struct SyncSection: View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             VStack(alignment: .leading, spacing: 8) {
                 if let p = model.sync.pairingCode {
-                    Text("On your other computer open Settings → General → Join with code, choose “\(model.sync.deviceName)” and type:")
+                    Text("On your other computer click your name in the sidebar → Join with code, choose “\(model.sync.deviceName)” and type:")
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
                     Text(p.code).font(.system(size: 34, weight: .bold, design: .monospaced)).foregroundStyle(md.primary).textSelection(.enabled)
                     Text("Code expires in \(p.secondsLeft / 60):\(String(format: "%02d", p.secondsLeft % 60)). One wrong attempt cancels it.")

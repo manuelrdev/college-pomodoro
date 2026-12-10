@@ -276,4 +276,20 @@ impl Settings {
 pub struct Profile {
     pub username: String,
     pub avatar_jpeg_b64: String,
+    /// "high_school" | "college" | "" (not answered)
+    pub education: String,
+    /// Degree / programme name when education == "college".
+    pub degree_name: String,
+}
+
+impl Profile {
+    /// Line shown under the name, e.g. "College · Electrical Engineering".
+    pub fn subtitle(&self) -> String {
+        match self.education.as_str() {
+            "high_school" => "High school student".into(),
+            "college" if !self.degree_name.trim().is_empty() => format!("College · {}", self.degree_name.trim()),
+            "college" => "College student".into(),
+            _ => String::new(),
+        }
+    }
 }

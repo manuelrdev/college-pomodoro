@@ -31,7 +31,11 @@ struct FocusCanvas: View {
                 }
             }
             .animation(.easeInOut(duration: 1.2), value: model.backgroundId)
+            // scaledToFill draws past the frame; without this its invisible overflow took
+            // the clicks meant for the sidebar and status panel.
+            .allowsHitTesting(false)
             LinearGradient(colors: [.black.opacity(0.15), .clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+                .allowsHitTesting(false)
 
             VStack(spacing: 0) {
                 topPill.padding(.top, 20)
@@ -44,6 +48,7 @@ struct FocusCanvas: View {
             }
         }
         .clipped()
+        .contentShape(Rectangle())
     }
 
     var topPill: some View {

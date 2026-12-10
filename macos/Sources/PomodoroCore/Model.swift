@@ -251,12 +251,23 @@ public struct Settings: RecordModel, Equatable {
 
 public struct Profile: RecordModel, Equatable {
     public static let table = Tables.profile
-    public static let defaults: [String: Any] = ["id": "profile", "username": "", "avatar_jpeg_b64": ""]
+    public static let defaults: [String: Any] = ["id": "profile", "username": "", "avatar_jpeg_b64": "", "education": "", "degree_name": ""]
     public var id: String = "profile"
     public var username: String
     public var avatarJpegB64: String
-    enum CodingKeys: String, CodingKey { case id, username, avatarJpegB64 = "avatar_jpeg_b64" }
+    /// "high_school" | "college" | "" (not answered)
+    public var education: String = ""
+    public var degreeName: String = ""
+    enum CodingKeys: String, CodingKey { case id, username, education, avatarJpegB64 = "avatar_jpeg_b64", degreeName = "degree_name" }
     public init(username: String = "", avatarJpegB64: String = "") { self.username = username; self.avatarJpegB64 = avatarJpegB64 }
+    /// Line shown under the name, e.g. "College · Electrical Engineering".
+    public var subtitle: String {
+        switch education {
+        case "high_school": return "High school student"
+        case "college": return degreeName.trimmingCharacters(in: .whitespaces).isEmpty ? "College student" : "College · \(degreeName.trimmingCharacters(in: .whitespaces))"
+        default: return ""
+        }
+    }
 }
 
 // MARK: - Dates

@@ -18,20 +18,22 @@ cryptography stays byte-identical.
 
 ## Features
 
-- Top app bar with avatar and name, plus only a Settings gear on the right.
+- First launch asks your name, whether you're a high school or college student, your degree name and an optional photo.
+- Your name and photo sit at the top of the sidebar and open **Profile & Sync** (profile, account, pairing, Delete Data). The Settings gear on the right holds every other setting.
+- The app opens on the monthly Calendar.
 - Navigation drawer: search, smart lists (Today, Tomorrow, This Week, Next 7 Days, Planned, Someday, Events, Completed, Overdue, All, priorities), Calendar, collapsible semester folders with color-coded courses and remaining time and task counts.
 - Today and course views: a 4-metric summary, a quick-add bar (Task/Test/Week Study, 1–5 pomodoros, course, due date), a task list grouped by course, and a floating mini-timer pill.
 - Monthly calendar with filter chips, course event bars, a `+` quick-add on each day, and a click-to-edit with **Start Focus**.
 - Focus timer: procedural nature backgrounds that rotate every session and recolor the whole app (M3 tonal palette from the scene), a tick-mark dial, Pomodoro / Short / Long break / Stopwatch modes, synthesized white noise (rain, forest, café, brown, white) and alarm chimes, and a status panel with today's focus time, a Today queue, and a focus-records timeline (plus optional Ranking and Forest cards).
-- Settings with 6 tabs: Account (avatar, username, Delete Data), General (toggles, Wi‑Fi sync and pairing), Pomodoro Timer, Projects, Appearance & Theme, and About (shortcuts, JSON backup export).
+- Settings with 5 tabs: General, Pomodoro Timer, Projects, Appearance & Theme, and About (shortcuts, JSON backup export).
 
 There is no cloud and no account. The Account tab therefore has no email, password, or "Delete Account" items.
 
 ## Pairing the two computers
 
 1. Both computers must be on the same Wi‑Fi network.
-2. On one computer, open **Settings → General → Pair a device**. It shows a code like `K7Q4-M9XP`, valid for 3 minutes.
-3. On the other computer, open **Settings → General → Join with code**. Pick the first computer from the list, or type the `IP:port` it shows, then enter the code.
+2. On one computer, click **your name at the top of the sidebar → Pair a device**. It shows a code like `K7Q4-M9XP`, valid for 3 minutes.
+3. On the other computer, click **your name → Join with code**. Pick the first computer from the list, or type the `IP:port` it shows, then enter the code.
 4. After that, the two computers sync on launch, about 2 s after every edit, every 30 s, and whenever you press **Sync Now**.
 
 The Windows firewall will ask whether to allow College Pomodoro on private networks. Allow it, because sync uses TCP port 47821 and mDNS. On the Mac, allow "Local Network" access when macOS asks.
