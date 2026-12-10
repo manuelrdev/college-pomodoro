@@ -1,0 +1,307 @@
+import PomodoroCore
+import SwiftUI
+
+struct FocusView: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let md = model.timerColors
+        HStack(spacing: 0) {
+            FocusCanvas()
+            StatusPanel().frame(width: 340)
+        }
+        .environment(\.md, md)
+        .background(md.background)
+    }
+}
+
+struct FocusCanvas: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.md) var md
+    @State private var noiseOpen = false
+
+    var body: some View {
+        ZStack {
+            GeometryReader { geo in
+                if let img = model.backgroundImage(model.backgroundId) {
+                    Image(decorative: img, scale: 1).resizable().scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height).clipped()
+                        .id(model.backgroundId)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 1.2), value: model.backgroundId)
+            LinearGradient(colors: [.black.opacity(0.15), .clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+
+            VStack(spacing: 0) {
+                topPill.padding(.top, 20)
+                Spacer()
+                Dial().frame(width: 340, height: 340)
+                Spacer().frame(height: 28)
+                actions
+                Spacer()
+                bottomControls.padding(.bottom, 24)
+            }
+        }
+        .clipped()
+    }
+
+    var topPill: some View {
+        HStack(spacing: 10) {
+            Menu {
+                Button("No task") { model.activeTaskId = nil }
+                ForEach(model.lib.list("all")) { t in
+                    Button(taskLabel(t)) { model.activeTaskId = t.id }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "scope")
+                    Text(model.lib.task(model.activeTaskId).map(taskLabel) ?? "Select a task to focus on").lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold))
+                }
+            }
+            .menuStyle(.borderlessButton).fixedSize()
+            if model.settings.rotateBackgroundEverySession {
+                Rectangle().fill(md.onSurface.opacity(0.25)).frame(width: 1, height: 16)
+                Label("Background changes every session", systemImage: "photo.on.rectangle.angled")
+                    .font(.system(size: 11)).foregroundStyle(md.onSurfaceVariant)
+            }
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(md.onSurface)
+        .padding(.horizontal, 16).frame(height: 40)
+        .background(.ultraThinMaterial, in: Capsule())
+        .background(md.surface.opacity(0.45), in: Capsule())
+    }
+
+    func taskLabel(_ t: StudyTask) -> String {
+        model.lib.course(t.courseId).map { "\($0.name) — \(t.title)" } ?? t.title
+    }
+
+    @ViewBuilder var actions: some View {
+        HStack(spacing: 12) {
+            switch model.status {
+            case .idle:
+                PillButton(title: model.timerMode == .pomodoro || model.timerMode == .stopwatch ? "Start to Focus" : "Start \(model.timerMode.label)", icon: "play.fill", large: true) { model.startTimer() }
+            case .running:
+                PillButton(title: "Pause", icon: "pause.fill", large: true) { model.pauseTimer() }
+                if model.timerMode == .stopwatch { PillButton(title: "Complete", icon: "checkmark", kind: .tonal, large: true) { model.completeTimer() } }
+            case .paused:
+                PillButton(title: "Resume", icon: "play.fill", large: true) { model.startTimer() }
+                PillButton(title: "Complete", icon: "checkmark", kind: .tonal, large: true) { model.completeTimer() }
+                IconButton(icon: "arrow.counterclockwise", label: "Reset without logging", size: 44, tint: md.onSurface) { model.resetTimer() }
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+        }
+    }
+
+    var bottomControls: some View {
+        HStack(spacing: 8) {
+            control("arrow.up.left.and.arrow.down.right", "Fullscreen") { NSApp.keyWindow?.toggleFullScreen(nil) }
+            Menu {
+                ForEach(TimerMode.allCases) { m in
+                    Button(m == model.timerMode ? "✓ \(m.label)" : m.label) { model.setMode(m) }.disabled(model.status != .idle)
+                }
+            } label: { Label(model.timerMode.label, systemImage: "timer") }
+                .menuStyle(.borderlessButton).fixedSize()
+                .padding(.horizontal, 14).frame(height: 40).background(.ultraThinMaterial, in: Capsule())
+            Button { noiseOpen = true } label: {
+                Label(AudioCatalog.noises.first { $0.0 == model.settings.whiteNoise }?.1 ?? "White Noise", systemImage: "waveform")
+                    .padding(.horizontal, 14).frame(height: 40).background(.ultraThinMaterial, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $noiseOpen) { NoisePicker().environmentObject(model).environment(\.md, md) }
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(md.onSurface)
+    }
+
+    func control(_ icon: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(label, systemImage: icon).padding(.horizontal, 14).frame(height: 40).background(.ultraThinMaterial, in: Capsule())
+        }.buttonStyle(.plain)
+    }
+}
+
+struct NoisePicker: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.md) var md
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("White Noise").font(.headline)
+            ForEach(AudioCatalog.noises, id: \.0) { n in
+                Button {
+                    model.updateSettings { $0.whiteNoise = n.0 }
+                    model.audio.setNoise(model.status == .running ? n.0 : "none", volume: Float(model.settings.whiteNoiseVolume))
+                } label: {
+                    HStack { Text(n.1); Spacer(); if model.settings.whiteNoise == n.0 { Image(systemName: "checkmark").foregroundStyle(md.primary) } }
+                        .contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+            HStack {
+                Image(systemName: "speaker.fill")
+                Slider(value: Binding(get: { model.settings.whiteNoiseVolume }, set: { v in
+                    model.updateSettings { $0.whiteNoiseVolume = v }
+                    if model.status == .running { model.audio.setNoise(model.settings.whiteNoise, volume: Float(v)) }
+                }), in: 0...1)
+                Image(systemName: "speaker.wave.3.fill")
+            }
+            Text("Plays while a focus session is running.").font(.caption).foregroundStyle(md.onSurfaceVariant)
+        }
+        .padding(16).frame(width: 260).background(md.surfaceHigh)
+    }
+}
+
+/// Large circular tick-mark dial with a progress arc.
+struct Dial: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.md) var md
+    var body: some View {
+        ZStack {
+            Circle().fill(.ultraThinMaterial)
+            Circle().fill(md.surface.opacity(0.5))
+            ForEach(0..<60, id: \.self) { i in
+                let lit = Double(i) / 60 < model.progress
+                Capsule().fill(lit ? md.primary : md.onSurface.opacity(0.25))
+                    .frame(width: i % 5 == 0 ? 3 : 2, height: i % 5 == 0 ? 14 : 8)
+                    .offset(y: -150)
+                    .rotationEffect(.degrees(Double(i) * 6))
+            }
+            Circle().trim(from: 0, to: model.progress)
+                .stroke(md.primary, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                .rotationEffect(.degrees(-90)).padding(36)
+                .animation(.linear(duration: 0.25), value: model.progress)
+            VStack(spacing: 6) {
+                Text(Fmt.clock(model.displaySeconds)).font(.system(size: 64, weight: .light)).monospacedDigit().foregroundStyle(md.onSurface)
+                Text(model.status == .paused ? "Paused" : model.timerMode.label).font(.system(size: 14, weight: .medium)).foregroundStyle(md.onSurfaceVariant)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(model.timerMode.label), \(Fmt.clock(model.displaySeconds)) \(model.timerMode == .stopwatch ? "elapsed" : "remaining")")
+    }
+}
+
+struct StatusPanel: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.md) var md
+
+    var body: some View {
+        let today = model.lib.pomodoroSessions(on: Date())
+        let seconds = today.reduce(0) { $0 + $1.durationSeconds }
+        ScrollView {
+            VStack(spacing: 12) {
+                Card(fill: md.surface) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Focus Time of Today").font(.system(size: 13, weight: .medium)).foregroundStyle(md.onSurfaceVariant)
+                        Text(Fmt.minutes(seconds / 60)).font(.system(size: 40, weight: .semibold)).monospacedDigit().foregroundStyle(md.primary)
+                        Text("\(today.count) session\(today.count == 1 ? "" : "s") completed").font(.system(size: 12)).foregroundStyle(md.onSurfaceVariant)
+                    }
+                }
+                Card(fill: md.surface) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Today").font(.system(size: 13, weight: .medium)).foregroundStyle(md.onSurfaceVariant)
+                        let queue = model.lib.list("today")
+                        if queue.isEmpty { Text("No tasks due today.").font(.caption).foregroundStyle(md.onSurfaceVariant) }
+                        ForEach(queue) { t in
+                            HStack(spacing: 10) {
+                                CircleCheck(done: t.isCompleted, color: model.lib.course(t.courseId).map { Color(hex: $0.colorHex) } ?? md.outline) { model.toggleComplete(t) }
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(t.title).lineLimit(1).foregroundStyle(md.onSurface).font(.system(size: 13))
+                                    Text("\(t.completedPomodoros)/\(t.estimatedPomodoros) Pomodoros").font(.system(size: 10)).foregroundStyle(md.onSurfaceVariant)
+                                }
+                                Spacer()
+                                IconButton(icon: model.activeTaskId == t.id ? "scope" : "play.fill", label: "Focus on this task", size: 26,
+                                           tint: md.onPrimary, filled: true) { model.focus(on: t, start: model.status == .idle) }
+                            }
+                        }
+                    }
+                }
+                Card(fill: md.surface) { Timeline(sessions: today) }
+                if model.settings.enableFocusRanking { Card(fill: md.surface) { Ranking() } }
+                if model.settings.enableForest { Card(fill: md.surface) { Forest(count: today.count) } }
+            }
+            .padding(16)
+        }
+        .background(md.surfaceLow)
+    }
+}
+
+/// Today's focus records on a horizontal time bar (09:00 → now).
+struct Timeline: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.md) var md
+    let sessions: [FocusSession]
+    var body: some View {
+        let cal = DateUtil.cal
+        let dayStart = cal.startOfDay(for: Date())
+        let earliest = sessions.map { DateUtil.date(ms: $0.startedAt) }.min() ?? Date()
+        let startHour = min(9, cal.component(.hour, from: earliest))
+        let start = cal.date(byAdding: .hour, value: startHour, to: dayStart)!
+        let end = max(model.now, start.addingTimeInterval(3600))
+        let span = end.timeIntervalSince(start)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Today's Focus Time Records").font(.system(size: 13, weight: .medium)).foregroundStyle(md.onSurfaceVariant)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(md.surfaceHighest)
+                    ForEach(sessions) { s in
+                        let x = DateUtil.date(ms: s.startedAt).timeIntervalSince(start) / span * geo.size.width
+                        let w = max(3, Double(s.durationSeconds) / span * geo.size.width)
+                        RoundedRectangle(cornerRadius: 3).fill(md.primary)
+                            .frame(width: w, height: 18).offset(x: max(0, x))
+                            .help(tooltip(s))
+                    }
+                }
+            }.frame(height: 18)
+            HStack {
+                Text(start.formatted(date: .omitted, time: .shortened))
+                Spacer()
+                Text(end.formatted(date: .omitted, time: .shortened))
+            }.font(.system(size: 10)).monospacedDigit().foregroundStyle(md.onSurfaceVariant)
+        }
+    }
+    func tooltip(_ s: FocusSession) -> String {
+        let course = model.lib.course(s.courseId)?.name ?? "No course"
+        let task = model.lib.task(s.taskId)?.title ?? "No task"
+        return "\(course) — \(task)\n\(DateUtil.date(ms: s.startedAt).formatted(date: .omitted, time: .shortened)) · \(Fmt.minutes(s.durationSeconds / 60))"
+    }
+}
+
+struct Ranking: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.md) var md
+    var body: some View {
+        let weekAgo = DateUtil.nowMs() - 7 * 86_400_000
+        var totals: [String: Int] = [:]
+        for s in model.lib.sessions where s.mode == .pomodoro && s.startedAt > weekAgo { totals[s.courseId ?? "", default: 0] += s.durationSeconds }
+        let ranked = totals.sorted { $0.value > $1.value }.prefix(5)
+        let maxV = Double(ranked.first?.value ?? 1)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Focus Time Ranking · 7 days").font(.system(size: 13, weight: .medium)).foregroundStyle(md.onSurfaceVariant)
+            if ranked.isEmpty { Text("No focus sessions this week yet.").font(.caption).foregroundStyle(md.onSurfaceVariant) }
+            ForEach(Array(ranked.enumerated()), id: \.offset) { i, e in
+                let c = model.lib.course(e.key)
+                HStack {
+                    Text("\(i + 1)").monospacedDigit().foregroundStyle(md.onSurfaceVariant).frame(width: 14)
+                    Text(c?.name ?? "No course").lineLimit(1).frame(width: 110, alignment: .leading)
+                    GeometryReader { g in Capsule().fill(c.map { Color(hex: $0.colorHex) } ?? md.primary).frame(width: g.size.width * Double(e.value) / maxV) }.frame(height: 8)
+                    Text(Fmt.minutes(e.value / 60)).monospacedDigit().font(.system(size: 11))
+                }.font(.system(size: 12)).foregroundStyle(md.onSurface)
+            }
+        }
+    }
+}
+
+struct Forest: View {
+    @Environment(\.md) var md
+    let count: Int
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Forest").font(.system(size: 13, weight: .medium)).foregroundStyle(md.onSurfaceVariant)
+            if count == 0 { Text("Each completed Pomodoro grows a tree here.").font(.caption).foregroundStyle(md.onSurfaceVariant) }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(26)), count: 8), spacing: 6) {
+                ForEach(0..<count, id: \.self) { _ in Image(systemName: "tree.fill").foregroundStyle(md.primary).font(.system(size: 18)) }
+            }
+        }
+    }
+}

@@ -1,0 +1,4 @@
+windows/target/
+macos/.build/
+macos/dist/
+.DS_Store

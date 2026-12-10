@@ -1,0 +1,203 @@
+// Material Design 3 building blocks driven by the Theme global.
+import { Theme, Icons } from "theme.slint";
+import { Switch } from "std-widgets.slint";
+
+export component Icon inherits Image {
+    in property <color> tint: Theme.md.on-surface-variant;
+    colorize: tint;
+    width: 18px;
+    height: 18px;
+}
+
+// Filled / tonal / text / outlined pill button.
+export component PillButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <int> kind: 0; // 0 filled, 1 tonal, 2 text, 3 outlined
+    in property <bool> large: false;
+    in property <bool> enabled: true;
+    in property <bool> timer-palette: false;
+    callback clicked();
+    property <color> fg: kind == 0 ? (timer-palette ? Theme.t.on-primary : Theme.md.on-primary)
+        : kind == 1 ? (timer-palette ? Theme.t.on-secondary-container : Theme.md.on-secondary-container)
+        : (timer-palette ? Theme.t.primary : Theme.md.primary);
+    property <color> bg: kind == 0 ? (timer-palette ? Theme.t.primary : Theme.md.primary)
+        : kind == 1 ? (timer-palette ? Theme.t.secondary-container : Theme.md.secondary-container) : transparent;
+    height: large ? 52px : 36px;
+    border-radius: self.height / 2;
+    background: ta.has-hover && enabled ? bg.mix(fg, 0.9) : bg;
+    border-width: kind == 3 ? 1px : 0;
+    border-color: Theme.md.outline;
+    opacity: enabled ? 1 : 0.4;
+    min-width: hl.preferred-width;
+    hl := HorizontalLayout {
+        padding-left: large ? 30px : 16px;
+        padding-right: large ? 30px : 16px;
+        spacing: 8px;
+        alignment: center;
+        if has-icon: Icon { source: icon; tint: fg; y: (parent.height - self.height) / 2; width: large ? 20px : 16px; height: self.width; }
+        Text { text: root.text; color: fg; font-size: large ? 17px : 13px; font-weight: large ? 600 : 500; vertical-alignment: center; }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { if (enabled) { root.clicked(); } }
+    }
+}
+
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <length> size: 32px;
+    in property <color> tint: Theme.md.on-surface-variant;
+    in property <bool> filled: false;
+    in property <color> fill-color: Theme.md.primary;
+    in property <color> filled-tint: Theme.md.on-primary;
+    in property <string> tooltip;
+    callback clicked();
+    width: size;
+    height: size;
+    border-radius: size / 2;
+    background: filled ? fill-color : (ta.has-hover ? Theme.md.on-surface.with-alpha(0.08) : transparent);
+    accessible-role: button;
+    accessible-label: tooltip;
+    Icon {
+        source: icon;
+        tint: filled ? filled-tint : root.tint;
+        width: size * 0.5;
+        height: size * 0.5;
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+export component Card inherits Rectangle {
+    in property <color> fill: Theme.md.surface;
+    background: fill;
+    border-radius: Theme.r-card;
+}
+
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+    height: 30px;
+    border-radius: 8px;
+    background: selected ? Theme.md.secondary-container : transparent;
+    border-width: selected ? 0 : 1px;
+    border-color: Theme.md.outline-variant;
+    min-width: l.preferred-width;
+    l := HorizontalLayout {
+        padding-left: 12px; padding-right: 12px; spacing: 4px;
+        if selected: Icon { source: Icons.check; tint: Theme.md.on-secondary-container; width: 12px; height: 12px; y: (parent.height - self.height) / 2; }
+        Text { text: root.text; font-size: 12px; font-weight: 500; vertical-alignment: center;
+            color: selected ? Theme.md.on-secondary-container : Theme.md.on-surface-variant; }
+    }
+    TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+// M3 segmented button (string options, selected index).
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> selected;
+    callback changed(int);
+    height: 34px;
+    border-radius: 17px;
+    border-width: 1px;
+    border-color: Theme.md.outline;
+    clip: true;
+    HorizontalLayout {
+        for o[i] in options: Rectangle {
+            background: i == selected ? Theme.md.secondary-container : transparent;
+            border-width: 0;
+            HorizontalLayout {
+                alignment: center; spacing: 4px;
+                if i == selected: Icon { source: Icons.check; tint: Theme.md.on-secondary-container; width: 12px; height: 12px; y: (parent.height - self.height) / 2; }
+                Text { text: o; font-size: 12px; font-weight: 500; vertical-alignment: center;
+                    color: i == selected ? Theme.md.on-secondary-container : Theme.md.on-surface; }
+            }
+            if i < options.length - 1: Rectangle { x: parent.width - 1px; width: 1px; background: Theme.md.outline; }
+            TouchArea { mouse-cursor: pointer; clicked => { root.selected = i; root.changed(i); } }
+        }
+    }
+}
+
+export component CircleCheck inherits Rectangle {
+    in property <bool> done;
+    in property <color> tint: Theme.md.primary;
+    callback toggled();
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    border-width: 2px;
+    border-color: tint;
+    background: done ? tint : transparent;
+    accessible-role: checkbox;
+    accessible-checked: done;
+    if done: Icon { source: Icons.check; tint: white; width: 12px; height: 12px; }
+    TouchArea { mouse-cursor: pointer; clicked => { root.toggled(); } }
+}
+
+export component ToggleRow inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <bool> checked;
+    callback toggled(bool);
+    padding-top: 8px;
+    padding-bottom: 8px;
+    spacing: 12px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        Text { text: title; color: Theme.md.on-surface; font-size: 13px; }
+        if subtitle != "": Text { text: subtitle; color: Theme.md.on-surface-variant; font-size: 11px; wrap: word-wrap; }
+    }
+    Switch {
+        checked: root.checked;
+        toggled => { root.toggled(self.checked); }
+    }
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.md.outline-variant;
+}
+
+export component SectionCard inherits VerticalLayout {
+    in property <string> title;
+    spacing: 6px;
+    Text { text: title; color: Theme.md.primary; font-size: 13px; font-weight: 600; }
+    Rectangle {
+        background: Theme.md.surface;
+        border-radius: Theme.r-card;
+        VerticalLayout {
+            padding-left: 16px; padding-right: 16px; padding-top: 6px; padding-bottom: 6px;
+            @children
+        }
+    }
+}
+
+// Scrim + centred dialog surface.
+export component Dialog inherits Rectangle {
+    in property <length> dialog-width: 480px;
+    in property <string> title;
+    callback close();
+    background: #00000088;
+    TouchArea { clicked => { root.close(); } }
+    Rectangle {
+        width: dialog-width;
+        height: body.preferred-height;
+        background: Theme.md.surface-high;
+        border-radius: Theme.r-modal;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000066;
+        TouchArea { } // swallow clicks inside
+        body := VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            HorizontalLayout {
+                Text { text: root.title; color: Theme.md.on-surface; font-size: 18px; font-weight: 600; vertical-alignment: center; }
+                IconButton { icon: Icons.close; tooltip: "Close"; clicked => { root.close(); } }
+            }
+            @children
+        }
+    }
+}

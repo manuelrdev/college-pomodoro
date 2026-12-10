@@ -1,0 +1,1113 @@
+// College Pomodoro — Windows UI (Slint). State lives in Rust (src/main.rs); this file is the view.
+import { LineEdit, ComboBox, Switch, Slider, ScrollView, TextEdit, ListView, Palette as StdPalette } from "std-widgets.slint";
+import { Theme, Icons, Palette } from "theme.slint";
+import { Icon, PillButton, IconButton, Card, Chip, Segmented, CircleCheck, ToggleRow, Divider, SectionCard, Dialog } from "widgets.slint";
+export { Theme, Palette }
+
+export struct NavItem { key: string, title: string, icon: string, trailing: string, count: string, dot: color, has-dot: bool, kind: int, expanded: bool }
+export struct TaskRowData { id: string, title: string, sub: string, tint: color, done: bool, active: bool, running: bool, pomos: string, due: string, overdue: bool, header: bool, header-name: string }
+export struct EventData { id: string, label: string, tint: color, done: bool }
+export struct DayData { day: string, key: string, in-month: bool, today: bool, events: [EventData], more: string }
+export struct Block { x: float, w: float, tip: string }
+export struct RankData { name: string, value: string, frac: float, tint: color }
+export struct PeerData { id: string, name: string, detail: string }
+export struct FoundData { id: string, name: string, selected: bool }
+export struct SceneThumb { id: string, name: string, img: image, selected: bool, custom: bool }
+export struct SceneRow { items: [SceneThumb] }
+export struct Swatch { id: string, name: string, tint: color, selected: bool }
+export struct ToggleData { key: string, title: string, on: bool }
+export struct ProjectRow { kind: int, id: string, name: string, tint: color, visible: bool }
+export struct SettingsData {
+    play-completion-sound: bool, add-new-tasks-on-top: bool, enable-focus-ranking: bool, enable-forest: bool, enable-group: bool,
+    pomodoro-index: int, short-index: int, long-index: int, after-index: int,
+    auto-start-next-pomodoro: bool, auto-start-break: bool, disable-break: bool,
+    alarm-index: int, alarm-volume: float, noise-index: int, noise-volume: float,
+    theme-index: int, sync-theme-globally: bool, rotate-background: bool,
+}
+
+component NavRow inherits Rectangle {
+    in property <NavItem> item;
+    in property <bool> selected;
+    callback clicked();
+    height: item.kind == 2 ? 17px : 36px;
+    border-radius: 18px;
+    background: item.kind == 2 ? transparent : selected ? Theme.md.secondary-container : (ta.has-hover ? Theme.md.on-surface.with-alpha(0.06) : transparent);
+    if item.kind == 2: Rectangle { height: 1px; x: 8px; width: parent.width - 16px; background: Theme.md.outline-variant; }
+    if item.kind != 2: HorizontalLayout {
+        padding-left: item.kind == 3 ? 30px : 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        if item.kind == 1: Icon { source: item.expanded ? Icons.chevron-down : Icons.chevron-right; width: 12px; height: 12px; y: (parent.height - self.height) / 2; }
+        if item.has-dot: Rectangle { width: 18px; Rectangle { width: 10px; height: 10px; border-radius: 5px; background: item.dot; } }
+        if !item.has-dot: Icon { source: Icons.named(item.icon); y: (parent.height - self.height) / 2;
+            tint: selected ? Theme.md.on-secondary-container : Theme.md.on-surface-variant; }
+        Text { text: item.title; overflow: elide; vertical-alignment: center; horizontal-stretch: 1;
+            color: selected ? Theme.md.on-secondary-container : Theme.md.on-surface;
+            font-size: 13px; font-weight: selected || item.kind == 1 ? 600 : 400; }
+        Text { text: item.trailing; font-size: 11px; vertical-alignment: center; color: Theme.md.on-surface-variant; }
+        Text { text: item.count; font-size: 11px; font-weight: 600; vertical-alignment: center; min-width: 16px; horizontal-alignment: right;
+            color: selected ? Theme.md.on-secondary-container : Theme.md.on-surface; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component TaskRow inherits Rectangle {
+    in property <TaskRowData> t;
+    callback toggle(string);
+    callback play(string);
+    callback open(string);
+    height: t.header ? 30px : (t.sub != "" ? 56px : 48px);
+    if t.header: HorizontalLayout {
+        padding-left: 6px; padding-top: 10px; spacing: 8px;
+        Rectangle { width: 8px; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: t.tint; } }
+        Text { text: t.header-name; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; vertical-alignment: center; }
+    }
+    if !t.header: Rectangle {
+        y: 2px;
+        height: parent.height - 4px;
+        border-radius: Theme.r-row;
+        background: t.active ? Theme.md.secondary-container.with-alpha(0.6) : (ta.has-hover ? Theme.md.surface-high : Theme.md.surface);
+        ta := TouchArea { mouse-cursor: pointer; clicked => { root.open(t.id); } }
+        HorizontalLayout {
+            padding-left: 14px; padding-right: 14px; spacing: 12px;
+            CircleCheck { done: t.done; tint: t.tint; y: (parent.height - self.height) / 2; toggled => { root.toggle(t.id); } }
+            IconButton { icon: t.running ? Icons.pause : Icons.play; size: 28px; tint: Theme.md.primary; tooltip: "Start a Pomodoro for this task";
+                y: (parent.height - self.height) / 2; clicked => { root.play(t.id); } }
+            VerticalLayout {
+                alignment: center; spacing: 2px; horizontal-stretch: 1;
+                Text { text: t.title; overflow: elide; font-size: 13px; color: t.done ? Theme.md.on-surface-variant : Theme.md.on-surface; }
+                if t.sub != "": Text { text: t.sub; font-size: 11px; color: Theme.md.on-surface-variant; }
+            }
+            Text { text: t.pomos; font-size: 11px; color: Theme.md.on-surface-variant; vertical-alignment: center; }
+            Text { text: t.due; font-size: 11px; font-weight: 500; min-width: 64px; horizontal-alignment: right; vertical-alignment: center;
+                color: t.overdue ? Theme.md.error : Theme.md.on-surface-variant; }
+        }
+    }
+}
+
+component Metric inherits VerticalLayout {
+    in property <string> value;
+    in property <string> label;
+    alignment: center; spacing: 4px; horizontal-stretch: 1;
+    Text { text: value; font-size: 24px; font-weight: 600; color: Theme.md.primary; horizontal-alignment: center; }
+    Text { text: label; font-size: 12px; color: Theme.md.on-surface-variant; horizontal-alignment: center; }
+}
+
+component DayCell inherits Rectangle {
+    in property <DayData> d;
+    callback add(string);
+    callback open(string);
+    background: ta.has-hover ? Theme.md.on-surface.with-alpha(0.03) : transparent;
+    ta := TouchArea { }
+    VerticalLayout {
+        padding: 4px; spacing: 3px; alignment: start;
+        HorizontalLayout {
+            height: 24px;
+            Rectangle {
+                width: 24px; height: 24px; border-radius: 12px;
+                background: d.today ? Theme.md.primary : transparent;
+                Text { text: d.day; font-size: 12px; font-weight: d.today ? 700 : 400;
+                    color: d.today ? Theme.md.on-primary : (d.in-month ? Theme.md.on-surface : Theme.md.on-surface-variant.with-alpha(0.5)); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if ta.has-hover: IconButton { icon: Icons.plus; size: 22px; tint: Theme.md.primary; tooltip: "Add on this day"; clicked => { root.add(d.key); } }
+        }
+        for e in d.events: Rectangle {
+            height: 18px;
+            border-radius: 5px;
+            background: e.tint.with-alpha(Theme.md.dark ? 0.28 : 0.35);
+            clip: true;
+            Rectangle { x: 0; width: 3px; background: e.tint; }
+            Text { x: 7px; width: parent.width - 10px; text: e.label; font-size: 10.5px; font-weight: 500; overflow: elide;
+                color: Theme.md.on-surface.with-alpha(e.done ? 0.5 : 1); }
+            TouchArea { mouse-cursor: pointer; clicked => { root.open(e.id); } }
+        }
+        if d.more != "": Text { text: d.more; font-size: 10px; color: Theme.md.on-surface-variant; }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "College Pomodoro";
+    icon: @image-url("../assets/icon-256.png");
+    preferred-width: 1320px;
+    preferred-height: 860px;
+    min-width: 1040px;
+    min-height: 680px;
+    background: Theme.md.background;
+    default-font-size: 13px;
+
+    // ---------- shell ----------
+    in property <string> username;
+    in property <image> avatar;
+    in property <bool> has-avatar;
+    in property <string> initial: "C";
+    in-out property <string> view: "today";
+    in property <[NavItem]> nav;
+    in property <string> banner;
+    callback navigate(string);
+    callback search-changed(string);
+    callback toggle-semester(string);
+    callback open-settings();
+    in-out property <bool> show-new-course;
+    in-out property <bool> show-new-semester;
+    in property <[string]> semester-names;
+    callback create-semester(string);
+    callback create-course(string, int, int);
+
+    // ---------- task list ----------
+    in property <string> list-title;
+    in property <string> list-badge;
+    in property <[string]> m-values: ["0m", "0", "0m", "0"];
+    in property <[TaskRowData]> rows;
+    in property <string> empty-text;
+    in-out property <int> sort-index;
+    in property <[string]> course-names: ["No course"];
+    in-out property <int> qa-type;
+    in-out property <int> qa-pomos: 1;
+    in-out property <int> qa-course;
+    in-out property <int> qa-due;
+    callback sort-changed(int);
+    callback quick-add(string);
+    callback toggle-task(string);
+    callback play-task(string);
+    callback open-task(string);
+
+    // ---------- calendar ----------
+    in property <string> month-title;
+    in property <[DayData]> days;
+    in-out property <int> cal-filter;
+    callback month-shift(int);
+    callback cal-filter-changed(int);
+    in-out property <bool> show-cal-add;
+    in property <string> cal-add-title;
+    in-out property <int> ca-type;
+    in-out property <int> ca-course;
+    in-out property <int> ca-pomos: 1;
+    callback cal-add(string);
+    callback cal-add-confirm(string);
+
+    // ---------- task editor ----------
+    in-out property <bool> show-editor;
+    in-out property <string> ed-title;
+    in-out property <int> ed-type;
+    in-out property <int> ed-course;
+    in-out property <int> ed-priority;
+    in-out property <int> ed-pomos: 1;
+    in property <int> ed-done-pomos;
+    in-out property <string> ed-due;
+    in-out property <bool> ed-someday;
+    in-out property <string> ed-notes;
+    in property <bool> ed-completed;
+    callback editor-save();
+    callback editor-delete();
+    callback editor-focus();
+    callback editor-toggle-done();
+    callback editor-due-shortcut(int);
+
+    // ---------- timer / focus ----------
+    in property <image> background-image;
+    in property <string> time-text: "25:00";
+    in property <string> mode-label: "Pomodoro";
+    in property <int> timer-status; // 0 idle, 1 running, 2 paused
+    in property <bool> stopwatch;
+    in property <string> start-label: "Start to Focus";
+    in property <string> lit-ticks;
+    in property <string> dim-ticks;
+    in property <string> arc;
+    in property <float> progress;
+    in property <[string]> focus-task-names: ["No task"];
+    in-out property <int> focus-task-index;
+    in-out property <int> mode-index;
+    in property <bool> rotate-indicator: true;
+    in property <string> pill-task;
+    in property <bool> show-pill;
+    in property <string> focus-today: "0m";
+    in property <string> focus-sessions: "0 sessions completed";
+    in property <[TaskRowData]> queue;
+    in property <[Block]> blocks;
+    in property <string> tl-start: "09:00";
+    in property <string> tl-end;
+    in property <bool> ranking-on;
+    in property <[RankData]> ranking;
+    in property <bool> forest-on;
+    in property <int> forest-count;
+    in property <string> noise-label: "Off";
+    in-out property <bool> show-noise;
+    in property <[string]> noise-names;
+    callback timer-start();
+    callback timer-pause();
+    callback timer-complete();
+    callback timer-reset();
+    callback set-mode(int);
+    callback set-focus-task(int);
+    callback toggle-fullscreen();
+
+    // ---------- settings ----------
+    in-out property <bool> show-settings;
+    in-out property <int> settings-tab;
+    in property <SettingsData> st;
+    in property <[string]> pomodoro-options;
+    in property <[string]> short-options;
+    in property <[string]> long-options;
+    in property <[string]> after-options;
+    in property <[string]> alarm-names;
+    in property <[ToggleData]> smart-toggles;
+    in property <[ProjectRow]> project-rows;
+    in property <[Swatch]> swatches;
+    in property <[SceneRow]> scene-rows;
+    in property <string> sync-status;
+    in property <bool> sync-online;
+    in property <string> sync-error;
+    in-out property <string> device-name;
+    in property <[PeerData]> peers;
+    in property <[FoundData]> found;
+    in-out property <int> pair-mode; // 0 none, 1 host, 2 join
+    in property <string> pair-code;
+    in property <string> pair-left;
+    in property <string> pair-address;
+    in-out property <string> join-address;
+    in-out property <string> join-code;
+    in property <string> join-error;
+    in property <bool> joining;
+    in property <string> about-version;
+    in property <string> about-os;
+    in property <string> about-data;
+    in-out property <bool> show-delete-confirm;
+    in-out property <string> delete-typed;
+    callback set-bool(string, bool);
+    callback set-index(string, int);
+    callback set-float(string, float);
+    callback set-string(string, string);
+    callback set-list(string, bool);
+    callback rename-device(string);
+    callback sync-now();
+    callback open-pairing();
+    callback start-join();
+    callback select-found(string);
+    callback do-join();
+    callback unpair(string);
+    callback upload-avatar();
+    callback remove-avatar();
+    callback save-username(string);
+    callback delete-data();
+    callback export-backup();
+    callback preview-alarm();
+    callback add-background();
+    callback remove-background(string);
+    callback project-rename(int, string, string);
+    callback project-color(int, string);
+    callback project-visible(string, bool);
+    callback project-delete(int, string);
+
+    // Std widgets (LineEdit, ComboBox, Switch…) follow the app's light/dark choice.
+    in property <bool> force-dark: true;
+    out property <bool> system-dark;
+    init => {
+        root.system-dark = StdPalette.color-scheme == ColorScheme.dark;
+        StdPalette.color-scheme = root.force-dark ? ColorScheme.dark : ColorScheme.light;
+        keys.focus();
+    }
+    changed force-dark => { StdPalette.color-scheme = root.force-dark ? ColorScheme.dark : ColorScheme.light; }
+
+    callback shortcut(string, bool, bool);
+    keys := FocusScope {
+    key-pressed(e) => {
+        root.shortcut(e.text == Key.F11 ? "F11" : (e.text == Key.Return ? "Enter" : e.text), e.modifiers.control || e.modifiers.meta, e.modifiers.shift);
+        return reject;
+    }
+    VerticalLayout {
+        // Top app bar: avatar + name, and ONLY the Settings gear on the right.
+        Rectangle {
+            height: 52px;
+            background: Theme.md.surface-low;
+            HorizontalLayout {
+                padding-left: 16px; padding-right: 12px; spacing: 10px;
+                Rectangle {
+                    width: 30px; height: 30px; y: (parent.height - self.height) / 2;
+                    border-radius: 15px; clip: true;
+                    background: Theme.md.primary-container;
+                    if has-avatar: Image { source: avatar; width: 30px; height: 30px; image-fit: cover; }
+                    if !has-avatar: Text { text: initial; color: Theme.md.on-primary-container; font-size: 14px; font-weight: 600; }
+                }
+                Text { text: username; color: Theme.md.on-surface; font-size: 14px; font-weight: 600; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; }
+                IconButton { icon: Icons.gear; size: 36px; tooltip: "Settings"; y: (parent.height - self.height) / 2; clicked => { root.open-settings(); } }
+            }
+        }
+        HorizontalLayout {
+            // ---------- navigation drawer ----------
+            Rectangle {
+                width: 272px;
+                background: Theme.md.surface-low;
+                VerticalLayout {
+                    padding-top: 12px;
+                    Rectangle {
+                        height: 40px;
+                        x: 12px; width: parent.width - 24px;
+                        border-radius: 20px;
+                        background: Theme.md.surface-highest;
+                        HorizontalLayout {
+                            padding-left: 14px; padding-right: 8px; spacing: 6px;
+                            Icon { source: Icons.search; y: (parent.height - self.height) / 2; width: 16px; height: 16px; }
+                            search := LineEdit { placeholder-text: "Search tasks, courses..."; edited(t) => { root.search-changed(t); } }
+                        }
+                    }
+                    ListView {
+                        vertical-stretch: 1;
+                        for item in nav: Rectangle {
+                            height: nr.height + 2px;
+                            nr := NavRow {
+                                x: 8px; width: parent.width - 16px;
+                                item: item;
+                                selected: item.key == root.view;
+                                clicked => {
+                                    if (item.kind == 1) { root.toggle-semester(item.key); } else if (item.kind != 2) { root.navigate(item.key); }
+                                }
+                            }
+                        }
+                    }
+                    Divider { }
+                    HorizontalLayout {
+                        height: 44px; padding-left: 8px; padding-right: 8px;
+                        PillButton { text: "Add Course"; kind: 2; has-icon: true; icon: Icons.plus; enabled: semester-names.length > 0;
+                            y: (parent.height - self.height) / 2; clicked => { root.show-new-course = true; } }
+                        Rectangle { horizontal-stretch: 1; }
+                        PillButton { text: "New Folder"; kind: 2; has-icon: true; icon: Icons.folder;
+                            y: (parent.height - self.height) / 2; clicked => { root.show-new-semester = true; } }
+                    }
+                }
+            }
+
+            // ---------- content ----------
+            Rectangle {
+                horizontal-stretch: 1;
+                clip: true;
+
+                if view != "calendar" && view != "focus": VerticalLayout {
+                    padding-left: 28px; padding-right: 28px; padding-top: 20px; spacing: 16px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text { text: list-title; font-size: 28px; font-weight: 600; color: Theme.md.on-surface; vertical-alignment: center; }
+                        if list-badge != "": Rectangle {
+                            height: 24px; y: (parent.height - self.height) / 2; border-radius: 12px;
+                            background: Theme.md.secondary-container;
+                            min-width: badge.preferred-width + 20px;
+                            badge := Text { text: list-badge; font-size: 12px; font-weight: 500; color: Theme.md.on-secondary-container; }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Icon { source: Icons.sort; y: (parent.height - self.height) / 2; }
+                        ComboBox { width: 150px; model: ["Due Date", "Priority", "Course", "Study Type"];
+                            current-index <=> root.sort-index; selected => { root.sort-changed(self.current-index); } }
+                    }
+                    Card {
+                        height: 84px;
+                        HorizontalLayout {
+                            Metric { value: m-values[0]; label: "Estimated Time"; }
+                            Rectangle { width: 1px; height: 36px; y: (parent.height - self.height) / 2; background: Theme.md.outline-variant; }
+                            Metric { value: m-values[1]; label: "Tasks Left"; }
+                            Rectangle { width: 1px; height: 36px; y: (parent.height - self.height) / 2; background: Theme.md.outline-variant; }
+                            Metric { value: m-values[2]; label: "Elapsed Time"; }
+                            Rectangle { width: 1px; height: 36px; y: (parent.height - self.height) / 2; background: Theme.md.outline-variant; }
+                            Metric { value: m-values[3]; label: "Completed"; }
+                        }
+                    }
+                    // Quick-add study bar
+                    Rectangle {
+                        height: 52px;
+                        background: Theme.md.surface;
+                        border-radius: Theme.r-row;
+                        border-width: qa.has-focus ? 1.5px : 0;
+                        border-color: Theme.md.primary;
+                        HorizontalLayout {
+                            padding-left: 14px; padding-right: 10px; spacing: 8px;
+                            Icon { source: Icons.plus; tint: Theme.md.primary; y: (parent.height - self.height) / 2; }
+                            qa := LineEdit {
+                                horizontal-stretch: 1;
+                                placeholder-text: "Add a study task, press Enter to save...";
+                                accepted(text) => { root.quick-add(text); self.text = ""; }
+                            }
+                            ComboBox { width: 116px; model: ["Task", "Test", "Week Study"]; current-index <=> root.qa-type; }
+                            HorizontalLayout {
+                                spacing: 2px; alignment: center;
+                                for n in 5: Rectangle {
+                                    width: 14px; height: 14px; y: (parent.height - self.height) / 2; border-radius: 7px;
+                                    background: n < root.qa-pomos ? #E57373 : transparent;
+                                    border-width: n < root.qa-pomos ? 0 : 1.5px; border-color: Theme.md.outline;
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.qa-pomos = n + 1; } }
+                                }
+                            }
+                            ComboBox { width: 160px; model: root.course-names; current-index <=> root.qa-course; }
+                            ComboBox { width: 116px; model: ["No date", "Today", "Tomorrow", "In 2 days", "Next week"]; current-index <=> root.qa-due; }
+                        }
+                    }
+                    if rows.length == 0: Text { text: empty-text; color: Theme.md.on-surface-variant; horizontal-alignment: center; height: 80px; vertical-alignment: center; }
+                    ListView {
+                        vertical-stretch: 1;
+                        for r in rows: TaskRow {
+                            t: r;
+                            toggle(id) => { root.toggle-task(id); }
+                            play(id) => { root.play-task(id); }
+                            open(id) => { root.open-task(id); }
+                        }
+                    }
+                }
+
+                if view == "calendar": VerticalLayout {
+                    padding-left: 28px; padding-right: 28px; padding-top: 20px; padding-bottom: 76px; spacing: 14px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Text { text: month-title; font-size: 28px; font-weight: 600; color: Theme.md.on-surface; vertical-alignment: center; }
+                        Rectangle { horizontal-stretch: 1; }
+                        for f[i] in ["All", "Tests", "Week Study", "Tasks"]: Chip {
+                            text: f; selected: root.cal-filter == i; y: (parent.height - self.height) / 2;
+                            clicked => { root.cal-filter = i; root.cal-filter-changed(i); }
+                        }
+                        Rectangle {
+                            width: 150px; height: 38px; y: (parent.height - self.height) / 2;
+                            border-radius: 19px; background: Theme.md.secondary-container;
+                            HorizontalLayout {
+                                padding-left: 3px; padding-right: 3px;
+                                IconButton { icon: Icons.chevron-left; tint: Theme.md.on-secondary-container; tooltip: "Previous month"; y: 3px; clicked => { root.month-shift(-1); } }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    Text { text: "Today"; font-weight: 500; color: Theme.md.on-secondary-container; }
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.month-shift(0); } }
+                                }
+                                IconButton { icon: Icons.chevron-right; tint: Theme.md.on-secondary-container; tooltip: "Next month"; y: 3px; clicked => { root.month-shift(1); } }
+                            }
+                        }
+                    }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        background: Theme.md.surface;
+                        border-radius: Theme.r-card;
+                        clip: true;
+                        VerticalLayout {
+                            HorizontalLayout {
+                                height: 32px;
+                                for d in ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]: Text {
+                                    text: d; font-size: 12px; font-weight: 500; color: Theme.md.on-surface-variant;
+                                    horizontal-alignment: center; vertical-alignment: center; horizontal-stretch: 1; width: 1px;
+                                }
+                            }
+                            Divider { }
+                            for row in 6: VerticalLayout {
+                                vertical-stretch: 1;
+                                HorizontalLayout {
+                                    vertical-stretch: 1;
+                                    for col in 7: HorizontalLayout {
+                                        horizontal-stretch: 1; width: 1px;
+                                        DayCell {
+                                            horizontal-stretch: 1;
+                                            d: root.days[row * 7 + col];
+                                            add(k) => { root.cal-add(k); }
+                                            open(id) => { root.open-task(id); }
+                                        }
+                                        if col < 6: Rectangle { width: 1px; background: Theme.md.outline-variant; }
+                                    }
+                                }
+                                if row < 5: Divider { }
+                            }
+                        }
+                    }
+                }
+
+                if view == "focus": HorizontalLayout {
+                    // Focus canvas with the session background
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        clip: true;
+                        background: Theme.t.background;
+                        Image { source: background-image; width: parent.width; height: parent.height; image-fit: cover; }
+                        Rectangle { background: @linear-gradient(180deg, #00000026 0%, #00000000 45%, #00000059 100%); }
+                        VerticalLayout {
+                            padding-top: 20px; padding-bottom: 24px; spacing: 0;
+                            HorizontalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    height: 42px;
+                                    border-radius: 21px;
+                                    background: Theme.t.surface.with-alpha(0.72);
+                                    HorizontalLayout {
+                                        padding-left: 14px; padding-right: 14px; spacing: 10px;
+                                        Icon { source: Icons.scope; tint: Theme.t.on-surface; y: (parent.height - self.height) / 2; }
+                                        ComboBox { width: 300px; model: root.focus-task-names; current-index <=> root.focus-task-index;
+                                            selected => { root.set-focus-task(self.current-index); } }
+                                        if rotate-indicator: Rectangle { width: 1px; height: 16px; y: (parent.height - self.height) / 2; background: Theme.t.on-surface.with-alpha(0.25); }
+                                        if rotate-indicator: Text { text: "Background changes every session"; font-size: 11px; color: Theme.t.on-surface-variant; vertical-alignment: center; }
+                                    }
+                                }
+                            }
+                            Rectangle { vertical-stretch: 1; }
+                            HorizontalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 340px; height: 340px;
+                                    border-radius: 170px;
+                                    background: Theme.t.surface.with-alpha(0.62);
+                                    accessible-role: text;
+                                    accessible-label: mode-label + " " + time-text;
+                                    Path { width: 340px; height: 340px; viewbox-width: 340; viewbox-height: 340; commands: dim-ticks; stroke: Theme.t.on-surface.with-alpha(0.25); stroke-width: 2px; }
+                                    Path { width: 340px; height: 340px; viewbox-width: 340; viewbox-height: 340; commands: lit-ticks; stroke: Theme.t.primary; stroke-width: 3px; }
+                                    if arc != "": Path { width: 340px; height: 340px; viewbox-width: 340; viewbox-height: 340; commands: arc; stroke: Theme.t.primary; stroke-width: 6px; fill: transparent; }
+                                    VerticalLayout {
+                                        alignment: center; spacing: 6px;
+                                        Text { text: time-text; font-size: 64px; font-weight: 300; color: Theme.t.on-surface; horizontal-alignment: center; }
+                                        Text { text: timer-status == 2 ? "Paused" : mode-label; font-size: 14px; font-weight: 500; color: Theme.t.on-surface-variant; horizontal-alignment: center; }
+                                    }
+                                }
+                            }
+                            Rectangle { height: 28px; }
+                            HorizontalLayout {
+                                alignment: center; spacing: 12px;
+                                if timer-status == 0: PillButton { text: start-label; large: true; has-icon: true; icon: Icons.play; timer-palette: true; clicked => { root.timer-start(); } }
+                                if timer-status == 1: PillButton { text: "Pause"; large: true; has-icon: true; icon: Icons.pause; timer-palette: true; clicked => { root.timer-pause(); } }
+                                if timer-status == 1 && stopwatch: PillButton { text: "Complete"; large: true; kind: 1; has-icon: true; icon: Icons.check; timer-palette: true; clicked => { root.timer-complete(); } }
+                                if timer-status == 2: PillButton { text: "Resume"; large: true; has-icon: true; icon: Icons.play; timer-palette: true; clicked => { root.timer-start(); } }
+                                if timer-status == 2: PillButton { text: "Complete"; large: true; kind: 1; has-icon: true; icon: Icons.check; timer-palette: true; clicked => { root.timer-complete(); } }
+                                if timer-status == 2: IconButton { icon: Icons.undo; size: 52px; tint: Theme.t.on-surface; tooltip: "Reset without logging";
+                                    y: (parent.height - self.height) / 2; clicked => { root.timer-reset(); } }
+                            }
+                            Rectangle { vertical-stretch: 1; }
+                            HorizontalLayout {
+                                alignment: center; spacing: 8px;
+                                Rectangle {
+                                    height: 40px; border-radius: 20px; background: Theme.t.surface.with-alpha(0.72);
+                                    min-width: fsl.preferred-width;
+                                    fsl := HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 6px;
+                                        Icon { source: Icons.expand; tint: Theme.t.on-surface; y: (parent.height - self.height) / 2; width: 16px; height: 16px; }
+                                        Text { text: "Fullscreen"; color: Theme.t.on-surface; font-weight: 500; vertical-alignment: center; } }
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.toggle-fullscreen(); } }
+                                }
+                                Rectangle {
+                                    height: 40px; border-radius: 20px; background: Theme.t.surface.with-alpha(0.72);
+                                    HorizontalLayout { padding-left: 12px; padding-right: 6px; spacing: 6px;
+                                        Icon { source: Icons.timer; tint: Theme.t.on-surface; y: (parent.height - self.height) / 2; width: 16px; height: 16px; }
+                                        ComboBox { width: 150px; enabled: root.timer-status == 0; model: ["Pomodoro", "Short Break", "Long Break", "Stopwatch"];
+                                            current-index <=> root.mode-index; selected => { root.set-mode(self.current-index); } } }
+                                }
+                                Rectangle {
+                                    height: 40px; border-radius: 20px; background: Theme.t.surface.with-alpha(0.72);
+                                    min-width: nl.preferred-width;
+                                    nl := HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 6px;
+                                        Icon { source: Icons.wave; tint: Theme.t.on-surface; y: (parent.height - self.height) / 2; width: 16px; height: 16px; }
+                                        Text { text: noise-label; color: Theme.t.on-surface; font-weight: 500; vertical-alignment: center; } }
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.show-noise = true; } }
+                                }
+                            }
+                        }
+                    }
+                    // Right status panel (dynamic-tinted cards)
+                    Rectangle {
+                        width: 340px;
+                        background: Theme.t.surface-low;
+                        ScrollView {
+                            VerticalLayout {
+                                padding: 16px; spacing: 12px; alignment: start;
+                                Card {
+                                    fill: Theme.t.surface;
+                                    VerticalLayout { padding: 16px; spacing: 6px;
+                                        Text { text: "Focus Time of Today"; font-size: 13px; font-weight: 500; color: Theme.t.on-surface-variant; }
+                                        Text { text: focus-today; font-size: 40px; font-weight: 600; color: Theme.t.primary; }
+                                        Text { text: focus-sessions; font-size: 12px; color: Theme.t.on-surface-variant; }
+                                    }
+                                }
+                                Card {
+                                    fill: Theme.t.surface;
+                                    VerticalLayout { padding: 16px; spacing: 8px;
+                                        Text { text: "Today"; font-size: 13px; font-weight: 500; color: Theme.t.on-surface-variant; }
+                                        if queue.length == 0: Text { text: "No tasks due today."; font-size: 11px; color: Theme.t.on-surface-variant; }
+                                        for q in queue: HorizontalLayout {
+                                            spacing: 10px; height: 40px;
+                                            CircleCheck { done: q.done; tint: q.tint; y: (parent.height - self.height) / 2; toggled => { root.toggle-task(q.id); } }
+                                            VerticalLayout { alignment: center; horizontal-stretch: 1;
+                                                Text { text: q.title; overflow: elide; color: Theme.t.on-surface; }
+                                                Text { text: q.pomos; font-size: 10px; color: Theme.t.on-surface-variant; } }
+                                            IconButton { icon: q.active ? Icons.scope : Icons.play; size: 28px; filled: true; fill-color: Theme.t.primary; filled-tint: Theme.t.on-primary;
+                                                tooltip: "Focus on this task"; y: (parent.height - self.height) / 2; clicked => { root.play-task(q.id); } }
+                                        }
+                                    }
+                                }
+                                Card {
+                                    fill: Theme.t.surface;
+                                    VerticalLayout { padding: 16px; spacing: 8px;
+                                        Text { text: "Today's Focus Time Records"; font-size: 13px; font-weight: 500; color: Theme.t.on-surface-variant; }
+                                        Rectangle {
+                                            height: 18px; border-radius: 9px; background: Theme.t.surface-highest;
+                                            for b in blocks: Rectangle {
+                                                x: parent.width * b.x; width: max(3px, parent.width * b.w); height: 18px;
+                                                border-radius: 3px; background: Theme.t.primary;
+                                                bta := TouchArea { }
+                                                if bta.has-hover: Rectangle {
+                                                    y: -48px; x: -40px; width: 220px; height: 42px; border-radius: 8px;
+                                                    background: Theme.t.surface-highest; drop-shadow-blur: 8px; drop-shadow-color: #0006;
+                                                    Text { text: b.tip; font-size: 11px; color: Theme.t.on-surface; wrap: word-wrap; width: parent.width - 12px; }
+                                                }
+                                            }
+                                        }
+                                        HorizontalLayout {
+                                            Text { text: tl-start; font-size: 10px; color: Theme.t.on-surface-variant; }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            Text { text: tl-end; font-size: 10px; color: Theme.t.on-surface-variant; }
+                                        }
+                                    }
+                                }
+                                if ranking-on: Card {
+                                    fill: Theme.t.surface;
+                                    VerticalLayout { padding: 16px; spacing: 8px;
+                                        Text { text: "Focus Time Ranking · 7 days"; font-size: 13px; font-weight: 500; color: Theme.t.on-surface-variant; }
+                                        if ranking.length == 0: Text { text: "No focus sessions this week yet."; font-size: 11px; color: Theme.t.on-surface-variant; }
+                                        for r[i] in ranking: HorizontalLayout { spacing: 8px; height: 20px;
+                                            Text { text: (i + 1); width: 14px; color: Theme.t.on-surface-variant; vertical-alignment: center; }
+                                            Text { text: r.name; width: 110px; overflow: elide; color: Theme.t.on-surface; vertical-alignment: center; }
+                                            Rectangle { horizontal-stretch: 1;
+                                                Rectangle { x: 0; height: 8px; width: parent.width * r.frac; border-radius: 4px; background: r.tint; } }
+                                            Text { text: r.value; font-size: 11px; color: Theme.t.on-surface; vertical-alignment: center; }
+                                        }
+                                    }
+                                }
+                                if forest-on: Card {
+                                    fill: Theme.t.surface;
+                                    VerticalLayout { padding: 16px; spacing: 8px;
+                                        Text { text: "Forest"; font-size: 13px; font-weight: 500; color: Theme.t.on-surface-variant; }
+                                        if forest-count == 0: Text { text: "Each completed Pomodoro grows a tree here."; font-size: 11px; color: Theme.t.on-surface-variant; }
+                                        HorizontalLayout { alignment: start; spacing: 4px;
+                                            for i in min(forest-count, 12): Icon { source: Icons.tree; tint: Theme.t.primary; width: 20px; height: 20px; } }
+                                        if forest-count > 12: Text { text: "+" + (forest-count - 12) + " more"; font-size: 11px; color: Theme.t.on-surface-variant; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Floating mini-timer pill
+                if show-pill && view != "focus": Rectangle {
+                    y: parent.height - 72px;
+                    x: (parent.width - self.width) / 2;
+                    width: pl.preferred-width;
+                    height: 52px;
+                    border-radius: 26px;
+                    background: Theme.md.surface-high;
+                    drop-shadow-blur: 16px;
+                    drop-shadow-color: #00000055;
+                    drop-shadow-offset-y: 6px;
+                    pl := HorizontalLayout {
+                        padding-left: 18px; padding-right: 8px; spacing: 14px;
+                        Rectangle { width: 26px; height: 26px; y: (parent.height - self.height) / 2;
+                            Path { viewbox-width: 26; viewbox-height: 26; width: 26px; height: 26px; stroke: Theme.md.on-surface.with-alpha(0.15); stroke-width: 3px;
+                                commands: "M 13 1.5 A 11.5 11.5 0 1 1 12.99 1.5"; }
+                            Text { text: Math.round(progress * 100) + "%"; font-size: 8px; color: Theme.md.primary; }
+                        }
+                        Text { text: time-text; font-size: 18px; font-weight: 600; color: Theme.md.on-surface; vertical-alignment: center; }
+                        Text { text: pill-task; max-width: 220px; overflow: elide; color: Theme.md.on-surface-variant; vertical-alignment: center; }
+                        IconButton { icon: timer-status == 1 ? Icons.pause : Icons.play; size: 36px; filled: true; tooltip: "Start or pause";
+                            y: (parent.height - self.height) / 2; clicked => { if (root.timer-status == 1) { root.timer-pause(); } else { root.timer-start(); } } }
+                        IconButton { icon: Icons.expand; size: 36px; tooltip: "Expand focus timer"; y: (parent.height - self.height) / 2; clicked => { root.navigate("focus"); } }
+                    }
+                }
+            }
+        }
+    }
+
+    }
+
+    // Banner
+    if banner != "": Rectangle {
+        y: 60px; x: (parent.width - self.width) / 2;
+        height: 40px; width: bt.preferred-width + 32px;
+        border-radius: 20px; background: Theme.md.primary-container;
+        bt := Text { text: banner; color: Theme.md.on-primary-container; }
+    }
+
+    // ---------------- dialogs ----------------
+    if show-new-semester: Dialog {
+        title: "New semester folder"; dialog-width: 400px;
+        close => { root.show-new-semester = false; }
+        sem := LineEdit { placeholder-text: "e.g. Spring 2027"; accepted(t) => { root.create-semester(t); root.show-new-semester = false; } }
+        HorizontalLayout { alignment: end; spacing: 8px;
+            PillButton { text: "Cancel"; kind: 2; clicked => { root.show-new-semester = false; } }
+            PillButton { text: "Create"; clicked => { root.create-semester(sem.text); root.show-new-semester = false; } } }
+    }
+
+    if show-new-course: Dialog {
+        title: "New course"; dialog-width: 420px;
+        close => { root.show-new-course = false; }
+        cname := LineEdit { placeholder-text: "e.g. Calculus 1"; }
+        csem := ComboBox { model: root.semester-names; current-index: root.semester-names.length - 1; }
+        property <int> color-index: 0;
+        HorizontalLayout { spacing: 6px; alignment: start;
+            for c[i] in [#80CBC4, #F48FB1, #90CAF9, #FFCC80, #A5D6A7, #CE93D8, #EF9A9A, #B0BEC5, #FFF59D, #80DEEA]: Rectangle {
+                width: 22px; height: 22px; border-radius: 11px; background: c;
+                border-width: i == color-index ? 2px : 0; border-color: Theme.md.on-surface;
+                TouchArea { mouse-cursor: pointer; clicked => { color-index = i; } } } }
+        HorizontalLayout { alignment: end; spacing: 8px;
+            PillButton { text: "Cancel"; kind: 2; clicked => { root.show-new-course = false; } }
+            PillButton { text: "Add Course"; clicked => { root.create-course(cname.text, csem.current-index, color-index); root.show-new-course = false; } } }
+    }
+
+    if show-cal-add: Dialog {
+        title: cal-add-title; dialog-width: 420px;
+        close => { root.show-cal-add = false; }
+        catitle := LineEdit { placeholder-text: "Title"; accepted(t) => { root.cal-add-confirm(t); } }
+        Segmented { options: ["Test", "Week Study", "Task"]; selected <=> root.ca-type; }
+        ComboBox { model: root.course-names; current-index <=> root.ca-course; }
+        HorizontalLayout { spacing: 8px;
+            Text { text: "Estimated Pomodoros"; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+            IconButton { icon: Icons.minus; tooltip: "Fewer"; clicked => { root.ca-pomos = max(1, root.ca-pomos - 1); } }
+            Text { text: root.ca-pomos; width: 24px; horizontal-alignment: center; vertical-alignment: center; color: Theme.md.on-surface; }
+            IconButton { icon: Icons.plus; tooltip: "More"; clicked => { root.ca-pomos = min(40, root.ca-pomos + 1); } } }
+        HorizontalLayout { alignment: end; spacing: 8px;
+            PillButton { text: "Cancel"; kind: 2; clicked => { root.show-cal-add = false; } }
+            PillButton { text: "Add"; clicked => { root.cal-add-confirm(catitle.text); } } }
+    }
+
+    if show-editor: Dialog {
+        title: "Edit study item"; dialog-width: 540px;
+        close => { root.show-editor = false; }
+        LineEdit { text <=> root.ed-title; placeholder-text: "Title"; }
+        Segmented { options: ["Task", "Test", "Week Study"]; selected <=> root.ed-type; }
+        GridLayout {
+            spacing: 10px;
+            Row { Text { text: "Course"; color: Theme.md.on-surface-variant; vertical-alignment: center; }
+                ComboBox { model: root.course-names; current-index <=> root.ed-course; } }
+            Row { Text { text: "Priority"; color: Theme.md.on-surface-variant; vertical-alignment: center; }
+                ComboBox { model: ["None", "Low", "Medium", "High"]; current-index <=> root.ed-priority; } }
+            Row { Text { text: "Pomodoros"; color: Theme.md.on-surface-variant; vertical-alignment: center; }
+                HorizontalLayout { spacing: 8px;
+                    IconButton { icon: Icons.minus; tooltip: "Fewer"; clicked => { root.ed-pomos = max(1, root.ed-pomos - 1); } }
+                    Text { text: root.ed-done-pomos + " done of " + root.ed-pomos + " estimated"; color: Theme.md.on-surface; vertical-alignment: center; }
+                    IconButton { icon: Icons.plus; tooltip: "More"; clicked => { root.ed-pomos = min(40, root.ed-pomos + 1); } } } }
+            Row { Text { text: "Due date"; color: Theme.md.on-surface-variant; vertical-alignment: center; }
+                HorizontalLayout { spacing: 6px;
+                    LineEdit { text <=> root.ed-due; placeholder-text: "YYYY-MM-DD"; width: 130px; }
+                    Chip { text: "Today"; selected: false; y: (parent.height - self.height) / 2; clicked => { root.editor-due-shortcut(0); } }
+                    Chip { text: "Tomorrow"; selected: false; y: (parent.height - self.height) / 2; clicked => { root.editor-due-shortcut(1); } }
+                    Chip { text: "None"; selected: false; y: (parent.height - self.height) / 2; clicked => { root.editor-due-shortcut(-1); } } } }
+            Row { Text { text: "Someday"; color: Theme.md.on-surface-variant; vertical-alignment: center; }
+                Switch { checked <=> root.ed-someday; } }
+        }
+        Text { text: "Notes"; color: Theme.md.on-surface-variant; }
+        TextEdit { text <=> root.ed-notes; height: 90px; }
+        HorizontalLayout { spacing: 8px;
+            PillButton { text: "Delete"; kind: 2; has-icon: true; icon: Icons.trash; clicked => { root.editor-delete(); } }
+            PillButton { text: root.ed-completed ? "Mark not done" : "Mark done"; kind: 2; clicked => { root.editor-toggle-done(); } }
+            Rectangle { horizontal-stretch: 1; }
+            PillButton { text: "Start Focus"; kind: 1; has-icon: true; icon: Icons.play; clicked => { root.editor-focus(); } }
+            PillButton { text: "Save"; clicked => { root.editor-save(); } } }
+    }
+
+    if show-noise: Dialog {
+        title: "White Noise"; dialog-width: 340px;
+        close => { root.show-noise = false; }
+        for n[i] in noise-names: Rectangle {
+            height: 34px; border-radius: 17px;
+            background: i == root.st.noise-index ? Theme.md.secondary-container : (nta.has-hover ? Theme.md.on-surface.with-alpha(0.06) : transparent);
+            Text { x: 14px; text: n; color: i == root.st.noise-index ? Theme.md.on-secondary-container : Theme.md.on-surface; }
+            nta := TouchArea { mouse-cursor: pointer; clicked => { root.set-index("white_noise", i); } }
+        }
+        HorizontalLayout { spacing: 8px;
+            Text { text: "Volume"; color: Theme.md.on-surface; vertical-alignment: center; }
+            Slider { minimum: 0; maximum: 1; value: root.st.noise-volume; released(v) => { root.set-float("white_noise_volume", v); } } }
+        Text { text: "Plays while a focus session is running."; font-size: 11px; color: Theme.md.on-surface-variant; }
+    }
+
+    if show-delete-confirm: Dialog {
+        title: "Delete all study data?"; dialog-width: 440px;
+        close => { root.show-delete-confirm = false; }
+        Text { text: "This cannot be undone. Paired devices will also remove this data at their next sync. Type DELETE to confirm."; wrap: word-wrap; color: Theme.md.on-surface; }
+        LineEdit { text <=> root.delete-typed; placeholder-text: "DELETE"; }
+        HorizontalLayout { alignment: end; spacing: 8px;
+            PillButton { text: "Cancel"; kind: 2; clicked => { root.show-delete-confirm = false; } }
+            PillButton { text: "Delete Data"; enabled: root.delete-typed == "DELETE"; clicked => { root.delete-data(); root.show-delete-confirm = false; } } }
+    }
+
+    // ---------------- settings ----------------
+    if show-settings: Rectangle {
+        background: #00000088;
+        TouchArea { clicked => { root.show-settings = false; } }
+        Rectangle {
+            width: min(920px, parent.width - 40px);
+            height: min(660px, parent.height - 40px);
+            border-radius: Theme.r-modal;
+            background: Theme.md.surface-high;
+            clip: true;
+            TouchArea { }
+            HorizontalLayout {
+                Rectangle {
+                    width: 230px;
+                    background: Theme.md.surface-low;
+                    VerticalLayout {
+                        padding: 16px; spacing: 4px; alignment: start;
+                        Text { text: "Settings"; font-size: 20px; font-weight: 600; color: Theme.md.on-surface; height: 44px; vertical-alignment: center; }
+                        for tab[i] in ["Account", "General", "Pomodoro Timer", "Projects", "Appearance & Theme", "About"]: Rectangle {
+                            height: 38px; border-radius: 19px;
+                            background: root.settings-tab == i ? Theme.md.secondary-container : (tta.has-hover ? Theme.md.on-surface.with-alpha(0.06) : transparent);
+                            HorizontalLayout { padding-left: 14px; spacing: 10px;
+                                Icon { y: (parent.height - self.height) / 2; width: 16px; height: 16px;
+                                    source: i == 0 ? Icons.user : i == 1 ? Icons.gear : i == 2 ? Icons.timer : i == 3 ? Icons.folder : i == 4 ? Icons.palette : Icons.info;
+                                    tint: root.settings-tab == i ? Theme.md.on-secondary-container : Theme.md.on-surface-variant; }
+                                Text { text: tab; vertical-alignment: center; font-weight: root.settings-tab == i ? 600 : 400;
+                                    color: root.settings-tab == i ? Theme.md.on-secondary-container : Theme.md.on-surface; } }
+                            tta := TouchArea { mouse-cursor: pointer; clicked => { root.settings-tab = i; } }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    HorizontalLayout { alignment: end; padding: 10px;
+                        IconButton { icon: Icons.close; tooltip: "Close settings"; clicked => { root.show-settings = false; } } }
+                    ScrollView {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding-left: 28px; padding-right: 28px; padding-bottom: 28px; spacing: 18px;
+
+                            // ----- Account -----
+                            if settings-tab == 0: SectionCard {
+                                title: "Profile";
+                                HorizontalLayout { spacing: 16px; padding-top: 8px; padding-bottom: 8px;
+                                    Rectangle { width: 64px; height: 64px; border-radius: 32px; clip: true; background: Theme.md.primary-container;
+                                        if has-avatar: Image { source: avatar; width: 64px; height: 64px; image-fit: cover; }
+                                        if !has-avatar: Text { text: initial; font-size: 28px; color: Theme.md.on-primary-container; } }
+                                    VerticalLayout { alignment: center; spacing: 6px;
+                                        HorizontalLayout { spacing: 8px; alignment: start;
+                                            PillButton { text: "Upload"; kind: 1; has-icon: true; icon: Icons.upload; clicked => { root.upload-avatar(); } }
+                                            if has-avatar: PillButton { text: "Remove"; kind: 2; clicked => { root.remove-avatar(); } } }
+                                        Text { text: "JPEG, PNG or WebP. Synced to your paired devices."; font-size: 11px; color: Theme.md.on-surface-variant; } } }
+                                Divider { }
+                                HorizontalLayout { spacing: 10px; padding-top: 8px; padding-bottom: 8px;
+                                    Text { text: "Username"; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                    uname := LineEdit { text: root.username == "College Pomodoro" ? "" : root.username; width: 260px; accepted(t) => { root.save-username(t); } }
+                                    PillButton { text: "Save"; kind: 1; clicked => { root.save-username(uname.text); } } }
+                            }
+                            if settings-tab == 0: SectionCard {
+                                title: "Account";
+                                VerticalLayout { padding-top: 10px; padding-bottom: 10px; spacing: 4px;
+                                    Text { text: "Local account — no email or password"; color: Theme.md.on-surface; font-weight: 600; }
+                                    Text { wrap: word-wrap; font-size: 11px; color: Theme.md.on-surface-variant;
+                                        text: "Your study data lives in a local database on each computer and syncs directly between your Windows PC and Mac over Wi‑Fi after you pair them with a code. Nothing is uploaded to a cloud service, so there is no email, password or online account to manage."; } }
+                            }
+                            if settings-tab == 0: SectionCard {
+                                title: "Account Management";
+                                HorizontalLayout { spacing: 12px; padding-top: 10px; padding-bottom: 10px;
+                                    VerticalLayout { horizontal-stretch: 1; spacing: 2px;
+                                        Text { text: "Delete Data"; color: Theme.md.on-surface; }
+                                        Text { wrap: word-wrap; font-size: 11px; color: Theme.md.on-surface-variant;
+                                            text: "Removes all semesters, courses, tasks, calendar items and focus records — also on paired devices. Settings and profile are kept."; } }
+                                    PillButton { text: "Delete Data…"; kind: 3; y: (parent.height - self.height) / 2; clicked => { root.delete-typed = ""; root.show-delete-confirm = true; } } }
+                            }
+
+                            // ----- General -----
+                            if settings-tab == 1: SectionCard {
+                                title: "Behavior";
+                                ToggleRow { title: "Play task completion sound"; checked: st.play-completion-sound; toggled(v) => { root.set-bool("play_completion_sound", v); } }
+                                Divider { }
+                                ToggleRow { title: "Add new tasks on top"; checked: st.add-new-tasks-on-top; toggled(v) => { root.set-bool("add_new_tasks_on_top", v); } }
+                            }
+                            if settings-tab == 1: SectionCard {
+                                title: "Optional Features";
+                                ToggleRow { title: "Focus Time Ranking"; subtitle: "Adds a 7‑day course ranking to the focus status panel."; checked: st.enable-focus-ranking; toggled(v) => { root.set-bool("enable_focus_ranking", v); } }
+                                Divider { }
+                                ToggleRow { title: "Forest"; subtitle: "Grows a tree in the status panel for each Pomodoro today."; checked: st.enable-forest; toggled(v) => { root.set-bool("enable_forest", v); } }
+                                Divider { }
+                                ToggleRow { title: "Group"; subtitle: "Reserved — no group features yet (nothing is shared with other people)."; checked: st.enable-group; toggled(v) => { root.set-bool("enable_group", v); } }
+                            }
+                            if settings-tab == 1: SectionCard {
+                                title: "Sync (Wi‑Fi, Windows ⇄ Mac)";
+                                HorizontalLayout { spacing: 8px; padding-top: 8px; padding-bottom: 8px;
+                                    Rectangle { width: 8px; height: 8px; border-radius: 4px; y: (parent.height - self.height) / 2; background: sync-online ? #4CAF50 : Theme.md.outline; }
+                                    Text { text: sync-status; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                    PillButton { text: "Sync Now"; kind: 1; has-icon: true; icon: Icons.sync; clicked => { root.sync-now(); } } }
+                                if sync-error != "": Text { text: sync-error; font-size: 11px; color: Theme.md.error; wrap: word-wrap; }
+                                Divider { }
+                                HorizontalLayout { spacing: 10px; padding-top: 8px; padding-bottom: 8px;
+                                    Text { text: "This computer's name"; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                    LineEdit { text <=> root.device-name; width: 240px; accepted(t) => { root.rename-device(t); } } }
+                                Divider { }
+                                for p in peers: VerticalLayout {
+                                    HorizontalLayout { padding-top: 6px; padding-bottom: 6px; spacing: 8px;
+                                        VerticalLayout { horizontal-stretch: 1;
+                                            Text { text: p.name; color: Theme.md.on-surface; }
+                                            Text { text: p.detail; font-size: 11px; color: Theme.md.on-surface-variant; } }
+                                        PillButton { text: "Unpair"; kind: 2; clicked => { root.unpair(p.id); } } }
+                                    Divider { }
+                                }
+                                HorizontalLayout { spacing: 8px; padding-top: 10px; padding-bottom: 10px; alignment: start;
+                                    PillButton { text: "Pair a device"; kind: pair-mode == 1 ? 0 : 1; clicked => { root.open-pairing(); } }
+                                    PillButton { text: "Join with code"; kind: pair-mode == 2 ? 0 : 1; clicked => { root.start-join(); } } }
+                                if pair-mode == 1: Rectangle {
+                                    background: Theme.md.surface-high; border-radius: Theme.r-row;
+                                    VerticalLayout { padding: 14px; spacing: 8px;
+                                        if pair-code != "": Text { wrap: word-wrap; color: Theme.md.on-surface;
+                                            text: "On your Mac open Settings → General → Join with code, choose “" + root.device-name + "” and type:"; }
+                                        if pair-code != "": Text { text: pair-code; font-size: 34px; font-weight: 700; color: Theme.md.primary; font-family: "Consolas"; }
+                                        Text { text: pair-left; font-size: 11px; color: Theme.md.on-surface-variant; wrap: word-wrap; }
+                                        if pair-code != "": Text { text: pair-address; font-size: 11px; color: Theme.md.on-surface-variant; wrap: word-wrap; }
+                                        if pair-code == "": PillButton { text: "New code"; kind: 1; clicked => { root.open-pairing(); } }
+                                    }
+                                }
+                                if pair-mode == 2: Rectangle {
+                                    background: Theme.md.surface-high; border-radius: Theme.r-row;
+                                    VerticalLayout { padding: 14px; spacing: 8px;
+                                        Text { wrap: word-wrap; color: Theme.md.on-surface;
+                                            text: "1. On the Mac press “Pair a device”. 2. Choose it below. 3. Type the code it shows."; }
+                                        if found.length == 0: Text { text: "Looking for computers on this network…"; font-size: 11px; color: Theme.md.on-surface-variant; }
+                                        for f in found: Rectangle {
+                                            height: 32px; border-radius: 16px;
+                                            background: f.selected ? Theme.md.secondary-container : transparent;
+                                            Text { x: 14px; text: f.name; color: f.selected ? Theme.md.on-secondary-container : Theme.md.on-surface; }
+                                            TouchArea { mouse-cursor: pointer; clicked => { root.select-found(f.id); } }
+                                        }
+                                        HorizontalLayout { spacing: 8px;
+                                            Text { text: "Or address"; vertical-alignment: center; color: Theme.md.on-surface; width: 80px; }
+                                            LineEdit { text <=> root.join-address; placeholder-text: "192.168.1.20:47821"; } }
+                                        HorizontalLayout { spacing: 8px;
+                                            Text { text: "Code"; vertical-alignment: center; color: Theme.md.on-surface; width: 80px; }
+                                            LineEdit { text <=> root.join-code; placeholder-text: "XXXX-XXXX"; width: 160px; }
+                                            PillButton { text: joining ? "Pairing…" : "Pair"; enabled: !joining; clicked => { root.do-join(); } } }
+                                        if join-error != "": Text { text: join-error; font-size: 11px; color: Theme.md.error; wrap: word-wrap; }
+                                    }
+                                }
+                            }
+
+                            // ----- Pomodoro Timer -----
+                            if settings-tab == 2: SectionCard {
+                                title: "Durations";
+                                HorizontalLayout { padding-top: 6px; padding-bottom: 6px;
+                                    Text { text: "Pomodoro Length"; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                    ComboBox { width: 180px; model: root.pomodoro-options; current-index: root.st.pomodoro-index; selected => { root.set-index("pomodoro_minutes", self.current-index); } } }
+                                Divider { }
+                                HorizontalLayout { padding-top: 6px; padding-bottom: 6px;
+                                    Text { text: "Short Break Length"; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                    ComboBox { width: 180px; model: root.short-options; current-index: root.st.short-index; selected => { root.set-index("short_break_minutes", self.current-index); } } }
+                                Divider { }
+                                HorizontalLayout { padding-top: 6px; padding-bottom: 6px;
+                                    Text { text: "Long Break Length"; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                    ComboBox { width: 180px; model: root.long-options; current-index: root.st.long-index; selected => { root.set-index("long_break_minutes", self.current-index); } } }
+                                Divider { }
+                                HorizontalLayout { padding-top: 6px; padding-bottom: 6px;
+                                    Text { text: "Long Break After"; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                    ComboBox { width: 180px; model: root.after-options; current-index: root.st.after-index; selected => { root.set-index("long_break_after", self.current-index); } } }
+                            }
+                            if settings-tab == 2: SectionCard {
+                                title: "Automation";
+                                ToggleRow { title: "Auto Start of Next Pomodoro"; checked: st.auto-start-next-pomodoro; toggled(v) => { root.set-bool("auto_start_next_pomodoro", v); } }
+                                Divider { }
+                                ToggleRow { title: "Auto Start of Break"; checked: st.auto-start-break; toggled(v) => { root.set-bool("auto_start_break", v); } }
+                                Divider { }
+                                ToggleRow { title: "Disable Break"; checked: st.disable-break; toggled(v) => { root.set-bool("disable_break", v); } }
+                            }
+                            if settings-tab == 2: SectionCard {
+                                title: "Audio";
+                                HorizontalLayout { padding-top: 6px; padding-bottom: 6px; spacing: 8px;
+                                    Text { text: "Alarm Sound"; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                    ComboBox { width: 180px; model: root.alarm-names; current-index: root.st.alarm-index; selected => { root.set-index("alarm_sound", self.current-index); } }
+                                    IconButton { icon: Icons.play; tooltip: "Preview alarm"; clicked => { root.preview-alarm(); } } }
+                                Divider { }
+                                HorizontalLayout { padding-top: 6px; padding-bottom: 6px;
+                                    Text { text: "Volume"; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Slider { width: 240px; minimum: 0; maximum: 1; value: root.st.alarm-volume; released(v) => { root.set-float("alarm_volume", v); } } }
+                            }
+
+                            // ----- Projects -----
+                            if settings-tab == 3: SectionCard {
+                                title: "Smart Lists";
+                                for s[i] in smart-toggles: VerticalLayout {
+                                    ToggleRow { title: s.title; checked: s.on; toggled(v) => { root.set-list(s.key, v); } }
+                                    if i < smart-toggles.length - 1: Divider { }
+                                }
+                            }
+                            if settings-tab == 3: SectionCard {
+                                title: "Semesters & Courses";
+                                if project-rows.length == 0: Text { text: "No semesters yet — use “New Folder” in the sidebar."; color: Theme.md.on-surface-variant; height: 40px; vertical-alignment: center; }
+                                for p in project-rows: HorizontalLayout {
+                                    padding-left: p.kind == 1 ? 24px : 0; padding-top: 4px; padding-bottom: 4px; spacing: 10px;
+                                    if p.kind == 0: Icon { source: Icons.folder; y: (parent.height - self.height) / 2; }
+                                    if p.kind == 1: Rectangle { width: 16px; height: 16px; border-radius: 8px; background: p.tint; y: (parent.height - self.height) / 2;
+                                        TouchArea { mouse-cursor: pointer; clicked => { root.project-color(1, p.id); } } }
+                                    LineEdit { text: p.name; horizontal-stretch: 1; accepted(t) => { root.project-rename(p.kind, p.id, t); } }
+                                    if p.kind == 1: Switch { checked: p.visible; toggled => { root.project-visible(p.id, self.checked); } }
+                                    IconButton { icon: Icons.trash; tooltip: "Delete"; y: (parent.height - self.height) / 2; clicked => { root.project-delete(p.kind, p.id); } }
+                                }
+                                Text { text: "Click a colour dot to cycle the course colour. Press Enter to save a new name."; font-size: 11px; color: Theme.md.on-surface-variant; height: 28px; vertical-alignment: center; }
+                            }
+
+                            // ----- Appearance -----
+                            if settings-tab == 4: SectionCard {
+                                title: "App Theme Mode";
+                                Segmented { options: ["Dark", "Light", "System"]; selected: root.st.theme-index; changed(i) => { root.set-index("theme_mode", i); } }
+                                Rectangle { height: 14px; }
+                            }
+                            if settings-tab == 4: SectionCard {
+                                title: "Color Palette & Dynamic Theme";
+                                HorizontalLayout { spacing: 12px; padding-top: 10px; padding-bottom: 10px; alignment: start;
+                                    for s[i] in swatches: Rectangle {
+                                        width: i == 0 ? 210px : 34px; height: 34px;
+                                        HorizontalLayout { spacing: 8px; alignment: start;
+                                            Rectangle { width: 30px; height: 30px; border-radius: 15px; background: s.tint; y: 2px;
+                                                border-width: s.selected ? 2px : 0; border-color: Theme.md.on-surface;
+                                                if i == 0: Icon { source: Icons.image; tint: white; width: 14px; height: 14px; } }
+                                            if i == 0: Text { text: s.name; color: Theme.md.on-surface; vertical-alignment: center; font-weight: s.selected ? 600 : 400; } }
+                                        TouchArea { mouse-cursor: pointer; clicked => { root.set-string("color_source", s.id); } }
+                                    }
+                                }
+                                Divider { }
+                                ToggleRow { title: "Sync theme across Calendar, Tasks, Status Bar & Timer"; checked: st.sync-theme-globally; toggled(v) => { root.set-bool("sync_theme_globally", v); } }
+                            }
+                            if settings-tab == 4: SectionCard {
+                                title: "Timer Background";
+                                ToggleRow { title: "Change background every new session"; checked: st.rotate-background; toggled(v) => { root.set-bool("rotate_background_every_session", v); } }
+                                Divider { }
+                                VerticalLayout { spacing: 10px; padding-top: 10px; padding-bottom: 10px;
+                                    for row in scene-rows: HorizontalLayout { spacing: 10px; alignment: start;
+                                        for s in row.items: Rectangle {
+                                            width: 140px; height: 80px; border-radius: Theme.r-row; clip: true;
+                                            background: Theme.md.surface-highest;
+                                            border-width: s.selected ? 3px : 0; border-color: Theme.md.primary;
+                                            if s.id != "__add": Image { source: s.img; width: parent.width; height: parent.height; image-fit: cover; }
+                                            if s.id != "__add": Text { x: 8px; y: parent.height - 20px; text: s.name; color: white; font-size: 10px; font-weight: 600; }
+                                            if s.id == "__add": VerticalLayout { alignment: center; spacing: 4px;
+                                                Icon { source: Icons.plus; x: (parent.width - self.width) / 2; }
+                                                Text { text: "Add Custom Background"; font-size: 10px; color: Theme.md.on-surface; horizontal-alignment: center; } }
+                                            TouchArea { mouse-cursor: pointer; clicked => {
+                                                if (s.id == "__add") { root.add-background(); } else { root.set-string("selected_background_id", s.id); } } }
+                                            if s.custom: IconButton { x: parent.width - 28px; y: 4px; size: 24px; icon: Icons.close; tint: white; tooltip: "Remove"; clicked => { root.remove-background(s.id); } }
+                                        }
+                                    }
+                                }
+                                Text { text: "Custom backgrounds stay on this PC; built-in scenes sync by name."; font-size: 11px; color: Theme.md.on-surface-variant; height: 28px; }
+                            }
+
+                            // ----- About -----
+                            if settings-tab == 5: SectionCard {
+                                title: "College Pomodoro";
+                                HorizontalLayout { padding-top: 7px; padding-bottom: 7px; Text { text: "Version"; width: 120px; color: Theme.md.on-surface; } Text { text: about-version; color: Theme.md.on-surface-variant; } }
+                                Divider { }
+                                HorizontalLayout { padding-top: 7px; padding-bottom: 7px; Text { text: "OS build"; width: 120px; color: Theme.md.on-surface; } Text { text: about-os; color: Theme.md.on-surface-variant; } }
+                                Divider { }
+                                HorizontalLayout { padding-top: 7px; padding-bottom: 7px; Text { text: "Updates"; width: 120px; color: Theme.md.on-surface; }
+                                    Text { text: "Updates ship as a new installer; run it over this one. Your data is kept."; color: Theme.md.on-surface-variant; wrap: word-wrap; horizontal-stretch: 1; } }
+                                Divider { }
+                                HorizontalLayout { padding-top: 7px; padding-bottom: 7px; Text { text: "Data folder"; width: 120px; color: Theme.md.on-surface; }
+                                    Text { text: about-data; color: Theme.md.on-surface-variant; wrap: word-wrap; horizontal-stretch: 1; } }
+                            }
+                            if settings-tab == 5: SectionCard {
+                                title: "Keyboard Shortcuts";
+                                for k in [["Ctrl + Enter", "Start / pause the timer"], ["Ctrl + Shift + Enter", "Complete the session"], ["Ctrl + 1 / 2 / 3", "Today / Calendar / Focus Timer"], ["Ctrl + Shift + S", "Sync now"], ["Ctrl + ,", "Settings"], ["F11", "Fullscreen"]]: HorizontalLayout {
+                                    padding-top: 5px; padding-bottom: 5px;
+                                    Text { text: k[0]; width: 180px; color: Theme.md.on-surface; font-family: "Consolas"; }
+                                    Text { text: k[1]; color: Theme.md.on-surface-variant; } }
+                            }
+                            if settings-tab == 5: SectionCard {
+                                title: "Backup";
+                                HorizontalLayout { padding-top: 8px; padding-bottom: 8px; spacing: 8px;
+                                    Text { text: "Export every semester, course, task, focus record and setting as JSON."; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                                    PillButton { text: "Export Local Backup (.json)"; kind: 1; has-icon: true; icon: Icons.save; clicked => { root.export-backup(); } } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+}

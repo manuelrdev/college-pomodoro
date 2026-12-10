@@ -1,0 +1,94 @@
+// M3 colour tokens (--md-sys-color-*), filled from Rust (src/theme.rs).
+export struct Palette {
+    dark: bool,
+    primary: color,
+    on-primary: color,
+    primary-container: color,
+    on-primary-container: color,
+    secondary-container: color,
+    on-secondary-container: color,
+    tertiary: color,
+    background: color,
+    on-surface: color,
+    on-surface-variant: color,
+    outline: color,
+    outline-variant: color,
+    surface-lowest: color,
+    surface-low: color,
+    surface: color,
+    surface-high: color,
+    surface-highest: color,
+    error: color,
+}
+
+export global Theme {
+    // App-wide palette and the timer screen's palette (identical when theme sync is on).
+    in-out property <Palette> md: {
+        dark: true, primary: #6bd7da, on-primary: #003738, primary-container: #004f51,
+        on-primary-container: #9df2f4, secondary-container: #324b4b, on-secondary-container: #cce8e7,
+        tertiary: #b2c8ec, background: #0f1414, on-surface: #dee4e3, on-surface-variant: #bec8c7,
+        outline: #889392, outline-variant: #3f4948, surface-lowest: #090f0f, surface-low: #171d1d,
+        surface: #1b2121, surface-high: #252b2b, surface-highest: #303636, error: #ffb4ab,
+    };
+    in-out property <Palette> t: self.md;
+    out property <length> r-modal: 24px;
+    out property <length> r-card: 16px;
+    out property <length> r-row: 12px;
+}
+
+export global Icons {
+    out property <image> gear: @image-url("icons/gear.svg");
+    out property <image> search: @image-url("icons/search.svg");
+    out property <image> play: @image-url("icons/play.svg");
+    out property <image> pause: @image-url("icons/pause.svg");
+    out property <image> plus: @image-url("icons/plus.svg");
+    out property <image> minus: @image-url("icons/minus.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> chevron-down: @image-url("icons/chevron-down.svg");
+    out property <image> chevron-right: @image-url("icons/chevron-right.svg");
+    out property <image> chevron-left: @image-url("icons/chevron-left.svg");
+    out property <image> calendar: @image-url("icons/calendar.svg");
+    out property <image> sun: @image-url("icons/sun.svg");
+    out property <image> sunrise: @image-url("icons/sunrise.svg");
+    out property <image> timer: @image-url("icons/timer.svg");
+    out property <image> folder: @image-url("icons/folder.svg");
+    out property <image> close: @image-url("icons/close.svg");
+    out property <image> trash: @image-url("icons/trash.svg");
+    out property <image> expand: @image-url("icons/expand.svg");
+    out property <image> sync: @image-url("icons/sync.svg");
+    out property <image> flag: @image-url("icons/flag.svg");
+    out property <image> list: @image-url("icons/list.svg");
+    out property <image> star: @image-url("icons/star.svg");
+    out property <image> inbox: @image-url("icons/inbox.svg");
+    out property <image> done: @image-url("icons/done.svg");
+    out property <image> alert: @image-url("icons/alert.svg");
+    out property <image> stack: @image-url("icons/stack.svg");
+    out property <image> tree: @image-url("icons/tree.svg");
+    out property <image> wave: @image-url("icons/wave.svg");
+    out property <image> image: @image-url("icons/image.svg");
+    out property <image> upload: @image-url("icons/upload.svg");
+    out property <image> user: @image-url("icons/user.svg");
+    out property <image> palette: @image-url("icons/palette.svg");
+    out property <image> info: @image-url("icons/info.svg");
+    out property <image> link: @image-url("icons/link.svg");
+    out property <image> undo: @image-url("icons/undo.svg");
+    out property <image> sort: @image-url("icons/sort.svg");
+    out property <image> scope: @image-url("icons/scope.svg");
+    out property <image> save: @image-url("icons/save.svg");
+
+    public pure function named(name: string) -> image {
+        if (name == "sun") { return self.sun; }
+        if (name == "sunrise") { return self.sunrise; }
+        if (name == "calendar") { return self.calendar; }
+        if (name == "timer") { return self.timer; }
+        if (name == "flag") { return self.flag; }
+        if (name == "list") { return self.list; }
+        if (name == "star") { return self.star; }
+        if (name == "inbox") { return self.inbox; }
+        if (name == "done") { return self.done; }
+        if (name == "alert") { return self.alert; }
+        if (name == "stack") { return self.stack; }
+        if (name == "folder") { return self.folder; }
+        return self.list;
+    }
+}

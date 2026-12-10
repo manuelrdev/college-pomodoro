@@ -1,0 +1,1580 @@
+// College Pomodoro for Windows: Rust + Slint front end over pomodoro_core.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+slint::include_modules!();
+
+use base64::Engine;
+use chrono::{Datelike, Local, NaiveDate, Timelike};
+use pomodoro_core::audio::{Audio, ALARMS, NOISES};
+use pomodoro_core::model::*;
+use pomodoro_core::scenes;
+use pomodoro_core::store::{now_ms, Store};
+use pomodoro_core::sync::{SyncEvent, SyncService};
+use pomodoro_core::theme::{self, Rgb};
+use pomodoro_core::views::{fmt_minutes, fmt_relative, Data, SMART_LISTS};
+use slint::{Color, ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+const COURSE_COLORS: [&str; 10] = ["#80CBC4", "#F48FB1", "#90CAF9", "#FFCC80", "#A5D6A7", "#CE93D8", "#EF9A9A", "#B0BEC5", "#FFF59D", "#80DEEA"];
+const MODES: [&str; 4] = ["Pomodoro", "Short Break", "Long Break", "Stopwatch"];
+
+fn data_dir() -> PathBuf {
+    if let Ok(d) = std::env::var("CPOMO_DATA_DIR") {
+        if !d.is_empty() {
+            return PathBuf::from(d);
+        }
+    }
+    let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| {
+        // Non-Windows development builds keep their data apart from the Mac app's.
+        PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".college-pomodoro-dev")
+    });
+    base.join("College Pomodoro")
+}
+
+fn col(c: Rgb) -> Color {
+    Color::from_rgb_u8(c.0, c.1, c.2)
+}
+fn hexcol(h: &str) -> Color {
+    col(Rgb::from_hex(h).unwrap_or(Rgb(128, 128, 128)))
+}
+fn ss(s: impl AsRef<str>) -> SharedString {
+    SharedString::from(s.as_ref())
+}
+fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(v))
+}
+fn strings(v: impl IntoIterator<Item = String>) -> ModelRc<SharedString> {
+    model(v.into_iter().map(SharedString::from).collect())
+}
+
+fn palette(s: &theme::Scheme) -> Palette {
+    Palette {
+        dark: s.dark,
+        primary: col(s.primary),
+        on_primary: col(s.on_primary),
+        primary_container: col(s.primary_container),
+        on_primary_container: col(s.on_primary_container),
+        secondary_container: col(s.secondary_container),
+        on_secondary_container: col(s.on_secondary_container),
+        tertiary: col(s.tertiary),
+        background: col(s.background),
+        on_surface: col(s.on_surface),
+        on_surface_variant: col(s.on_surface_variant),
+        outline: col(s.outline),
+        outline_variant: col(s.outline_variant),
+        surface_lowest: col(s.surface_container_lowest),
+        surface_low: col(s.surface_container_low),
+        surface: col(s.surface_container),
+        surface_high: col(s.surface_container_high),
+        surface_highest: col(s.surface_container_highest),
+        error: col(s.error),
+    }
+}
+
+fn rgba_image(rgba: &[u8], w: u32, h: u32) -> Image {
+    Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba, w, h))
+}
+
+struct CustomBg {
+    id: String,
+    path: PathBuf,
+    seed: Rgb,
+}
+
+#[derive(Default)]
+struct TimerState {
+    mode: usize, // index into MODES
+    status: i32, // 0 idle, 1 running, 2 paused
+    remaining: i64,
+    elapsed: i64,
+    end: Option<Instant>,
+    segment_start: Option<Instant>,
+    focused: i64,
+    session_start_ms: i64,
+    cycle: i64,
+    active_task: Option<String>,
+}
+
+struct App {
+    ui: slint::Weak<AppWindow>,
+    store: Arc<Mutex<Store>>,
+    sync: Arc<SyncService>,
+    audio: Audio,
+    data: Data,
+    view: String,
+    search: String,
+    sort: i32,
+    month: NaiveDate,
+    cal_filter: i32,
+    cal_add_day: String,
+    editing: Option<String>,
+    timer: TimerState,
+    custom: Vec<CustomBg>,
+    images: HashMap<String, Image>,
+    course_ids: Vec<Option<String>>,
+    focus_ids: Vec<Option<String>>,
+    selected_found: Option<String>,
+    joining: bool,
+    join_error: String,
+    banner_until: Option<Instant>,
+    system_dark: bool,
+    pair_open: bool,
+}
+
+impl App {
+    fn ui(&self) -> AppWindow {
+        self.ui.upgrade().expect("window alive")
+    }
+
+    fn reload(&mut self) {
+        let old = self.data.settings.clone();
+        self.data = Data::load(&self.store.lock().unwrap());
+        let s = &self.data.settings;
+        if self.timer.status == 0 && (old.pomodoro_minutes != s.pomodoro_minutes || old.short_break_minutes != s.short_break_minutes || old.long_break_minutes != s.long_break_minutes) {
+            self.timer.remaining = self.planned(self.timer.mode);
+        }
+        if self.timer.status == 1 && (old.white_noise != s.white_noise || old.white_noise_volume != s.white_noise_volume) {
+            self.apply_noise();
+        }
+    }
+
+    fn after_write(&mut self) {
+        self.reload();
+        self.sync.mark_dirty();
+        self.refresh();
+    }
+
+    fn put<T: serde::Serialize>(&self, table: &str, id: &str, v: &T) {
+        let _ = self.store.lock().unwrap().put(table, id, serde_json::to_value(v).unwrap());
+    }
+
+    fn update_settings(&mut self, f: impl FnOnce(&mut serde_json::Value)) {
+        let mut v = serde_json::to_value(&self.data.settings).unwrap();
+        f(&mut v);
+        let _ = self.store.lock().unwrap().put(SETTINGS, "settings", v);
+        self.after_write();
+    }
+
+    fn banner(&mut self, text: &str) {
+        self.ui().set_banner(ss(text));
+        self.banner_until = Some(Instant::now() + Duration::from_secs(5));
+    }
+
+    // ---------------- theme ----------------
+    fn is_dark(&self) -> bool {
+        match self.data.settings.theme_mode.as_str() {
+            "light" => false,
+            "system" => self.system_dark,
+            _ => true,
+        }
+    }
+
+    fn background_id(&self) -> String {
+        let id = &self.data.settings.selected_background_id;
+        if scenes::scenes().iter().any(|s| &s.id == id) || self.custom.iter().any(|c| &c.id == id) {
+            id.clone()
+        } else {
+            "misty_lake".into()
+        }
+    }
+
+    fn bg_seed(&self, id: &str) -> Rgb {
+        if let Some(c) = self.custom.iter().find(|c| c.id == id) {
+            return c.seed;
+        }
+        scenes::scenes().iter().find(|s| s.id == id).and_then(|s| Rgb::from_hex(&s.seed)).unwrap_or(Rgb(110, 152, 163))
+    }
+
+    fn preset_seed(&self) -> Option<Rgb> {
+        scenes::presets().into_iter().find(|p| p.id == self.data.settings.color_source).and_then(|p| Rgb::from_hex(&p.seed))
+    }
+
+    fn apply_theme(&self) {
+        let ui = self.ui();
+        let dark = self.is_dark();
+        let timer_seed = self.preset_seed().unwrap_or_else(|| self.bg_seed(&self.background_id()));
+        let app_seed = if self.data.settings.sync_theme_globally { timer_seed } else { self.preset_seed().unwrap_or(Rgb(0x5B, 0x9E, 0xA0)) };
+        let t = ui.global::<Theme>();
+        t.set_md(palette(&theme::scheme(app_seed, dark)));
+        t.set_t(palette(&theme::scheme(timer_seed, dark)));
+        ui.set_force_dark(dark);
+    }
+
+    fn image(&mut self, id: &str, w: u32, h: u32) -> Image {
+        let key = format!("{id}-{w}");
+        if let Some(i) = self.images.get(&key) {
+            return i.clone();
+        }
+        let img = if let Some(c) = self.custom.iter().find(|c| c.id == id) {
+            image::open(&c.path)
+                .ok()
+                .map(|i| {
+                    let i = i.thumbnail(w * 2, h * 2).to_rgba8();
+                    rgba_image(i.as_raw(), i.width(), i.height())
+                })
+                .unwrap_or_default()
+        } else if let Some(s) = scenes::scenes().into_iter().find(|s| s.id == id) {
+            let pm = scenes::render(&s, w, h);
+            rgba_image(&scenes::to_rgba(&pm), w, h)
+        } else {
+            Image::default()
+        };
+        self.images.insert(key, img.clone());
+        img
+    }
+
+    fn backgrounds_dir(&self) -> PathBuf {
+        data_dir().join("Backgrounds")
+    }
+
+    fn load_custom(&mut self) {
+        let mut v = vec![];
+        if let Ok(rd) = std::fs::read_dir(self.backgrounds_dir()) {
+            let mut paths: Vec<PathBuf> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().map(|e| e == "jpg").unwrap_or(false)).collect();
+            paths.sort();
+            for p in paths {
+                if let Ok(img) = image::open(&p) {
+                    let small = img.thumbnail(96, 54).to_rgba8();
+                    let seed = theme::extract_seed(small.as_raw(), Rgb(110, 152, 163));
+                    let id = format!("custom:{}", p.file_stem().unwrap().to_string_lossy());
+                    v.push(CustomBg { id, path: p, seed });
+                }
+            }
+        }
+        self.custom = v;
+    }
+
+    // ---------------- timer ----------------
+    fn planned(&self, mode: usize) -> i64 {
+        let s = &self.data.settings;
+        match mode {
+            0 => s.pomodoro_minutes * 60,
+            1 => s.short_break_minutes * 60,
+            2 => s.long_break_minutes * 60,
+            _ => 0,
+        }
+    }
+
+    fn display_seconds(&self) -> i64 {
+        if self.timer.mode == 3 { self.timer.elapsed } else { self.timer.remaining }
+    }
+
+    fn progress(&self) -> f32 {
+        if self.timer.mode == 3 {
+            return (self.timer.elapsed % 3600) as f32 / 3600.0;
+        }
+        let total = self.planned(self.timer.mode).max(1);
+        1.0 - self.timer.remaining as f32 / total as f32
+    }
+
+    fn apply_noise(&self) {
+        let on = self.timer.status == 1 && (self.timer.mode == 0 || self.timer.mode == 3);
+        self.audio.noise(if on { &self.data.settings.white_noise } else { "none" }, self.data.settings.white_noise_volume as f32);
+    }
+
+    fn rotate_background(&mut self) {
+        let mut ids: Vec<String> = scenes::scenes().into_iter().map(|s| s.id).collect();
+        ids.extend(self.custom.iter().map(|c| c.id.clone()));
+        let cur = self.background_id();
+        ids.retain(|i| *i != cur);
+        if ids.is_empty() {
+            return;
+        }
+        let pick = ids[(rand_index(ids.len())) % ids.len()].clone();
+        self.update_settings(|v| v["selected_background_id"] = pick.into());
+    }
+
+    fn start(&mut self) {
+        match self.timer.status {
+            0 => {
+                if self.timer.mode == 0 && self.data.settings.rotate_background_every_session {
+                    self.rotate_background();
+                }
+                self.timer.session_start_ms = now_ms();
+                self.timer.focused = 0;
+                if self.timer.mode == 3 { self.timer.elapsed = 0 } else { self.timer.remaining = self.planned(self.timer.mode) }
+            }
+            1 => return,
+            _ => {}
+        }
+        self.timer.segment_start = Some(Instant::now());
+        if self.timer.mode != 3 {
+            self.timer.end = Some(Instant::now() + Duration::from_secs(self.timer.remaining as u64));
+        }
+        self.timer.status = 1;
+        self.apply_noise();
+        self.refresh();
+    }
+
+    fn accumulate(&mut self) {
+        if let Some(s) = self.timer.segment_start.take() {
+            self.timer.focused += s.elapsed().as_secs_f64().round() as i64;
+        }
+    }
+
+    fn pause(&mut self) {
+        if self.timer.status != 1 {
+            return;
+        }
+        self.accumulate();
+        if let Some(e) = self.timer.end.take() {
+            self.timer.remaining = e.saturating_duration_since(Instant::now()).as_secs_f64().ceil() as i64;
+        }
+        self.timer.status = 2;
+        self.audio.noise("none", 0.0);
+        self.refresh();
+    }
+
+    fn complete(&mut self) {
+        if self.timer.status == 0 {
+            return;
+        }
+        if self.timer.status == 1 {
+            self.accumulate();
+        }
+        self.finish(true);
+    }
+
+    fn reset(&mut self) {
+        self.timer.status = 0;
+        self.timer.end = None;
+        self.timer.remaining = self.planned(self.timer.mode);
+        self.timer.elapsed = 0;
+        self.audio.noise("none", 0.0);
+        self.refresh();
+    }
+
+    fn set_mode(&mut self, m: usize) {
+        if self.timer.status != 0 {
+            return;
+        }
+        self.timer.mode = m;
+        self.timer.remaining = self.planned(m);
+        self.timer.elapsed = 0;
+        self.refresh();
+    }
+
+    fn focus_on(&mut self, id: &str, start: bool) {
+        self.timer.active_task = Some(id.to_string());
+        if start && self.timer.status == 0 {
+            if self.timer.mode == 1 || self.timer.mode == 2 {
+                self.timer.mode = 0;
+            }
+            self.start();
+        } else {
+            self.refresh();
+        }
+    }
+
+    fn tick(&mut self) {
+        if self.banner_until.map(|t| Instant::now() > t).unwrap_or(false) {
+            self.banner_until = None;
+            self.ui().set_banner(ss(""));
+        }
+        if self.timer.status == 1 {
+            if self.timer.mode == 3 {
+                self.timer.elapsed = self.timer.focused + self.timer.segment_start.map(|s| s.elapsed().as_secs() as i64).unwrap_or(0);
+            } else if let Some(e) = self.timer.end {
+                self.timer.remaining = e.saturating_duration_since(Instant::now()).as_secs_f64().ceil() as i64;
+                if self.timer.remaining <= 0 {
+                    self.accumulate();
+                    self.finish(false);
+                    return;
+                }
+            }
+        }
+        self.refresh_timer();
+    }
+
+    fn finish(&mut self, early: bool) {
+        let mode = self.timer.mode;
+        let planned = self.planned(mode);
+        let duration = if early || mode == 3 { self.timer.focused } else { planned };
+        let task = self.timer.active_task.as_ref().and_then(|id| self.data.task(id)).cloned();
+        if duration >= 30 {
+            let fs = FocusSession {
+                id: String::new(),
+                task_id: task.as_ref().map(|t| t.id.clone()),
+                course_id: task.as_ref().and_then(|t| t.course_id.clone()),
+                mode: match mode {
+                    1 => SessionMode::ShortBreak,
+                    2 => SessionMode::LongBreak,
+                    _ => SessionMode::Pomodoro,
+                },
+                duration_seconds: duration,
+                started_at: self.timer.session_start_ms,
+                ended_at: now_ms(),
+                background_id: self.background_id(),
+            };
+            self.put(FOCUS_SESSIONS, &uuid::Uuid::new_v4().to_string(), &fs);
+        }
+        if mode == 0 && (!early || duration >= planned / 2) {
+            if let Some(mut t) = task.clone() {
+                t.completed_pomodoros += 1;
+                self.put(TASKS, &t.id.clone(), &t);
+            }
+        }
+        self.timer.status = 0;
+        self.timer.end = None;
+        self.audio.noise("none", 0.0);
+        let s = self.data.settings.clone();
+        if s.alarm_sound != "none" {
+            self.audio.chime(&s.alarm_sound, s.alarm_volume as f32);
+        }
+        let (next, auto) = match mode {
+            0 => {
+                self.timer.cycle += 1;
+                notify("Pomodoro complete", &task.as_ref().map(|t| format!("{} — time for a break.", t.title)).unwrap_or("Time for a break.".into()));
+                if s.disable_break {
+                    (0, s.auto_start_next_pomodoro)
+                } else if self.timer.cycle % s.long_break_after.max(1) == 0 {
+                    (2, s.auto_start_break)
+                } else {
+                    (1, s.auto_start_break)
+                }
+            }
+            1 | 2 => {
+                notify("Break over", "Ready for the next focus session?");
+                (0, s.auto_start_next_pomodoro)
+            }
+            _ => {
+                notify("Focus logged", &format!("{} recorded.", fmt_minutes(duration / 60)));
+                (3, false)
+            }
+        };
+        self.timer.mode = next;
+        self.timer.remaining = self.planned(next);
+        self.timer.elapsed = 0;
+        self.after_write();
+        if auto {
+            self.start();
+        }
+    }
+
+    // ---------------- data actions ----------------
+    fn add_task(&mut self, title: &str, kind: StudyType, pomos: i64, course: Option<String>, due: Option<String>, someday: bool, priority: Priority) {
+        let title = title.trim();
+        if title.is_empty() {
+            return;
+        }
+        let orders = self.data.tasks.iter().map(|t| t.sort_order);
+        let order = if self.data.settings.add_new_tasks_on_top { orders.min().unwrap_or(0) - 1 } else { orders.max().unwrap_or(0) + 1 };
+        let t = Task { title: title.into(), kind, estimated_pomodoros: pomos.max(1), course_id: course, due_date: due, is_someday: someday, priority, sort_order: order, ..Default::default() };
+        self.put(TASKS, &uuid::Uuid::new_v4().to_string(), &t);
+        self.after_write();
+    }
+
+    fn toggle_task(&mut self, id: &str) {
+        if let Some(mut t) = self.data.task(id).cloned() {
+            t.is_completed = !t.is_completed;
+            t.completed_at = t.is_completed.then(now_ms);
+            if t.is_completed && self.data.settings.play_completion_sound {
+                self.audio.chime("soft_chime", self.data.settings.alarm_volume as f32);
+            }
+            self.put(TASKS, id, &t);
+            self.after_write();
+        }
+    }
+
+    fn delete_course(&mut self, id: &str) {
+        for t in self.data.tasks.clone() {
+            if t.course_id.as_deref() == Some(id) {
+                let mut t = t;
+                t.course_id = None;
+                self.put(TASKS, &t.id.clone(), &t);
+            }
+        }
+        let _ = self.store.lock().unwrap().delete(COURSES, id);
+        if self.view == format!("course:{id}") {
+            self.view = "today".into();
+        }
+    }
+
+    fn open_editor(&mut self, id: &str) {
+        let Some(t) = self.data.task(id).cloned() else { return };
+        self.editing = Some(id.into());
+        let ui = self.ui();
+        ui.set_ed_title(ss(&t.title));
+        ui.set_ed_type(t.kind.index());
+        ui.set_ed_course(self.course_ids.iter().position(|c| *c == t.course_id).unwrap_or(0) as i32);
+        ui.set_ed_priority(t.priority as i32);
+        ui.set_ed_pomos(t.estimated_pomodoros as i32);
+        ui.set_ed_done_pomos(t.completed_pomodoros as i32);
+        ui.set_ed_due(ss(t.due_date.clone().unwrap_or_default()));
+        ui.set_ed_someday(t.is_someday);
+        ui.set_ed_notes(ss(&t.notes));
+        ui.set_ed_completed(t.is_completed);
+        ui.set_show_editor(true);
+    }
+
+    fn save_editor(&mut self) -> Option<String> {
+        let id = self.editing.clone()?;
+        let mut t = self.data.task(&id).cloned()?;
+        let ui = self.ui();
+        t.title = ui.get_ed_title().to_string();
+        t.kind = StudyType::from_index(ui.get_ed_type());
+        t.course_id = self.course_ids.get(ui.get_ed_course() as usize).cloned().flatten();
+        t.priority = [Priority::None, Priority::Low, Priority::Medium, Priority::High][ui.get_ed_priority().clamp(0, 3) as usize];
+        t.estimated_pomodoros = ui.get_ed_pomos() as i64;
+        let due = ui.get_ed_due().trim().to_string();
+        t.due_date = NaiveDate::parse_from_str(&due, "%Y-%m-%d").ok().map(|d| d.to_string());
+        t.is_someday = ui.get_ed_someday();
+        t.notes = ui.get_ed_notes().to_string();
+        self.put(TASKS, &id, &t);
+        self.after_write();
+        Some(id)
+    }
+
+    // ---------------- rendering ----------------
+    fn list_title(&self) -> (String, String) {
+        if let Some(cid) = self.view.strip_prefix("course:") {
+            if let Some(c) = self.data.courses.iter().find(|c| c.id == cid) {
+                let sem = self.data.semesters.iter().find(|s| s.id == c.semester_id).map(|s| s.name.clone()).unwrap_or_default();
+                return (c.name.clone(), sem);
+            }
+        }
+        (SMART_LISTS.iter().find(|l| l.0 == self.view).map(|l| l.1).unwrap_or("Today").to_string(), String::new())
+    }
+
+    fn task_color(&self, t: &Task) -> Color {
+        match self.data.course(&t.course_id) {
+            Some(c) => hexcol(&c.color_hex),
+            None => match t.priority {
+                Priority::High => hexcol("#E57373"),
+                Priority::Medium => hexcol("#FFB74D"),
+                Priority::Low => hexcol("#64B5F6"),
+                Priority::None => hexcol("#889392"),
+            },
+        }
+    }
+
+    fn row(&self, t: &Task) -> TaskRowData {
+        let today = Local::now().date_naive();
+        let due = t.due_date.as_deref().and_then(|d| NaiveDate::parse_from_str(&d[..d.len().min(10)], "%Y-%m-%d").ok());
+        let due_label = due
+            .map(|d| {
+                let diff = (d - today).num_days();
+                match diff {
+                    0 => "Today".into(),
+                    1 => "Tomorrow".into(),
+                    -1 => "Yesterday".into(),
+                    _ if d.year() == today.year() => d.format("%b %-d").to_string(),
+                    _ => d.format("%b %-d, %Y").to_string(),
+                }
+            })
+            .unwrap_or_default();
+        let mut sub = vec![];
+        if t.kind != StudyType::Task {
+            sub.push(t.kind.label().to_string());
+        }
+        if t.priority != Priority::None {
+            sub.push(format!("{:?} priority", t.priority));
+        }
+        let active = self.timer.active_task.as_deref() == Some(&t.id);
+        TaskRowData {
+            id: ss(&t.id),
+            title: ss(&t.title),
+            sub: ss(sub.join(" · ")),
+            tint: self.task_color(t),
+            done: t.is_completed,
+            active,
+            running: active && self.timer.status == 1,
+            pomos: ss(format!("{}/{} Pomodoros", t.completed_pomodoros, t.estimated_pomodoros)),
+            due: ss(due_label),
+            overdue: !t.is_completed && due.map(|d| d < today).unwrap_or(false),
+            header: false,
+            header_name: ss(""),
+        }
+    }
+
+    fn refresh(&mut self) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        self.apply_theme();
+        let d = &self.data;
+        let s = &d.settings;
+
+        // shell
+        let name = if d.profile.username.is_empty() { "College Pomodoro".to_string() } else { d.profile.username.clone() };
+        ui.set_initial(ss(name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or("C".into())));
+        ui.set_username(ss(&name));
+        let avatar = base64::engine::general_purpose::STANDARD
+            .decode(&d.profile.avatar_jpeg_b64)
+            .ok()
+            .and_then(|b| image::load_from_memory(&b).ok())
+            .map(|i| {
+                let i = i.to_rgba8();
+                rgba_image(i.as_raw(), i.width(), i.height())
+            });
+        ui.set_has_avatar(avatar.is_some());
+        ui.set_avatar(avatar.unwrap_or_default());
+        ui.set_view(ss(&self.view));
+
+        // navigation drawer
+        let mut nav = vec![NavItem { key: ss("focus"), title: ss("Focus Timer"), icon: ss("timer"), trailing: ss(""), count: ss(""), ..Default::default() }];
+        let icons = ["sun", "sunrise", "calendar", "calendar", "calendar", "inbox", "star", "done", "alert", "stack", "flag", "flag", "flag"];
+        for (i, (key, title)) in SMART_LISTS.iter().enumerate() {
+            if *key != "today" && !s.list_visible(key) {
+                continue;
+            }
+            let tasks = d.list(key, "");
+            nav.push(NavItem { key: ss(*key), title: ss(*title), icon: ss(icons[i]), trailing: ss(fmt_minutes(d.remaining_minutes(&tasks))), count: ss(tasks.len().to_string()), ..Default::default() });
+        }
+        nav.push(NavItem { key: ss("calendar"), title: ss("Calendar"), icon: ss("calendar"), ..Default::default() });
+        nav.push(NavItem { kind: 2, ..Default::default() });
+        for sem in &d.semesters {
+            let courses: Vec<&Course> = d.courses.iter().filter(|c| c.semester_id == sem.id && c.is_visible).collect();
+            let tasks: Vec<&Task> = d.tasks.iter().filter(|t| !t.is_completed && courses.iter().any(|c| t.course_id.as_deref() == Some(&c.id))).collect();
+            nav.push(NavItem { key: ss(&sem.id), title: ss(&sem.name), icon: ss("folder"), trailing: ss(fmt_minutes(d.remaining_minutes(&tasks))), count: ss(tasks.len().to_string()), kind: 1, expanded: sem.is_expanded, ..Default::default() });
+            if sem.is_expanded {
+                for c in courses {
+                    let key = format!("course:{}", c.id);
+                    let tasks = d.list(&key, "");
+                    nav.push(NavItem { key: ss(&key), title: ss(&c.name), icon: ss(""), trailing: ss(fmt_minutes(d.remaining_minutes(&tasks))), count: ss(tasks.len().to_string()), dot: hexcol(&c.color_hex), has_dot: true, kind: 3, expanded: false });
+                }
+            }
+        }
+        ui.set_nav(model(nav));
+        ui.set_semester_names(strings(d.semesters.iter().map(|s| s.name.clone())));
+
+        // course pickers (grouped by semester)
+        let mut names = vec!["No course".to_string()];
+        let mut ids = vec![None];
+        for sem in &d.semesters {
+            for c in d.courses.iter().filter(|c| c.semester_id == sem.id) {
+                names.push(format!("{} · {}", sem.name, c.name));
+                ids.push(Some(c.id.clone()));
+            }
+        }
+        self.course_ids = ids;
+        ui.set_course_names(strings(names));
+
+        // task list
+        if self.view != "calendar" && self.view != "focus" {
+            let (title, badge) = self.list_title();
+            ui.set_list_title(ss(title));
+            ui.set_list_badge(ss(badge));
+            let (est, left, elapsed, done) = d.metrics(&self.view);
+            ui.set_m_values(strings([fmt_minutes(est), left.to_string(), fmt_minutes(elapsed / 60), done.to_string()]));
+            let mut tasks: Vec<Task> = d.list(&self.view, &self.search).into_iter().cloned().collect();
+            match self.sort {
+                1 => tasks.sort_by(|a, b| b.priority.cmp(&a.priority).then(a.sort_order.cmp(&b.sort_order))),
+                2 => tasks.sort_by_key(|t| (d.course(&t.course_id).map(|c| c.name.clone()).unwrap_or("~".into()), t.sort_order)),
+                3 => tasks.sort_by_key(|t| (t.kind.index(), t.sort_order)),
+                _ => tasks.sort_by_key(|t| (t.due_date.clone().unwrap_or("9999".into()), t.sort_order)),
+            }
+            let mut rows = vec![];
+            let mut groups: Vec<(Option<&Course>, Vec<&Task>)> = d.courses.iter().map(|c| (Some(c), tasks.iter().filter(|t| t.course_id.as_deref() == Some(&c.id)).collect())).collect();
+            groups.push((None, tasks.iter().filter(|t| d.course(&t.course_id).is_none()).collect()));
+            for (c, ts) in groups {
+                if ts.is_empty() {
+                    continue;
+                }
+                rows.push(TaskRowData {
+                    header: true,
+                    header_name: ss(format!("{}  {}", c.map(|c| c.name.as_str()).unwrap_or("No course"), ts.len())),
+                    tint: c.map(|c| hexcol(&c.color_hex)).unwrap_or(hexcol("#889392")),
+                    ..Default::default()
+                });
+                rows.extend(ts.iter().map(|t| self.row(t)));
+            }
+            ui.set_empty_text(ss(if self.search.is_empty() { "Nothing here. Add a study task above.".into() } else { format!("No tasks match “{}”.", self.search) }));
+            ui.set_rows(model(rows));
+        }
+
+        // calendar
+        if self.view == "calendar" {
+            ui.set_month_title(ss(self.month.format("%B %Y").to_string()));
+            let lead = self.month.weekday().num_days_from_sunday() as i64;
+            let start = self.month - chrono::Duration::days(lead);
+            let today = Local::now().date_naive();
+            let filter = ["all", "test", "week_study", "task"][self.cal_filter.clamp(0, 3) as usize];
+            let days: Vec<DayData> = (0..42)
+                .map(|i| {
+                    let day = start + chrono::Duration::days(i);
+                    let key = day.to_string();
+                    let mut evs: Vec<&Task> = d
+                        .tasks
+                        .iter()
+                        .filter(|t| t.due_date.as_deref().map(|x| &x[..x.len().min(10)]) == Some(key.as_str()))
+                        .filter(|t| filter == "all" || serde_json::to_value(t.kind).unwrap() == filter)
+                        .filter(|t| d.course(&t.course_id).map(|c| c.is_visible).unwrap_or(true))
+                        .collect();
+                    evs.sort_by_key(|t| (t.is_completed, t.sort_order));
+                    let events: Vec<EventData> = evs
+                        .iter()
+                        .take(3)
+                        .map(|t| {
+                            let cname = d.course(&t.course_id).map(|c| format!("{} • ", c.name)).unwrap_or_default();
+                            let label = if t.kind == StudyType::Task { format!("{cname}{}", t.title) } else { format!("{cname}{}: {}", t.kind.label(), t.title) };
+                            EventData { id: ss(&t.id), label: ss(label), tint: self.task_color(t), done: t.is_completed }
+                        })
+                        .collect();
+                    DayData {
+                        day: ss(day.day().to_string()),
+                        key: ss(&key),
+                        in_month: day.month() == self.month.month(),
+                        today: day == today,
+                        events: model(events),
+                        more: ss(if evs.len() > 3 { format!("+{} more", evs.len() - 3) } else { String::new() }),
+                    }
+                })
+                .collect();
+            ui.set_days(model(days));
+        }
+
+        // focus picker + status panel
+        let open: Vec<Task> = d.list("all", "").into_iter().cloned().collect();
+        let mut fnames = vec!["No task".to_string()];
+        let mut fids = vec![None];
+        for t in &open {
+            fnames.push(d.course(&t.course_id).map(|c| format!("{} — {}", c.name, t.title)).unwrap_or(t.title.clone()));
+            fids.push(Some(t.id.clone()));
+        }
+        ui.set_focus_task_index(fids.iter().position(|f| *f == self.timer.active_task).unwrap_or(0) as i32);
+        self.focus_ids = fids;
+        ui.set_focus_task_names(strings(fnames));
+        ui.set_queue(model(d.list("today", "").into_iter().map(|t| self.row(t)).collect()));
+        let today = Local::now().date_naive();
+        let sessions = d.focus_sessions_on(today);
+        let secs: i64 = sessions.iter().map(|s| s.duration_seconds).sum();
+        ui.set_focus_today(ss(fmt_minutes(secs / 60)));
+        ui.set_focus_sessions(ss(format!("{} session{} completed", sessions.len(), if sessions.len() == 1 { "" } else { "s" })));
+        let earliest_hour = sessions.iter().map(|s| local_hour(s.started_at)).min().unwrap_or(9).min(9);
+        let start_ms = Local::now().with_hour(earliest_hour).and_then(|t| t.with_minute(0)).and_then(|t| t.with_second(0)).map(|t| t.timestamp_millis()).unwrap_or(now_ms());
+        let end_ms = now_ms().max(start_ms + 3_600_000);
+        let span = (end_ms - start_ms) as f32;
+        ui.set_blocks(model(
+            sessions
+                .iter()
+                .map(|s| {
+                    let cname = d.course(&s.course_id).map(|c| c.name.clone()).unwrap_or("No course".into());
+                    let tname = s.task_id.as_deref().and_then(|id| d.task(id)).map(|t| t.title.clone()).unwrap_or("No task".into());
+                    Block {
+                        x: ((s.started_at - start_ms) as f32 / span).max(0.0),
+                        w: s.duration_seconds as f32 * 1000.0 / span,
+                        tip: ss(format!("{cname} — {tname}\n{} · {}", hm(s.started_at), fmt_minutes(s.duration_seconds / 60))),
+                    }
+                })
+                .collect(),
+        ));
+        ui.set_tl_start(ss(hm(start_ms)));
+        ui.set_tl_end(ss(hm(end_ms)));
+        ui.set_ranking_on(s.enable_focus_ranking);
+        if s.enable_focus_ranking {
+            let week_ago = now_ms() - 7 * 86_400_000;
+            let mut totals: HashMap<Option<String>, i64> = HashMap::new();
+            for fs in d.sessions.iter().filter(|x| x.mode == SessionMode::Pomodoro && x.started_at > week_ago) {
+                *totals.entry(fs.course_id.clone()).or_default() += fs.duration_seconds;
+            }
+            let mut v: Vec<_> = totals.into_iter().collect();
+            v.sort_by(|a, b| b.1.cmp(&a.1));
+            let max = v.first().map(|x| x.1).unwrap_or(1).max(1) as f32;
+            ui.set_ranking(model(
+                v.into_iter()
+                    .take(5)
+                    .map(|(cid, secs)| {
+                        let c = d.course(&cid);
+                        RankData { name: ss(c.map(|c| c.name.clone()).unwrap_or("No course".into())), value: ss(fmt_minutes(secs / 60)), frac: secs as f32 / max, tint: c.map(|c| hexcol(&c.color_hex)).unwrap_or(hexcol("#6BD7DA")) }
+                    })
+                    .collect(),
+            ));
+        }
+        ui.set_forest_on(s.enable_forest);
+        ui.set_forest_count(sessions.len() as i32);
+        ui.set_rotate_indicator(s.rotate_background_every_session);
+        let bg = self.background_id();
+        let img = self.image(&bg, 1600, 1000);
+        let ui = self.ui();
+        ui.set_background_image(img);
+        ui.set_noise_names(strings(NOISES.iter().map(|n| n.1.to_string())));
+        ui.set_noise_label(ss(NOISES.iter().find(|n| n.0 == self.data.settings.white_noise).map(|n| n.1).unwrap_or("Off")));
+
+        self.refresh_settings();
+        self.refresh_timer();
+    }
+
+    fn refresh_timer(&self) {
+        let Some(ui) = self.ui.upgrade() else { return };
+        let secs = self.display_seconds().max(0);
+        let text = format!("{:02}:{:02}", secs / 60, secs % 60);
+        ui.set_time_text(ss(&text));
+        ui.set_mode_label(ss(MODES[self.timer.mode]));
+        ui.set_mode_index(self.timer.mode as i32);
+        ui.set_timer_status(self.timer.status);
+        ui.set_stopwatch(self.timer.mode == 3);
+        ui.set_start_label(ss(if self.timer.mode == 0 || self.timer.mode == 3 { "Start to Focus".to_string() } else { format!("Start {}", MODES[self.timer.mode]) }));
+        let p = self.progress().clamp(0.0, 1.0);
+        ui.set_progress(p);
+        let (lit, dim) = ticks(p);
+        ui.set_lit_ticks(ss(lit));
+        ui.set_dim_ticks(ss(dim));
+        ui.set_arc(ss(arc(p)));
+        let task = self.timer.active_task.as_deref().and_then(|id| self.data.task(id));
+        ui.set_pill_task(ss(task.map(|t| t.title.clone()).unwrap_or(MODES[self.timer.mode].to_string())));
+        ui.set_show_pill(self.timer.status != 0 || task.is_some());
+        // Sidebar "Focus Timer" row shows the live countdown.
+        if self.timer.status != 0 {
+            let nav = ui.get_nav();
+            if let Some(mut first) = slint::Model::row_data(&nav, 0) {
+                first.trailing = ss(&text);
+                slint::Model::set_row_data(&nav, 0, first);
+            }
+        }
+        tray_update(if self.timer.status == 0 { "College Pomodoro".into() } else { format!("{} — {}", MODES[self.timer.mode], text) });
+        // Pairing countdown
+        if self.pair_open {
+            match self.sync.pairing_code() {
+                Some((code, left)) => {
+                    ui.set_pair_code(ss(code));
+                    ui.set_pair_left(ss(format!("Code expires in {}:{:02}. One wrong attempt cancels it.", left / 60, left % 60)));
+                }
+                None => {
+                    ui.set_pair_code(ss(""));
+                    ui.set_pair_left(ss("Pairing closed."));
+                }
+            }
+        }
+    }
+
+    fn refresh_settings(&mut self) {
+        let ui = self.ui();
+        let s = self.data.settings.clone();
+        ui.set_st(SettingsData {
+            play_completion_sound: s.play_completion_sound,
+            add_new_tasks_on_top: s.add_new_tasks_on_top,
+            enable_focus_ranking: s.enable_focus_ranking,
+            enable_forest: s.enable_forest,
+            enable_group: s.enable_group,
+            pomodoro_index: (s.pomodoro_minutes - 15).clamp(0, 75) as i32,
+            short_index: (s.short_break_minutes - 1).clamp(0, 29) as i32,
+            long_index: (s.long_break_minutes - 5).clamp(0, 55) as i32,
+            after_index: (s.long_break_after - 2).clamp(0, 6) as i32,
+            auto_start_next_pomodoro: s.auto_start_next_pomodoro,
+            auto_start_break: s.auto_start_break,
+            disable_break: s.disable_break,
+            alarm_index: ALARMS.iter().position(|a| a.0 == s.alarm_sound).unwrap_or(0) as i32,
+            alarm_volume: s.alarm_volume as f32,
+            noise_index: NOISES.iter().position(|a| a.0 == s.white_noise).unwrap_or(0) as i32,
+            noise_volume: s.white_noise_volume as f32,
+            theme_index: ["dark", "light", "system"].iter().position(|m| *m == s.theme_mode).unwrap_or(0) as i32,
+            sync_theme_globally: s.sync_theme_globally,
+            rotate_background: s.rotate_background_every_session,
+        });
+        ui.set_smart_toggles(model(
+            ["overdue", "tomorrow", "this_week", "next_7_days", "high_priority", "medium_priority", "low_priority", "planned", "all", "someday", "events", "completed"]
+                .iter()
+                .map(|k| ToggleData { key: ss(*k), title: ss(SMART_LISTS.iter().find(|l| l.0 == *k).unwrap().1), on: s.list_visible(k) })
+                .collect(),
+        ));
+        let mut prow = vec![];
+        for sem in &self.data.semesters {
+            prow.push(ProjectRow { kind: 0, id: ss(&sem.id), name: ss(&sem.name), tint: Color::default(), visible: true });
+            for c in self.data.courses.iter().filter(|c| c.semester_id == sem.id) {
+                prow.push(ProjectRow { kind: 1, id: ss(&c.id), name: ss(&c.name), tint: hexcol(&c.color_hex), visible: c.is_visible });
+            }
+        }
+        ui.set_project_rows(model(prow));
+        let dark = self.is_dark();
+        let mut sw = vec![Swatch {
+            id: ss("dynamic_background"),
+            name: ss("Match Timer Background"),
+            tint: col(theme::scheme(self.bg_seed(&self.background_id()), dark).primary),
+            selected: s.color_source == "dynamic_background",
+        }];
+        for p in scenes::presets() {
+            sw.push(Swatch { id: ss(&p.id), name: ss(&p.name), tint: col(theme::scheme(Rgb::from_hex(&p.seed).unwrap(), dark).primary), selected: s.color_source == p.id });
+        }
+        ui.set_swatches(model(sw));
+        // Scene gallery (only rendered when the Appearance tab is open; thumbnails are cached).
+        if ui.get_show_settings() && ui.get_settings_tab() == 4 {
+            let mut thumbs: Vec<SceneThumb> = vec![];
+            let bg = self.background_id();
+            for sc in scenes::scenes() {
+                let img = self.image(&sc.id, 280, 160);
+                thumbs.push(SceneThumb { id: ss(&sc.id), name: ss(&sc.name), img, selected: bg == sc.id, custom: false });
+            }
+            let customs: Vec<(String,)> = self.custom.iter().map(|c| (c.id.clone(),)).collect();
+            for (id,) in customs {
+                let img = self.image(&id, 280, 160);
+                thumbs.push(SceneThumb { id: ss(&id), name: ss("Custom"), img, selected: bg == id, custom: true });
+            }
+            thumbs.push(SceneThumb { id: ss("__add"), name: ss(""), img: Image::default(), selected: false, custom: false });
+            let rows: Vec<SceneRow> = thumbs.chunks(4).map(|c| SceneRow { items: model(c.to_vec()) }).collect();
+            ui.set_scene_rows(model(rows));
+        }
+        // Sync
+        let peers = self.sync.peers();
+        let status = if peers.is_empty() { "Not paired yet".to_string() } else if self.sync.is_online() { "Online".to_string() } else { "Paired device not reachable".to_string() };
+        ui.set_sync_status(ss(format!("{status} · Last synced: {}", self.sync.last_synced().map(fmt_relative).unwrap_or("never".into()))));
+        ui.set_sync_online(self.sync.is_online());
+        ui.set_sync_error(ss(if peers.is_empty() { String::new() } else { self.sync.last_error().unwrap_or_default() }));
+        ui.set_peers(model(
+            peers
+                .iter()
+                .map(|p| PeerData {
+                    id: ss(&p.device_id),
+                    name: ss(&p.name),
+                    detail: ss(format!("{} · last synced {}", if p.platform == "macos" { "Mac" } else { "Windows" }, p.last_synced.map(fmt_relative).unwrap_or("never".into()))),
+                })
+                .collect(),
+        ));
+        ui.set_found(model(
+            self.sync.discovered().iter().map(|f| FoundData { id: ss(&f.device_id), name: ss(&f.name), selected: self.selected_found.as_deref() == Some(&f.device_id) }).collect(),
+        ));
+        ui.set_pair_address(ss(format!(
+            "If this PC isn't listed on the Mac, enter its address there: {}",
+            pomodoro_core::sync::local_ipv4s().iter().map(|ip| format!("{ip}:{}", self.sync.port())).collect::<Vec<_>>().join("  or  ")
+        )));
+        ui.set_joining(self.joining);
+        ui.set_join_error(ss(&self.join_error));
+        ui.set_alarm_names(strings(ALARMS.iter().map(|a| a.1.to_string())));
+        ui.set_about_data(ss(data_dir().display().to_string()));
+    }
+}
+
+fn rand_index(n: usize) -> usize {
+    (rand::random::<u64>() as usize) % n.max(1)
+}
+
+fn local_hour(ms: i64) -> u32 {
+    use chrono::TimeZone;
+    Local.timestamp_millis_opt(ms).single().map(|d| d.hour()).unwrap_or(9)
+}
+
+fn hm(ms: i64) -> String {
+    use chrono::TimeZone;
+    Local.timestamp_millis_opt(ms).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_default()
+}
+
+/// SVG path commands for the 60-tick dial (viewbox 340×340).
+fn ticks(progress: f32) -> (String, String) {
+    let (mut lit, mut dim) = (String::new(), String::new());
+    for i in 0..60 {
+        let a = i as f32 / 60.0 * std::f32::consts::TAU;
+        let (r0, r1) = if i % 5 == 0 { (136.0, 152.0) } else { (142.0, 152.0) };
+        let seg = format!("M {:.1} {:.1} L {:.1} {:.1} ", 170.0 + r0 * a.sin(), 170.0 - r0 * a.cos(), 170.0 + r1 * a.sin(), 170.0 - r1 * a.cos());
+        if (i as f32) / 60.0 < progress { lit.push_str(&seg) } else { dim.push_str(&seg) }
+    }
+    if lit.is_empty() {
+        lit = "M 170 18 L 170 18".into();
+    }
+    (lit, dim)
+}
+
+fn arc(progress: f32) -> String {
+    if progress <= 0.002 {
+        return String::new();
+    }
+    let r = 124.0;
+    if progress >= 0.999 {
+        return format!("M 170 {} A {r} {r} 0 1 1 169.9 {}", 170.0 - r, 170.0 - r);
+    }
+    let a = progress * std::f32::consts::TAU;
+    let large = if progress > 0.5 { 1 } else { 0 };
+    format!("M 170 {} A {r} {r} 0 {large} 1 {:.2} {:.2}", 170.0 - r, 170.0 + r * a.sin(), 170.0 - r * a.cos())
+}
+
+// ---------------- platform integration ----------------
+#[cfg(windows)]
+fn notify(title: &str, body: &str) {
+    let _ = notify_rust::Notification::new().appname("College Pomodoro").summary(title).body(body).show();
+}
+#[cfg(not(windows))]
+fn notify(title: &str, body: &str) {
+    eprintln!("notification: {title} — {body}");
+}
+
+#[cfg(windows)]
+thread_local! {
+    static TRAY: RefCell<Option<tray_icon::TrayIcon>> = const { RefCell::new(None) };
+}
+
+#[cfg(windows)]
+fn tray_init() {
+    use tray_icon::menu::{Menu, MenuItem};
+    let png = image::load_from_memory(include_bytes!("../assets/icon-256.png")).unwrap().thumbnail(32, 32).to_rgba8();
+    let icon = tray_icon::Icon::from_rgba(png.as_raw().clone(), png.width(), png.height()).ok();
+    let menu = Menu::new();
+    let _ = menu.append(&MenuItem::with_id("toggle", "Start / Pause", true, None));
+    let _ = menu.append(&MenuItem::with_id("show", "Open College Pomodoro", true, None));
+    let _ = menu.append(&MenuItem::with_id("quit", "Quit", true, None));
+    let mut b = tray_icon::TrayIconBuilder::new().with_tooltip("College Pomodoro").with_menu(Box::new(menu));
+    if let Some(i) = icon {
+        b = b.with_icon(i);
+    }
+    if let Ok(t) = b.build() {
+        TRAY.with(|c| *c.borrow_mut() = Some(t));
+    }
+}
+#[cfg(windows)]
+fn tray_update(text: String) {
+    TRAY.with(|t| {
+        if let Some(t) = t.borrow().as_ref() {
+            let _ = t.set_tooltip(Some(text));
+        }
+    });
+}
+#[cfg(windows)]
+fn tray_poll() -> Option<String> {
+    tray_icon::menu::MenuEvent::receiver().try_recv().ok().map(|e| e.id().0.clone())
+}
+#[cfg(not(windows))]
+fn tray_init() {}
+#[cfg(not(windows))]
+fn tray_update(_: String) {}
+#[cfg(not(windows))]
+fn tray_poll() -> Option<String> {
+    None
+}
+
+thread_local! {
+    static APP: RefCell<Option<Rc<RefCell<App>>>> = const { RefCell::new(None) };
+}
+
+fn with_app(f: impl FnOnce(&mut App)) {
+    APP.with(|a| {
+        if let Some(app) = a.borrow().as_ref() {
+            if let Ok(mut g) = app.try_borrow_mut() {
+                f(&mut g);
+            }
+        }
+    });
+}
+
+fn main() -> Result<(), slint::PlatformError> {
+    let dir = data_dir();
+    let store = Arc::new(Mutex::new(Store::open(&dir.join("pomodoro.sqlite3")).expect("open the local database")));
+    let ui = AppWindow::new()?;
+    let sync = SyncService::new(store.clone(), |e| {
+        let _ = slint::invoke_from_event_loop(move || {
+            with_app(|app| match e {
+                SyncEvent::DataChanged => {
+                    app.reload();
+                    app.refresh();
+                }
+                SyncEvent::StatusChanged => app.refresh_settings(),
+                SyncEvent::Paired(name) => {
+                    app.pair_open = false;
+                    app.ui().set_pair_mode(0);
+                    app.banner(&format!("Paired with {name}. Syncing now…"));
+                    app.refresh_settings();
+                }
+                SyncEvent::PairingFailed(m) => {
+                    app.banner(&m);
+                    app.refresh_settings();
+                }
+            });
+        });
+    });
+    let today = Local::now().date_naive();
+    let app = Rc::new(RefCell::new(App {
+        ui: ui.as_weak(),
+        store,
+        sync: sync.clone(),
+        audio: Audio::new(),
+        data: Data::default(),
+        view: "today".into(),
+        search: String::new(),
+        sort: 0,
+        month: NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap(),
+        cal_filter: 0,
+        cal_add_day: String::new(),
+        editing: None,
+        timer: TimerState::default(),
+        custom: vec![],
+        images: HashMap::new(),
+        course_ids: vec![],
+        focus_ids: vec![],
+        selected_found: None,
+        joining: false,
+        join_error: String::new(),
+        banner_until: None,
+        system_dark: ui.get_system_dark(),
+        pair_open: false,
+    }));
+    APP.with(|a| *a.borrow_mut() = Some(app.clone()));
+    {
+        let mut a = app.borrow_mut();
+        a.reload();
+        a.load_custom();
+        a.timer.remaining = a.planned(0);
+        ui.set_pomodoro_options(strings((15..=90).map(|m| format!("{m} Minutes"))));
+        ui.set_short_options(strings((1..=30).map(|m| format!("{m} Minutes"))));
+        ui.set_long_options(strings((5..=60).map(|m| format!("{m} Minutes"))));
+        ui.set_after_options(strings((2..=8).map(|m| format!("{m} Pomodoros"))));
+        ui.set_device_name(ss(sync.device_name()));
+        ui.set_about_version(ss(env!("CARGO_PKG_VERSION")));
+        ui.set_about_os(ss(format!("{} {} ({})", if cfg!(windows) { "Windows" } else { std::env::consts::OS }, std::env::consts::ARCH, if cfg!(windows) { "x64 per-user install" } else { "development build" })));
+        ui.set_qa_due(1);
+        a.refresh();
+    }
+    sync.start();
+    tray_init();
+
+    // ---------- callbacks ----------
+    macro_rules! on {
+        ($setter:ident, |$app:ident $(, $arg:ident : $t:ty)*| $body:expr) => {{
+            ui.$setter(move |$($arg: $t),*| { with_app(|$app| { $body; }); });
+        }};
+    }
+    on!(on_navigate, |a, key: SharedString| {
+        a.view = key.to_string();
+        a.refresh();
+    });
+    on!(on_search_changed, |a, q: SharedString| {
+        a.search = q.to_string();
+        if a.view == "calendar" || a.view == "focus" {
+            a.view = "all".into();
+        }
+        a.refresh();
+    });
+    on!(on_toggle_semester, |a, id: SharedString| {
+        if let Some(mut s) = a.data.semesters.iter().find(|s| s.id == id.as_str()).cloned() {
+            s.is_expanded = !s.is_expanded;
+            a.put(SEMESTERS, &id, &s);
+            a.after_write();
+        }
+    });
+    on!(on_open_settings, |a| {
+        a.ui().set_show_settings(true);
+        a.refresh_settings();
+    });
+    on!(on_create_semester, |a, name: SharedString| {
+        if !name.trim().is_empty() {
+            let order = a.data.semesters.iter().map(|s| s.sort_order).max().unwrap_or(0) + 1;
+            a.put(SEMESTERS, &uuid::Uuid::new_v4().to_string(), &Semester { name: name.trim().into(), is_expanded: true, sort_order: order, ..Default::default() });
+            a.after_write();
+        }
+    });
+    on!(on_create_course, |a, name: SharedString, sem: i32, color: i32| {
+        if let (false, Some(s)) = (name.trim().is_empty(), a.data.semesters.get(sem.max(0) as usize).cloned()) {
+            let order = a.data.courses.iter().map(|c| c.sort_order).max().unwrap_or(0) + 1;
+            let c = Course { semester_id: s.id, name: name.trim().into(), color_hex: COURSE_COLORS[color.clamp(0, 9) as usize].into(), is_visible: true, sort_order: order, ..Default::default() };
+            a.put(COURSES, &uuid::Uuid::new_v4().to_string(), &c);
+            a.after_write();
+        }
+    });
+    on!(on_sort_changed, |a, i: i32| {
+        a.sort = i;
+        a.refresh();
+    });
+    on!(on_quick_add, |a, text: SharedString| {
+        let ui = a.ui();
+        let today = Local::now().date_naive();
+        let due = match ui.get_qa_due() {
+            1 => Some(today),
+            2 => Some(today + chrono::Duration::days(1)),
+            3 => Some(today + chrono::Duration::days(2)),
+            4 => Some(today + chrono::Duration::days(7)),
+            _ => None,
+        };
+        let mut course = a.course_ids.get(ui.get_qa_course() as usize).cloned().flatten();
+        if course.is_none() {
+            course = a.view.strip_prefix("course:").map(String::from);
+        }
+        let prio = match a.view.as_str() {
+            "high_priority" => Priority::High,
+            "medium_priority" => Priority::Medium,
+            "low_priority" => Priority::Low,
+            _ => Priority::None,
+        };
+        let someday = a.view == "someday";
+        a.add_task(&text, StudyType::from_index(ui.get_qa_type()), ui.get_qa_pomos() as i64, course, if someday { None } else { due.map(|d| d.to_string()) }, someday, prio);
+        ui.set_qa_pomos(1);
+    });
+    on!(on_toggle_task, |a, id: SharedString| a.toggle_task(&id));
+    on!(on_play_task, |a, id: SharedString| {
+        if a.timer.active_task.as_deref() == Some(id.as_str()) && a.timer.status == 1 {
+            a.pause();
+        } else {
+            a.focus_on(&id, true);
+        }
+    });
+    on!(on_open_task, |a, id: SharedString| a.open_editor(&id));
+    on!(on_month_shift, |a, n: i32| {
+        let today = Local::now().date_naive();
+        a.month = if n == 0 {
+            NaiveDate::from_ymd_opt(today.year(), today.month(), 1).unwrap()
+        } else if n > 0 {
+            a.month.checked_add_months(chrono::Months::new(n as u32)).unwrap()
+        } else {
+            a.month.checked_sub_months(chrono::Months::new((-n) as u32)).unwrap()
+        };
+        a.refresh();
+    });
+    on!(on_cal_filter_changed, |a, i: i32| {
+        a.cal_filter = i;
+        a.refresh();
+    });
+    on!(on_cal_add, |a, day: SharedString| {
+        a.cal_add_day = day.to_string();
+        let ui = a.ui();
+        let label = NaiveDate::parse_from_str(&day, "%Y-%m-%d").map(|d| d.format("Add to %A, %B %-d").to_string()).unwrap_or_default();
+        ui.set_cal_add_title(ss(label));
+        ui.set_ca_type(0);
+        ui.set_ca_pomos(1);
+        ui.set_ca_course(if a.course_ids.len() > 1 { 1 } else { 0 });
+        ui.set_show_cal_add(true);
+    });
+    on!(on_cal_add_confirm, |a, title: SharedString| {
+        let ui = a.ui();
+        let kind = [StudyType::Test, StudyType::WeekStudy, StudyType::Task][ui.get_ca_type().clamp(0, 2) as usize];
+        let course = a.course_ids.get(ui.get_ca_course() as usize).cloned().flatten();
+        let day = a.cal_add_day.clone();
+        a.add_task(&title, kind, ui.get_ca_pomos() as i64, course, Some(day), false, Priority::None);
+        a.ui().set_show_cal_add(false);
+    });
+    on!(on_editor_save, |a| {
+        a.save_editor();
+        a.ui().set_show_editor(false);
+    });
+    on!(on_editor_delete, |a| {
+        if let Some(id) = a.editing.take() {
+            let _ = a.store.lock().unwrap().delete(TASKS, &id);
+            if a.timer.active_task.as_deref() == Some(&id) && a.timer.status == 0 {
+                a.timer.active_task = None;
+            }
+            a.after_write();
+        }
+        a.ui().set_show_editor(false);
+    });
+    on!(on_editor_focus, |a| {
+        if let Some(id) = a.save_editor() {
+            a.ui().set_show_editor(false);
+            a.view = "focus".into();
+            a.focus_on(&id, true);
+        }
+    });
+    on!(on_editor_toggle_done, |a| {
+        if let Some(id) = a.save_editor() {
+            a.toggle_task(&id);
+        }
+        a.ui().set_show_editor(false);
+    });
+    on!(on_editor_due_shortcut, |a, n: i32| {
+        let today = Local::now().date_naive();
+        a.ui().set_ed_due(ss(if n < 0 { String::new() } else { (today + chrono::Duration::days(n as i64)).to_string() }));
+    });
+    on!(on_timer_start, |a| a.start());
+    on!(on_timer_pause, |a| a.pause());
+    on!(on_timer_complete, |a| a.complete());
+    on!(on_timer_reset, |a| a.reset());
+    on!(on_set_mode, |a, m: i32| a.set_mode(m.clamp(0, 3) as usize));
+    on!(on_set_focus_task, |a, i: i32| {
+        a.timer.active_task = a.focus_ids.get(i as usize).cloned().flatten();
+        a.refresh();
+    });
+    on!(on_toggle_fullscreen, |a| {
+        let ui = a.ui();
+        let w = ui.window();
+        w.set_fullscreen(!w.is_fullscreen());
+    });
+
+    // settings
+    on!(on_set_bool, |a, key: SharedString, v: bool| a.update_settings(|s| s[key.as_str()] = v.into()));
+    on!(on_set_float, |a, key: SharedString, v: f32| {
+        let v = (v as f64 * 100.0).round() / 100.0;
+        a.update_settings(|s| s[key.as_str()] = v.into());
+        if key.as_str() == "white_noise_volume" {
+            a.apply_noise();
+        }
+    });
+    on!(on_set_string, |a, key: SharedString, v: SharedString| a.update_settings(|s| s[key.as_str()] = v.to_string().into()));
+    on!(on_set_list, |a, key: SharedString, v: bool| a.update_settings(|s| s["visible_smart_lists"][key.as_str()] = v.into()));
+    on!(on_set_index, |a, key: SharedString, i: i32| {
+        let i = i.max(0) as i64;
+        let value: serde_json::Value = match key.as_str() {
+            "pomodoro_minutes" => (15 + i).into(),
+            "short_break_minutes" => (1 + i).into(),
+            "long_break_minutes" => (5 + i).into(),
+            "long_break_after" => (2 + i).into(),
+            "alarm_sound" => ALARMS.get(i as usize).map(|x| x.0).unwrap_or("bell").into(),
+            "white_noise" => NOISES.get(i as usize).map(|x| x.0).unwrap_or("none").into(),
+            "theme_mode" => ["dark", "light", "system"].get(i as usize).copied().unwrap_or("dark").into(),
+            _ => return,
+        };
+        a.update_settings(|s| s[key.as_str()] = value);
+        if key.as_str() == "white_noise" {
+            a.apply_noise();
+        }
+    });
+    on!(on_preview_alarm, |a| a.audio.chime(&a.data.settings.alarm_sound, a.data.settings.alarm_volume as f32));
+    on!(on_rename_device, |a, name: SharedString| {
+        if !name.trim().is_empty() {
+            let _ = a.store.lock().unwrap().set_meta("device_name", name.trim());
+            a.banner("Device name saved. It is shown to other computers after the app restarts.");
+        }
+    });
+    on!(on_sync_now, |a| {
+        let s = a.sync.clone();
+        std::thread::spawn(move || {
+            s.sync_all();
+        });
+        a.banner("Syncing…");
+    });
+    on!(on_open_pairing, |a| {
+        a.sync.open_pairing();
+        a.pair_open = true;
+        a.ui().set_pair_mode(1);
+        a.refresh_timer();
+    });
+    on!(on_start_join, |a| {
+        a.sync.close_pairing();
+        a.pair_open = false;
+        a.join_error.clear();
+        a.ui().set_pair_mode(2);
+        a.refresh_settings();
+    });
+    on!(on_select_found, |a, id: SharedString| {
+        a.selected_found = Some(id.to_string());
+        a.ui().set_join_address(ss(""));
+        a.refresh_settings();
+    });
+    on!(on_do_join, |a| {
+        let ui = a.ui();
+        let code = ui.get_join_code().to_string();
+        let addr = ui.get_join_address().trim().to_string();
+        let target = if !addr.is_empty() {
+            let mut parts = addr.rsplitn(2, ':');
+            let (p, h) = (parts.next().unwrap_or(""), parts.next());
+            match h {
+                Some(h) => p.parse::<u16>().ok().map(|p| (h.to_string(), p)),
+                None => Some((addr.clone(), pomodoro_core::sync::DEFAULT_PORT)),
+            }
+        } else {
+            a.selected_found.as_ref().and_then(|id| a.sync.discovered().into_iter().find(|d| &d.device_id == id)).and_then(|d| {
+                let ip = d.addrs.iter().find(|ip| ip.is_ipv4()).or(d.addrs.first())?;
+                Some((ip.to_string(), d.port))
+            })
+        };
+        let Some((host, port)) = target else {
+            a.join_error = "Choose a computer or type its address.".into();
+            a.refresh_settings();
+            return;
+        };
+        a.joining = true;
+        a.join_error.clear();
+        a.refresh_settings();
+        let s = a.sync.clone();
+        std::thread::spawn(move || {
+            let r = s.join(&host, port, &code);
+            let _ = slint::invoke_from_event_loop(move || {
+                with_app(|a| {
+                    a.joining = false;
+                    match r {
+                        Ok(name) => {
+                            a.ui().set_pair_mode(0);
+                            a.ui().set_join_code(ss(""));
+                            a.banner(&format!("Paired with {name}."));
+                        }
+                        Err(e) => a.join_error = e,
+                    }
+                    a.refresh_settings();
+                });
+            });
+        });
+    });
+    on!(on_unpair, |a, id: SharedString| {
+        a.sync.unpair(&id);
+        a.refresh_settings();
+    });
+    on!(on_upload_avatar, |a| {
+        if let Some(p) = rfd::FileDialog::new().add_filter("Images", &["jpg", "jpeg", "png", "webp"]).pick_file() {
+            if let Ok(img) = image::open(p) {
+                let small = img.thumbnail(256, 256).to_rgb8();
+                let mut buf = std::io::Cursor::new(vec![]);
+                if image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, 85).encode_image(&small).is_ok() {
+                    let mut prof = a.data.profile.clone();
+                    prof.avatar_jpeg_b64 = base64::engine::general_purpose::STANDARD.encode(buf.into_inner());
+                    a.put(PROFILE, "profile", &prof);
+                    a.after_write();
+                }
+            }
+        }
+    });
+    on!(on_remove_avatar, |a| {
+        let mut prof = a.data.profile.clone();
+        prof.avatar_jpeg_b64.clear();
+        a.put(PROFILE, "profile", &prof);
+        a.after_write();
+    });
+    on!(on_save_username, |a, name: SharedString| {
+        let mut prof = a.data.profile.clone();
+        prof.username = name.trim().to_string();
+        a.put(PROFILE, "profile", &prof);
+        a.after_write();
+        a.banner("Username saved.");
+    });
+    on!(on_delete_data, |a| {
+        let _ = a.store.lock().unwrap().delete_study_data();
+        a.timer.active_task = None;
+        a.after_write();
+        a.banner("All study data deleted.");
+    });
+    on!(on_export_backup, |a| {
+        let name = format!("College Pomodoro Backup {}.json", Local::now().date_naive());
+        if let Some(p) = rfd::FileDialog::new().set_file_name(&name).add_filter("JSON", &["json"]).save_file() {
+            let json = serde_json::to_string_pretty(&a.store.lock().unwrap().export_json()).unwrap();
+            let msg = match std::fs::write(&p, json) {
+                Ok(()) => format!("Backup saved to {}.", p.display()),
+                Err(e) => format!("Backup failed: {e}"),
+            };
+            a.banner(&msg);
+        }
+    });
+    on!(on_add_background, |a| {
+        if let Some(p) = rfd::FileDialog::new().add_filter("Images", &["jpg", "jpeg", "png", "webp"]).pick_file() {
+            if let Ok(img) = image::open(p) {
+                let _ = std::fs::create_dir_all(a.backgrounds_dir());
+                let id = uuid::Uuid::new_v4().to_string();
+                let dest = a.backgrounds_dir().join(format!("{id}.jpg"));
+                let rgb = img.thumbnail(2400, 2400).to_rgb8();
+                if rgb.save(&dest).is_ok() {
+                    a.load_custom();
+                    a.update_settings(|s| s["selected_background_id"] = format!("custom:{id}").into());
+                }
+            }
+        }
+    });
+    on!(on_remove_background, |a, id: SharedString| {
+        if let Some(c) = a.custom.iter().find(|c| c.id == id.as_str()) {
+            let _ = std::fs::remove_file(&c.path);
+        }
+        a.images.retain(|k, _| !k.starts_with(id.as_str()));
+        a.load_custom();
+        if a.data.settings.selected_background_id == id.as_str() {
+            a.update_settings(|s| s["selected_background_id"] = "misty_lake".into());
+        } else {
+            a.refresh();
+        }
+    });
+    on!(on_project_rename, |a, kind: i32, id: SharedString, name: SharedString| {
+        if name.trim().is_empty() {
+            return;
+        }
+        if kind == 0 {
+            if let Some(mut s) = a.data.semesters.iter().find(|s| s.id == id.as_str()).cloned() {
+                s.name = name.trim().into();
+                a.put(SEMESTERS, &id, &s);
+            }
+        } else if let Some(mut c) = a.data.courses.iter().find(|c| c.id == id.as_str()).cloned() {
+            c.name = name.trim().into();
+            a.put(COURSES, &id, &c);
+        }
+        a.after_write();
+    });
+    on!(on_project_color, |a, _kind: i32, id: SharedString| {
+        if let Some(mut c) = a.data.courses.iter().find(|c| c.id == id.as_str()).cloned() {
+            let i = COURSE_COLORS.iter().position(|x| x.eq_ignore_ascii_case(&c.color_hex)).map(|i| (i + 1) % COURSE_COLORS.len()).unwrap_or(0);
+            c.color_hex = COURSE_COLORS[i].into();
+            a.put(COURSES, &id, &c);
+            a.after_write();
+        }
+    });
+    on!(on_project_visible, |a, id: SharedString, v: bool| {
+        if let Some(mut c) = a.data.courses.iter().find(|c| c.id == id.as_str()).cloned() {
+            c.is_visible = v;
+            a.put(COURSES, &id, &c);
+            a.after_write();
+        }
+    });
+    on!(on_project_delete, |a, kind: i32, id: SharedString| {
+        if kind == 0 {
+            for c in a.data.courses.clone().iter().filter(|c| c.semester_id == id.as_str()) {
+                a.delete_course(&c.id);
+            }
+            let _ = a.store.lock().unwrap().delete(SEMESTERS, &id);
+        } else {
+            a.delete_course(&id);
+        }
+        a.after_write();
+    });
+    on!(on_shortcut, |a, key: SharedString, ctrl: bool, shift: bool| {
+        let ui = a.ui();
+        match (key.as_str(), ctrl, shift) {
+            ("Enter", true, false) => {
+                if a.timer.status == 1 { a.pause() } else { a.start() }
+            }
+            ("Enter", true, true) => a.complete(),
+            ("1", true, _) => { a.view = "today".into(); a.refresh(); }
+            ("2", true, _) => { a.view = "calendar".into(); a.refresh(); }
+            ("3", true, _) => { a.view = "focus".into(); a.refresh(); }
+            ("s" | "S", true, true) => { let s = a.sync.clone(); std::thread::spawn(move || { s.sync_all(); }); }
+            (",", true, _) => { ui.set_show_settings(true); a.refresh_settings(); }
+            ("F11", _, _) => { let w = ui.window(); w.set_fullscreen(!w.is_fullscreen()); }
+            _ => {}
+        }
+    });
+
+    // Re-render the scene gallery when the Appearance tab opens (thumbnails are lazy).
+    let weak = ui.as_weak();
+    let mut last_tab = (false, -1);
+    let timer = slint::Timer::default();
+    timer.start(slint::TimerMode::Repeated, Duration::from_millis(250), move || {
+        with_app(|a| a.tick());
+        if let Some(ui) = weak.upgrade() {
+            let tab = (ui.get_show_settings(), ui.get_settings_tab());
+            if tab != last_tab {
+                last_tab = tab;
+                with_app(|a| a.refresh_settings());
+            }
+        }
+        if let Some(id) = tray_poll() {
+            match id.as_str() {
+                "toggle" => with_app(|a| if a.timer.status == 1 { a.pause() } else { a.start() }),
+                "show" => {
+                    if let Some(ui) = weak.upgrade() {
+                        let _ = ui.show();
+                    }
+                }
+                "quit" => {
+                    let _ = slint::quit_event_loop();
+                }
+                _ => {}
+            }
+        }
+    });
+
+    // Developer aid: CPOMO_SNAPSHOT_DIR=<dir> saves PNGs of each main screen, then quits.
+    let _snap_timer = std::env::var("CPOMO_SNAPSHOT_DIR").ok().map(|dir| {
+        let weak = ui.as_weak();
+        let steps = ["today", "calendar", "focus", "settings:1", "settings:4", "settings:2"];
+        let mut i = 0usize;
+        let t = slint::Timer::default();
+        t.start(slint::TimerMode::Repeated, Duration::from_millis(1500), move || {
+            let Some(ui) = weak.upgrade() else { return };
+            if i > 0 {
+                if let Ok(buf) = ui.window().take_snapshot() {
+                    let name = steps[i - 1].replace(':', "-");
+                    let _ = image::save_buffer(format!("{dir}/{name}.png"), buf.as_bytes(), buf.width(), buf.height(), image::ColorType::Rgba8);
+                }
+            }
+            if i >= steps.len() {
+                let _ = slint::quit_event_loop();
+                return;
+            }
+            let step = steps[i];
+            with_app(|a| {
+                if let Some(tab) = step.strip_prefix("settings:") {
+                    a.ui().set_settings_tab(tab.parse().unwrap());
+                    a.ui().set_show_settings(true);
+                    a.refresh_settings();
+                } else {
+                    a.ui().set_show_settings(false);
+                    a.view = step.into();
+                    if step == "focus" { a.focus_on(&a.data.list("today", "").first().map(|t| t.id.clone()).unwrap_or_default(), true); }
+                    a.refresh();
+                }
+            });
+            i += 1;
+        });
+        t
+    });
+
+    ui.run()
+}
