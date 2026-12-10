@@ -125,6 +125,8 @@ struct App {
     system_dark: bool,
     pair_open: bool,
     update: Option<pomodoro_core::updater::Release>,
+    /// Keeps the start screen up for its later steps, after the name is already saved.
+    onboarding_active: bool,
 }
 
 impl App {
@@ -148,6 +150,22 @@ impl App {
         self.reload();
         self.sync.mark_dirty();
         self.refresh();
+    }
+
+    fn import_syllabus(&mut self, text: &str) {
+        let r = pomodoro_core::syllabus::parse(text).and_then(|v| pomodoro_core::syllabus::import(&self.store.lock().unwrap(), &v));
+        let ui = self.ui();
+        match r {
+            Ok(sum) => {
+                ui.set_import_result(ss(sum.message()));
+                ui.set_import_error(ss(""));
+                self.after_write();
+            }
+            Err(e) => {
+                ui.set_import_error(ss(e));
+                ui.set_import_result(ss(""));
+            }
+        }
     }
 
     fn put<T: serde::Serialize>(&self, table: &str, id: &str, v: &T) {
@@ -601,7 +619,7 @@ impl App {
 
         // shell
         let name = d.profile.username.trim().to_string();
-        ui.set_needs_onboarding(name.is_empty());
+        ui.set_needs_onboarding(name.is_empty() || self.onboarding_active);
         ui.set_initial(ss(name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or("?".into())));
         ui.set_username(ss(&name));
         ui.set_profile_subtitle(ss(d.profile.subtitle()));
@@ -1140,6 +1158,7 @@ fn main() -> Result<(), slint::PlatformError> {
         system_dark: ui.get_system_dark(),
         pair_open: false,
         update: None,
+        onboarding_active: false,
     }));
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
     {
@@ -1454,7 +1473,7 @@ fn main() -> Result<(), slint::PlatformError> {
             a.banner("Please enter your name.");
             return;
         }
-        let first_run = a.data.profile.username.trim().is_empty();
+        let first_run = a.data.profile.username.trim().is_empty() || a.onboarding_active;
         let mut prof = a.data.profile.clone();
         prof.username = name.trim().to_string();
         prof.education = education.to_string();
@@ -1462,12 +1481,55 @@ fn main() -> Result<(), slint::PlatformError> {
         a.put(PROFILE, "profile", &prof);
         if first_run {
             a.view = "calendar".into();
+            a.onboarding_active = true; // continue with "Add your courses"
+            a.ui().set_onboarding_step(2);
         }
         a.after_write();
         if !first_run {
             a.banner("Profile saved.");
         }
     });
+    on!(on_finish_onboarding, |a| {
+        a.onboarding_active = false;
+        a.view = "calendar".into();
+        a.refresh();
+    });
+    on!(on_show_calendar, |a| {
+        a.view = "calendar".into();
+        a.refresh();
+    });
+    on!(on_copy_prompt, |a| {
+        let ok = arboard::Clipboard::new().and_then(|mut c| c.set_text(pomodoro_core::syllabus::PROMPT_MD)).is_ok();
+        let ui = a.ui();
+        if ok {
+            ui.set_prompt_copied(true);
+            let weak = ui.as_weak();
+            slint::Timer::single_shot(Duration::from_secs(2), move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.set_prompt_copied(false);
+                }
+            });
+        } else {
+            ui.set_import_error(ss("Couldn't copy to the clipboard. Use “Save as .md” instead."));
+        }
+    });
+    on!(on_save_prompt, |a| {
+        if let Some(p) = rfd::FileDialog::new().set_file_name("College Pomodoro syllabus prompt.md").add_filter("Markdown", &["md"]).save_file() {
+            if let Err(e) = std::fs::write(&p, pomodoro_core::syllabus::PROMPT_MD) {
+                a.ui().set_import_error(ss(format!("Couldn't save the prompt: {e}")));
+            }
+        }
+    });
+    on!(on_import_file, |a| {
+        let Some(files) = rfd::FileDialog::new().add_filter("Syllabus JSON", &["json", "txt"]).pick_files() else { return };
+        for f in files {
+            match std::fs::read_to_string(&f) {
+                Ok(text) => a.import_syllabus(&text),
+                Err(e) => a.ui().set_import_error(ss(format!("Couldn't read {}: {e}", f.display()))),
+            }
+        }
+    });
+    on!(on_import_text, |a, text: SharedString| a.import_syllabus(&text));
     on!(on_open_profile, |a| {
         let ui = a.ui();
         ui.set_profile_degree_draft(ss(&a.data.profile.degree_name));
@@ -1631,7 +1693,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // Developer aid: CPOMO_SNAPSHOT_DIR=<dir> saves PNGs of each main screen, then quits.
     let _snap_timer = std::env::var("CPOMO_SNAPSHOT_DIR").ok().map(|dir| {
         let weak = ui.as_weak();
-        let steps = ["calendar", "today", "focus", "profile", "settings:1", "settings:5"];
+        let steps = ["calendar", "today", "focus", "profile", "settings:1", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
         let mut i = 0usize;
         let t = slint::Timer::default();
         t.start(slint::TimerMode::Repeated, Duration::from_millis(1500), move || {
@@ -1649,7 +1711,16 @@ fn main() -> Result<(), slint::PlatformError> {
             let step = steps[i];
             with_app(|a| {
                 a.ui().set_show_profile(false);
-                if step == "profile" {
+                a.ui().set_show_import(false);
+                if let Some(n) = step.strip_prefix("onboard:") {
+                    a.ui().set_show_settings(false);
+                    a.onboarding_active = true;
+                    a.ui().set_onboarding_step(n.parse().unwrap());
+                    a.refresh();
+                } else if step == "import" {
+                    a.ui().set_show_settings(false);
+                    a.ui().set_show_import(true);
+                } else if step == "profile" {
                     a.ui().set_show_profile(true);
                     a.refresh_settings();
                 } else if let Some(tab) = step.strip_prefix("settings:") {

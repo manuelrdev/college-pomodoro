@@ -126,6 +126,68 @@ component DayCell inherits Rectangle {
     }
 }
 
+// Syllabus import: copy the AI prompt, give it the PDF in any AI chat, import the JSON it returns.
+component ImportSteps inherits VerticalLayout {
+    in property <string> result;
+    in property <string> error;
+    in property <bool> copied;
+    callback copy-prompt();
+    callback save-prompt();
+    callback import-file();
+    callback import-text(string);
+    spacing: 16px;
+    HorizontalLayout { spacing: 14px;
+        Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Theme.md.primary-container;
+            Text { text: "1"; font-weight: 700; color: Theme.md.on-primary-container; } }
+        VerticalLayout { spacing: 6px; horizontal-stretch: 1;
+            Text { text: "Copy the AI prompt"; font-size: 14px; font-weight: 600; color: Theme.md.on-surface; }
+            Text { wrap: word-wrap; color: Theme.md.on-surface-variant;
+                text: "It tells any AI (ChatGPT, Gemini, Claude, Copilot…) exactly how to turn a syllabus into a file this app can read."; }
+            HorizontalLayout { spacing: 8px; alignment: start;
+                PillButton { text: copied ? "Copied" : "Copy AI prompt"; kind: 1; has-icon: true; icon: copied ? Icons.check : Icons.list; clicked => { root.copy-prompt(); } }
+                PillButton { text: "Save as .md"; kind: 2; has-icon: true; icon: Icons.save; clicked => { root.save-prompt(); } } } } }
+    HorizontalLayout { spacing: 14px;
+        Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Theme.md.primary-container;
+            Text { text: "2"; font-weight: 700; color: Theme.md.on-primary-container; } }
+        VerticalLayout { spacing: 6px; horizontal-stretch: 1;
+            Text { text: "Ask the AI"; font-size: 14px; font-weight: 600; color: Theme.md.on-surface; }
+            Text { wrap: word-wrap; color: Theme.md.on-surface-variant;
+                text: "Start a new chat, attach your syllabus PDF (one or several), paste the prompt and send. Save the JSON it answers with as a .json file — or copy it."; } } }
+    HorizontalLayout { spacing: 14px;
+        Rectangle { width: 28px; height: 28px; border-radius: 14px; background: Theme.md.primary-container;
+            Text { text: "3"; font-weight: 700; color: Theme.md.on-primary-container; } }
+        VerticalLayout { spacing: 6px; horizontal-stretch: 1;
+            Text { text: "Import the result"; font-size: 14px; font-weight: 600; color: Theme.md.on-surface; }
+            Text { wrap: word-wrap; color: Theme.md.on-surface-variant;
+                text: "Exams, midterms, finals and quizzes become Tests; everything else becomes Tasks, each on its due date. Importing the same file twice adds nothing."; }
+            HorizontalLayout { spacing: 8px; alignment: start;
+                PillButton { text: "Choose .json file…"; has-icon: true; icon: Icons.folder; clicked => { root.import-file(); } } }
+            paste := TextEdit { height: 70px; font-size: 11px; placeholder-text: "…or paste the AI's JSON answer here"; }
+            HorizontalLayout { alignment: start;
+                PillButton { text: "Import pasted JSON"; kind: 1; has-icon: true; icon: Icons.upload; enabled: paste.text != "";
+                    clicked => { root.import-text(paste.text); } } } } }
+    if result != "": HorizontalLayout { spacing: 8px;
+        Icon { source: Icons.done; tint: Theme.md.primary; y: (parent.height - self.height) / 2; }
+        Text { text: result; wrap: word-wrap; color: Theme.md.primary; horizontal-stretch: 1; } }
+    if error != "": HorizontalLayout { spacing: 8px;
+        Icon { source: Icons.alert; tint: Theme.md.error; y: (parent.height - self.height) / 2; }
+        Text { text: error; wrap: word-wrap; color: Theme.md.error; horizontal-stretch: 1; } }
+}
+
+component Feature inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> body;
+    border-radius: 22px;
+    background: Theme.md.surface-low.with-alpha(0.85);
+    VerticalLayout { padding: 18px; spacing: 10px; alignment: start;
+        Rectangle { width: 44px; height: 44px; border-radius: 12px; background: Theme.md.primary-container.with-alpha(0.6);
+            Icon { source: icon; width: 22px; height: 22px; tint: Theme.md.primary; } }
+        Text { text: title; font-size: 14px; font-weight: 600; color: Theme.md.on-surface; wrap: word-wrap; }
+        Text { text: body; color: Theme.md.on-surface-variant; wrap: word-wrap; }
+    }
+}
+
 export component AppWindow inherits Window {
     title: "College Pomodoro";
     icon: @image-url("../assets/icon-256.png");
@@ -144,6 +206,17 @@ export component AppWindow inherits Window {
     in property <bool> needs-onboarding;
     in-out property <bool> show-profile;
     callback save-profile(string, string, string);
+    in-out property <int> onboarding-step;
+    callback finish-onboarding();
+    callback show-calendar();
+    in-out property <bool> show-import;
+    in property <string> import-result;
+    in property <string> import-error;
+    in property <bool> prompt-copied;
+    callback copy-prompt();
+    callback save-prompt();
+    callback import-file();
+    callback import-text(string);
     in-out property <string> profile-degree-draft;
     in-out property <string> onboarding-degree;
     callback open-profile();
@@ -334,13 +407,10 @@ export component AppWindow inherits Window {
         // Top row: the drawer's profile button (aligned with the sidebar) and ONLY the Settings gear on the right.
         Rectangle {
             height: 56px;
-            background: view == "focus" ? transparent : Theme.md.background.with-alpha(0.55);
-            animate background { duration: 300ms; easing: ease-in-out; }
             HorizontalLayout {
                 Rectangle {
                     width: 272px;
-                    // Stacks on the row's own tint; together they match the drawer below (0.62).
-                    background: Theme.md.surface-low.with-alpha(view == "focus" ? 0.62 : 0.16);
+                    background: Theme.md.surface-low.mix(#000000, 0.55).with-alpha(0.6);
                     prof := Rectangle {
                         x: 12px; width: parent.width - 24px; height: 48px; y: parent.height - self.height - 4px;
                         border-radius: 14px;
@@ -363,16 +433,22 @@ export component AppWindow inherits Window {
                         prof-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-profile(); } }
                     }
                 }
-                Rectangle { horizontal-stretch: 1; }
-                IconButton { icon: Icons.gear; size: 36px; tooltip: "Settings"; y: (parent.height - self.height) / 2; clicked => { root.open-settings(); } }
-                Rectangle { width: 12px; }
+                Rectangle { width: 1px; background: #00000059; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                    // On the Focus screen, match the top of the canvas's shading so there is no band.
+                    background: view == "focus" ? #00000026 : Theme.md.background.with-alpha(0.55);
+                    animate background { duration: 300ms; easing: ease-in-out; }
+                    HorizontalLayout { alignment: end; padding-right: 12px;
+                        IconButton { icon: Icons.gear; size: 36px; tooltip: "Settings"; y: (parent.height - self.height) / 2; clicked => { root.open-settings(); } } }
+                }
             }
         }
         HorizontalLayout {
             // ---------- navigation drawer ----------
             Rectangle {
                 width: 272px;
-                background: Theme.md.surface-low.with-alpha(0.62);
+                background: Theme.md.surface-low.mix(#000000, 0.55).with-alpha(0.6);
                 VerticalLayout {
                     padding-top: 12px;
                     Rectangle {
@@ -402,16 +478,18 @@ export component AppWindow inherits Window {
                     }
                     Divider { }
                     HorizontalLayout {
-                        height: 44px; padding-left: 8px; padding-right: 8px;
-                        PillButton { text: "Add Course"; kind: 2; has-icon: true; icon: Icons.plus; enabled: semester-names.length > 0;
+                        height: 44px; padding-left: 2px; padding-right: 2px; spacing: 0px; alignment: space-between;
+                        PillButton { text: "Course"; kind: 2; has-icon: true; icon: Icons.plus; enabled: semester-names.length > 0;
                             y: (parent.height - self.height) / 2; clicked => { root.show-new-course = true; } }
-                        Rectangle { horizontal-stretch: 1; }
-                        PillButton { text: "New Folder"; kind: 2; has-icon: true; icon: Icons.folder;
+                        PillButton { text: "Import"; kind: 2; has-icon: true; icon: Icons.upload;
+                            y: (parent.height - self.height) / 2; clicked => { root.show-import = true; } }
+                        PillButton { text: "Folder"; kind: 2; has-icon: true; icon: Icons.folder;
                             y: (parent.height - self.height) / 2; clicked => { root.show-new-semester = true; } }
                     }
                 }
             }
 
+            Rectangle { width: 1px; background: #00000059; }
             // ---------- content ----------
             Rectangle {
                 horizontal-stretch: 1;
@@ -634,7 +712,9 @@ export component AppWindow inherits Window {
                     // Right status panel (dynamic-tinted cards)
                     Rectangle {
                         width: 340px;
-                        background: Theme.t.surface-low.with-alpha(0.55);
+                        background: Theme.t.surface-low.mix(#000000, 0.55).with-alpha(0.6);
+                        border-width: 0;
+                        Rectangle { x: 0; width: 1px; background: #00000059; }
                         ScrollView {
                             VerticalLayout {
                                 padding: 16px; spacing: 12px; alignment: start;
@@ -847,6 +927,106 @@ export component AppWindow inherits Window {
     }
 
     // ---------------- profile & sync (opened from the name in the sidebar) ----------------
+    // ---------------- start screen: intro → about you → courses, or sync from another computer ----------------
+    if needs-onboarding: Rectangle {
+        TouchArea { }
+        Image { source: background-image; width: parent.width; height: parent.height; image-fit: cover; }
+        Rectangle { background: @linear-gradient(180deg, #00000026 0%, #0000008C 100%); }
+
+        if onboarding-step == 0: VerticalLayout {
+            alignment: center; spacing: 26px; padding: 40px;
+            HorizontalLayout { alignment: center; Image { source: @image-url("../assets/icon-256.png"); width: 96px; height: 96px; } }
+            Text { text: "College Pomodoro"; font-size: 40px; font-weight: 700; color: #FFFFFF; horizontal-alignment: center; }
+            Text { text: "Plan your semester. Focus in short sessions. Never miss a deadline."; font-size: 17px; color: #FFFFFFD9; horizontal-alignment: center; }
+            HorizontalLayout { alignment: center; spacing: 14px;
+                Feature { width: 210px; height: 200px; icon: Icons.calendar; title: "Your semester at a glance"; body: "Courses, assignments, quizzes and exams on one calendar."; }
+                Feature { width: 210px; height: 200px; icon: Icons.list; title: "Syllabus to calendar"; body: "Let any AI read your syllabus PDF, then import every due date at once."; }
+                Feature { width: 210px; height: 200px; icon: Icons.timer; title: "Focus timer"; body: "Pomodoro sessions with calming scenes and soundscapes."; }
+                Feature { width: 210px; height: 200px; icon: Icons.sync; title: "Windows and Mac"; body: "Pair your computers with a code and they stay in sync."; } }
+            HorizontalLayout { alignment: center;
+                PillButton { text: "Get started"; has-icon: true; icon: Icons.chevron-right; clicked => { root.onboarding-step = 1; } } }
+            HorizontalLayout { alignment: center;
+                Text { text: "I already use College Pomodoro on another computer"; color: #FFFFFFE6; font-weight: 500;
+                    TouchArea { mouse-cursor: pointer; clicked => { root.onboarding-step = 3; } } } }
+        }
+
+        if onboarding-step == 1: Rectangle {
+            width: 540px; height: ob1.preferred-height;
+            border-radius: 28px; background: Theme.md.surface-low.with-alpha(0.92);
+            ob1 := VerticalLayout { padding: 34px; spacing: 14px;
+                Text { text: "‹ Back"; color: Theme.md.primary; TouchArea { mouse-cursor: pointer; clicked => { root.onboarding-step = 0; } } }
+                Text { text: "About you"; font-size: 28px; font-weight: 600; color: Theme.md.on-surface; }
+                Text { text: "This appears at the top of the sidebar. Change it any time by clicking your name."; wrap: word-wrap; color: Theme.md.on-surface-variant; }
+                HorizontalLayout { spacing: 16px; padding-top: 8px;
+                    Rectangle { width: 72px; height: 72px; border-radius: 36px; clip: true; background: Theme.md.primary-container;
+                        if has-avatar: Image { source: avatar; width: 72px; height: 72px; image-fit: cover; }
+                        if !has-avatar: Icon { source: Icons.user; width: 32px; height: 32px; tint: Theme.md.on-primary-container; } }
+                    VerticalLayout { alignment: center; spacing: 6px;
+                        HorizontalLayout { spacing: 8px; alignment: start;
+                            PillButton { text: has-avatar ? "Change photo" : "Add photo"; kind: 1; has-icon: true; icon: Icons.upload; clicked => { root.upload-avatar(); } }
+                            if has-avatar: PillButton { text: "Remove"; kind: 2; clicked => { root.remove-avatar(); } } }
+                        Text { text: "Optional · JPEG, PNG or WebP"; font-size: 11px; color: Theme.md.on-surface-variant; } } }
+                Text { text: "Your name"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
+                oname := LineEdit { placeholder-text: "First name or nickname"; text: root.username; }
+                Text { text: "What are you?"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
+                oseg := Segmented { options: ["High school student", "College student"]; selected: 1; }
+                if oseg.selected == 1: Text { text: "Degree name"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
+                if oseg.selected == 1: LineEdit { placeholder-text: "For example Electrical Engineering (optional)"; edited(t) => { root.onboarding-degree = t; } }
+                HorizontalLayout { padding-top: 10px;
+                    Text { text: "Step 1 of 2"; font-size: 11px; color: Theme.md.on-surface-variant; vertical-alignment: center; horizontal-stretch: 1; }
+                    PillButton { text: "Continue"; kind: 0; enabled: oname.text != "";
+                        clicked => { root.save-profile(oname.text, oseg.selected == 0 ? "high_school" : "college", oseg.selected == 1 ? root.onboarding-degree : ""); } } }
+            }
+        }
+
+        if onboarding-step == 2: Rectangle {
+            width: 620px; height: ob2.preferred-height;
+            border-radius: 28px; background: Theme.md.surface-low.with-alpha(0.92);
+            ob2 := VerticalLayout { padding: 34px; spacing: 18px;
+                Text { text: "Add your courses"; font-size: 28px; font-weight: 600; color: Theme.md.on-surface; }
+                Text { text: "The fastest way: import your syllabus. You can also do this later with Import at the bottom of the sidebar."; wrap: word-wrap; color: Theme.md.on-surface-variant; }
+                ImportSteps {
+                    result: root.import-result; error: root.import-error; copied: root.prompt-copied;
+                    copy-prompt => { root.copy-prompt(); } save-prompt => { root.save-prompt(); }
+                    import-file => { root.import-file(); } import-text(t) => { root.import-text(t); }
+                }
+                HorizontalLayout {
+                    Text { text: "Step 2 of 2"; font-size: 11px; color: Theme.md.on-surface-variant; vertical-alignment: center; horizontal-stretch: 1; }
+                    PillButton { text: root.import-result == "" ? "Skip for now" : "Open my calendar"; kind: root.import-result == "" ? 2 : 0;
+                        clicked => { root.finish-onboarding(); } } }
+            }
+        }
+
+        if onboarding-step == 3: Rectangle {
+            width: 600px; height: ob3.preferred-height;
+            border-radius: 28px; background: Theme.md.surface-low.with-alpha(0.92);
+            ob3 := VerticalLayout { padding: 34px; spacing: 16px;
+                Text { text: "‹ Back"; color: Theme.md.primary; TouchArea { mouse-cursor: pointer; clicked => { root.onboarding-step = 0; } } }
+                Text { text: "Sync from your other computer"; font-size: 28px; font-weight: 600; color: Theme.md.on-surface; }
+                Text { wrap: word-wrap; color: Theme.md.on-surface-variant;
+                    text: "1. On the computer you already use, click your name in the sidebar and press Pair a device.\n2. Here, press Join with code, choose that computer and type the code it shows.\n\nEverything — courses, tasks, focus history, settings and your profile — copies over, and this screen closes by itself."; }
+                HorizontalLayout { spacing: 8px;
+                    PillButton { text: "Join with code"; has-icon: true; icon: Icons.sync; clicked => { root.open-profile(); root.start-join(); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    PillButton { text: "Set up as new instead"; kind: 2; clicked => { root.onboarding-step = 1; } } }
+            }
+        }
+    }
+
+    // ---------------- import a syllabus ----------------
+    if show-import: Dialog {
+        title: "Import a syllabus"; dialog-width: 640px;
+        close => { root.show-import = false; }
+        Text { text: "Put every assignment, exam and quiz on your calendar in one go."; color: Theme.md.on-surface-variant; wrap: word-wrap; }
+        ImportSteps {
+            result: root.import-result; error: root.import-error; copied: root.prompt-copied;
+            copy-prompt => { root.copy-prompt(); } save-prompt => { root.save-prompt(); }
+            import-file => { root.import-file(); } import-text(t) => { root.import-text(t); }
+        }
+        HorizontalLayout { alignment: end;
+            PillButton { text: "Show Calendar"; kind: 1; clicked => { root.show-import = false; root.show-calendar(); } } }
+    }
+
     if show-profile: Rectangle {
         background: #00000088;
         TouchArea { clicked => { root.show-profile = false; } }
@@ -1185,39 +1365,6 @@ export component AppWindow inherits Window {
         HorizontalLayout { alignment: end; spacing: 8px;
             PillButton { text: "Cancel"; kind: 2; clicked => { root.show-delete-confirm = false; } }
             PillButton { text: "Delete Data"; enabled: root.delete-typed == "DELETE"; clicked => { root.delete-data(); root.show-delete-confirm = false; } } }
-    }
-
-    // ---------------- first run: who are you? ----------------
-    if needs-onboarding: Rectangle {
-        background: Theme.md.background;
-        TouchArea { }
-        Rectangle {
-            width: 520px; height: ob.preferred-height;
-            border-radius: 28px;
-            background: Theme.md.surface-low;
-            ob := VerticalLayout { padding: 36px; spacing: 14px;
-                Text { text: "Welcome"; font-size: 30px; font-weight: 600; color: Theme.md.on-surface; }
-                Text { text: "Tell us a little about you. You can change this any time by clicking your name."; wrap: word-wrap; color: Theme.md.on-surface-variant; }
-                HorizontalLayout { spacing: 16px; padding-top: 8px;
-                    Rectangle { width: 72px; height: 72px; border-radius: 36px; clip: true; background: Theme.md.primary-container;
-                        if has-avatar: Image { source: avatar; width: 72px; height: 72px; image-fit: cover; }
-                        if !has-avatar: Icon { source: Icons.user; width: 32px; height: 32px; tint: Theme.md.on-primary-container; } }
-                    VerticalLayout { alignment: center; spacing: 6px;
-                        HorizontalLayout { spacing: 8px; alignment: start;
-                            PillButton { text: has-avatar ? "Change photo" : "Add photo"; kind: 1; has-icon: true; icon: Icons.upload; clicked => { root.upload-avatar(); } }
-                            if has-avatar: PillButton { text: "Remove"; kind: 2; clicked => { root.remove-avatar(); } } }
-                        Text { text: "Optional · JPEG, PNG or WebP"; font-size: 11px; color: Theme.md.on-surface-variant; } } }
-                Text { text: "Your name"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
-                oname := LineEdit { placeholder-text: "First name or nickname"; }
-                Text { text: "What are you?"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
-                oseg := Segmented { options: ["High school student", "College student"]; selected: 1; }
-                if oseg.selected == 1: Text { text: "Degree name"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
-                if oseg.selected == 1: LineEdit { placeholder-text: "For example Electrical Engineering (optional)"; edited(t) => { root.onboarding-degree = t; } }
-                HorizontalLayout { alignment: end; padding-top: 10px;
-                    PillButton { text: "Get started"; kind: 0; enabled: oname.text != "";
-                        clicked => { root.save-profile(oname.text, oseg.selected == 0 ? "high_school" : "college", oseg.selected == 1 ? root.onboarding-degree : ""); } } }
-            }
-        }
     }
 
 }

@@ -214,7 +214,7 @@ struct StatusPanel: View {
             }
             .padding(16).padding(.top, titleRowHeight - 10)
         }
-        .glass(md.surfaceLow, 0.55)
+        .sideGlass(md, edge: .leading)
     }
 }
 

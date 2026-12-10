@@ -8,3 +8,4 @@ pub mod sync;
 pub mod theme;
 pub mod views;
 pub mod updater;
+pub mod syllabus;

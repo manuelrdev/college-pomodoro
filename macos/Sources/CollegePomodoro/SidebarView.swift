@@ -32,11 +32,16 @@ struct SidebarView: View {
             }
             Divider().overlay(md.outlineVariant)
             HStack(spacing: 4) {
-                Button { newCourse = true } label: { Label("Add Course", systemImage: "plus") }
+                Button { newCourse = true } label: { Label("Course", systemImage: "plus").lineLimit(1) }
+                    .help("Add a course")
                     .disabled(model.lib.semesters.isEmpty)
                     .popover(isPresented: $newCourse) { NewCourseForm(done: { newCourse = false }).environment(\.md, md) }
                 Spacer()
-                Button { newFolder = true } label: { Label("New Folder", systemImage: "folder.badge.plus") }
+                Button { model.showImport = true } label: { Label("Import", systemImage: "square.and.arrow.down").lineLimit(1) }
+                    .help("Import a syllabus (assignments, exams, quizzes) from a JSON file")
+                Spacer()
+                Button { newFolder = true } label: { Label("Folder", systemImage: "folder.badge.plus").lineLimit(1) }
+                    .help("New semester folder")
                     .popover(isPresented: $newFolder) { NewSemesterForm(done: { newFolder = false }).environment(\.md, md) }
             }
             .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(md.primary)

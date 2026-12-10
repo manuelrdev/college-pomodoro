@@ -1,5 +1,5 @@
 #!/bin/sh
-# Embeds ../shared/*.json into the Swift core so both apps read the same contract.
+# Embeds ../shared/*.json and the syllabus prompt into the Swift core so both apps read the same contract.
 set -e
 cd "$(dirname "$0")/.."
 OUT=Sources/PomodoroCore/SharedData.swift
@@ -12,6 +12,9 @@ OUT=Sources/PomodoroCore/SharedData.swift
     cat "../shared/$f.json"
     echo "\"\"\"#"
   done
+  echo "    public static let syllabusPrompt = #\"\"\""
+  cat "../shared/syllabus-prompt.md"
+  echo "\"\"\"#"
   echo "}"
 } > "$OUT"
 echo "wrote $OUT"

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+- Syllabus import: copy the AI prompt (Import at the bottom of the sidebar), give it your syllabus PDF in any AI chat, then import the JSON it returns. Every assignment, exam and quiz lands on the calendar. Importing the same file twice adds nothing.
+- New start screen: an introduction, then About you, then Add your courses. You can also choose "I already use College Pomodoro on another computer" to pair and copy everything over.
+- The sidebar and the timer's side panel are now a darker see-through tint with a soft edge, so the scene stays visible.
+
 ## 1.2.0
 - The timer's scene now shows through the whole app: the sidebar, lists, calendar and status panel are tinted glass over it.
 - Mac: much thinner top bar. The Settings gear now sits in the same row as the window buttons.

@@ -32,6 +32,9 @@ final class AppModel: ObservableObject {
     @Published var showSettings = false
     @Published var settingsTab = "general"
     @Published var showProfile = false
+    @Published var showImport = false
+    /// Keeps the start screen up while the later steps run, after the name is already saved.
+    @Published var onboardingActive = false
     @Published var syncTick = 0
     @Published var banner: String?
     @Published var systemDark = true
@@ -152,6 +155,14 @@ final class AppModel: ObservableObject {
     func deleteSemester(_ s: Semester) {
         for c in lib.courses where c.semesterId == s.id { deleteCourse(c) }
         delete(s)
+    }
+
+    /// Imports a syllabus JSON produced by an AI from the prompt in Import → Copy AI prompt.
+    func importSyllabus(_ text: String) throws -> SyllabusImport.Summary {
+        let v = try SyllabusImport.parse(text)
+        let sum = SyllabusImport.apply(v, to: store)
+        afterWrite()
+        return sum
     }
 
     func updateProfile(_ f: (inout Profile) -> Void) {

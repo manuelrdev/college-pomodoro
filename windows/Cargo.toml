@@ -40,6 +40,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 rodio = { version = "0.20", default-features = false }
 rfd = "0.15"
 ureq = { version = "2", features = ["json"] }
+arboard = { version = "3", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 tray-icon = "0.21"

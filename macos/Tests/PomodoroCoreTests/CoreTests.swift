@@ -29,6 +29,24 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(PairCrypto.open(key: ki, counter: 7, sealed), Data(v["plaintext"]!.utf8))
     }
 
+    func testSyllabusImportOnce() throws {
+        let example = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../shared/syllabus-example.json")
+        let text = "Here you go:\n```json\n" + (try String(contentsOf: example, encoding: .utf8)) + "\n```"
+        let store = try Store(url: FileManager.default.temporaryDirectory.appendingPathComponent("syl-\(UUID()).sqlite3"))
+        let v = try SyllabusImport.parse(text)
+        let a = SyllabusImport.apply(v, to: store)
+        XCTAssertEqual([a.coursesCreated, a.coursesMatched, a.tasksAdded, a.duplicates, a.undated], [2, 0, 6, 0, 1])
+        XCTAssertEqual(a.semester, "Spring 2027")
+        let b = SyllabusImport.apply(v, to: store)
+        XCTAssertEqual([b.tasksAdded, b.duplicates, b.coursesMatched], [0, 6, 2])
+        let mid = store.all(StudyTask.self).first { $0.title == "Midterm 1" }!
+        XCTAssertEqual(mid.type, .test); XCTAssertEqual(mid.priority, .high); XCTAssertEqual(mid.dueDate, "2027-02-25")
+        XCTAssertTrue(mid.notes.hasPrefix("At 18:30."))
+        XCTAssertTrue(store.all(StudyTask.self).contains { $0.title == "Group project" && $0.isSomeday })
+        XCTAssertThrowsError(try SyllabusImport.parse("{\"hello\": 1}"))
+    }
+
     func testLWW() throws {
         let dir = FileManager.default.temporaryDirectory
         let a = try Store(url: dir.appendingPathComponent("a-\(UUID()).sqlite3"))

@@ -8,8 +8,8 @@ struct RootView: View {
     var body: some View {
         let md = model.colors
         Group {
-            if model.lib.profile.username.trimmingCharacters(in: .whitespaces).isEmpty {
-                OnboardingView()
+            if model.onboardingActive || model.lib.profile.username.trimmingCharacters(in: .whitespaces).isEmpty {
+                OnboardingView().transition(.opacity)
             } else {
                 ZStack(alignment: .topTrailing) {
                     // The timer's scene sits behind the whole window; panels are frosted glass over it.
@@ -21,7 +21,7 @@ struct RootView: View {
                             SidebarView()
                         }
                         .frame(width: 272)
-                        .glass(md.surfaceLow, 0.62)
+                        .sideGlass(md)
                         ZStack(alignment: .bottom) {
                             content
                                 .id(model.selection == "focus" ? "focus" : (model.selection == "calendar" ? "calendar" : "list"))
@@ -44,6 +44,10 @@ struct RootView: View {
         .tint(md.primary)
         .onAppear { model.systemDark = systemScheme == .dark }
         .onChange(of: systemScheme) { _, s in model.systemDark = s == .dark }
+        .animation(.smooth(duration: 0.5), value: model.onboardingActive)
+        .sheet(isPresented: $model.showImport) {
+            SyllabusImportSheet().environmentObject(model).environment(\.md, md)
+        }
         .sheet(isPresented: $model.showProfile) {
             ProfileView().environmentObject(model).environment(\.md, md)
         }
@@ -95,6 +99,20 @@ struct SceneBackdrop: View {
 }
 
 extension View {
+    /// Side panels: a darker, still see-through tint (the scene's shapes stay visible) with a soft darker edge.
+    func sideGlass(_ md: Palette, edge: Edge = .trailing) -> some View {
+        background {
+            ZStack {
+                Color.black.opacity(0.30)
+                md.surfaceLow.opacity(0.32)
+            }
+            .allowsHitTesting(false)
+        }
+        .overlay(alignment: edge == .trailing ? .trailing : .leading) {
+            Rectangle().fill(Color.black.opacity(0.35)).frame(width: 1).allowsHitTesting(false)
+        }
+    }
+
     /// Tinted glass: the scene behind stays visible, dimmed with the theme colour so text stays readable.
     func glass(_ tint: Color, _ opacity: Double) -> some View {
         background {

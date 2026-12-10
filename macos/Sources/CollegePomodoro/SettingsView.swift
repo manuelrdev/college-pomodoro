@@ -97,6 +97,7 @@ struct GeneralTab: View {
 struct SyncSection: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.md) var md
+    var initialMode: String? = nil
     @State private var mode: String? // "host" | "join"
     @State private var code = ""
     @State private var manual = ""
@@ -151,7 +152,13 @@ struct SyncSection: View {
             if mode == "host" { hostPanel }
             if mode == "join" { joinPanel }
         }
-        .onAppear { deviceName = model.sync.deviceName }
+        .onAppear {
+            deviceName = model.sync.deviceName
+            if mode == nil, let m = initialMode {
+                if m == "host" { code = model.sync.openPairing() }
+                mode = m
+            }
+        }
         .onDisappear { model.sync.closePairing() }
     }
 

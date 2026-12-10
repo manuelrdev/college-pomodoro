@@ -18,7 +18,7 @@ cryptography stays byte-identical.
 
 ## Features
 
-- First launch asks your name, whether you're a high school or college student, your degree name and an optional photo.
+- First launch shows an introduction, then asks your name, whether you're a high school or college student, your degree name and an optional photo.
 - Your name and photo sit at the top of the sidebar and open **Profile & Sync** (profile, account, pairing, Delete Data). The Settings gear on the right holds every other setting.
 - The app opens on the monthly Calendar.
 - Navigation drawer: search, smart lists (Today, Tomorrow, This Week, Next 7 Days, Planned, Someday, Events, Completed, Overdue, All, priorities), Calendar, collapsible semester folders with color-coded courses and remaining time and task counts.
@@ -28,6 +28,14 @@ cryptography stays byte-identical.
 - Settings with 5 tabs: General, Pomodoro Timer, Projects, Appearance & Theme, and About (shortcuts, JSON backup export).
 
 There is no cloud and no account. The Account tab therefore has no email, password, or "Delete Account" items.
+
+## Importing a syllabus
+
+1. In the app, click **Import** at the bottom of the sidebar, then **Copy AI prompt**. The prompt is also in [`shared/syllabus-prompt.md`](shared/syllabus-prompt.md) and on the downloads page.
+2. In any AI chat (ChatGPT, Gemini, Claude, Copilot…), attach your syllabus PDF, paste the prompt and send.
+3. Save the JSON it answers with as a `.json` file and choose it in **Import**, or paste it in. Exams, midterms, finals and quizzes become **Tests** and everything else becomes **Tasks**, each on its due date. Items without a date go to **Someday**.
+
+The format is `college-pomodoro-syllabus` version 1; see the prompt and [`shared/syllabus-example.json`](shared/syllabus-example.json).
 
 ## Pairing the two computers
 
