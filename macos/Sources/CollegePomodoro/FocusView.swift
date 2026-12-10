@@ -11,7 +11,6 @@ struct FocusView: View {
             StatusPanel().frame(width: 340)
         }
         .environment(\.md, md)
-        .background(md.background)
     }
 }
 
@@ -22,23 +21,11 @@ struct FocusCanvas: View {
 
     var body: some View {
         ZStack {
-            GeometryReader { geo in
-                if let img = model.backgroundImage(model.backgroundId) {
-                    Image(decorative: img, scale: 1).resizable().scaledToFill()
-                        .frame(width: geo.size.width, height: geo.size.height).clipped()
-                        .id(model.backgroundId)
-                        .transition(.opacity)
-                }
-            }
-            .animation(.easeInOut(duration: 1.2), value: model.backgroundId)
-            // scaledToFill draws past the frame; without this its invisible overflow took
-            // the clicks meant for the sidebar and status panel.
-            .allowsHitTesting(false)
             LinearGradient(colors: [.black.opacity(0.15), .clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
                 .allowsHitTesting(false)
 
             VStack(spacing: 0) {
-                topPill.padding(.top, 20)
+                topPill.padding(.top, titleRowHeight + 6)
                 Spacer()
                 Dial().frame(width: 340, height: 340)
                 Spacer().frame(height: 28)
@@ -225,9 +212,9 @@ struct StatusPanel: View {
                 if model.settings.enableFocusRanking { Card(fill: md.surface) { Ranking() } }
                 if model.settings.enableForest { Card(fill: md.surface) { Forest(count: today.count) } }
             }
-            .padding(16)
+            .padding(16).padding(.top, titleRowHeight - 10)
         }
-        .background(md.surfaceLow)
+        .glass(md.surfaceLow, 0.55)
     }
 }
 

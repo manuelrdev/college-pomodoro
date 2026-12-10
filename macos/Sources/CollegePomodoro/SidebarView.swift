@@ -42,7 +42,6 @@ struct SidebarView: View {
             .buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(md.primary)
             .padding(.horizontal, 16).frame(height: 44)
         }
-        .background(md.surfaceLow)
     }
 }
 

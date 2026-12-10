@@ -11,24 +11,31 @@ struct RootView: View {
             if model.lib.profile.username.trimmingCharacters(in: .whitespaces).isEmpty {
                 OnboardingView()
             } else {
-                HStack(spacing: 0) {
-                    VStack(spacing: 0) {
-                        Color.clear.frame(height: 40) // macOS traffic lights
-                        SidebarProfileButton().padding(.horizontal, 12).padding(.bottom, 4)
-                        SidebarView()
-                    }
-                    .frame(width: 272).background(md.surfaceLow)
-                    VStack(spacing: 0) {
-                        TopBar()
+                ZStack(alignment: .topTrailing) {
+                    // The timer's scene sits behind the whole window; panels are frosted glass over it.
+                    SceneBackdrop()
+                    HStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            Color.clear.frame(height: titleRowHeight) // macOS window buttons
+                            SidebarProfileButton().padding(.horizontal, 12).padding(.bottom, 6)
+                            SidebarView()
+                        }
+                        .frame(width: 272)
+                        .glass(md.surfaceLow, 0.62)
                         ZStack(alignment: .bottom) {
                             content
+                                .id(model.selection == "focus" ? "focus" : (model.selection == "calendar" ? "calendar" : "list"))
+                                .transition(.opacity)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                             if model.selection != "focus" && (model.status != .idle || model.activeTaskId != nil) {
                                 FloatingTimerPill().padding(.bottom, 20).transition(.move(edge: .bottom).combined(with: .opacity))
                             }
                         }
                     }
+                    IconButton(icon: "gearshape", label: "Settings", size: 28) { model.showSettings = true }
+                        .padding(.top, 5).padding(.trailing, 10)
                 }
+                .ignoresSafeArea()
             }
         }
         .background(md.background)
@@ -52,30 +59,48 @@ struct RootView: View {
                     .task(id: b) { try? await Task.sleep(nanoseconds: 5_000_000_000); if model.banner == b { model.banner = nil } }
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: model.selection)
-        .animation(.easeInOut(duration: 0.25), value: model.status)
+        .animation(.smooth(duration: 0.35), value: model.selection)
+        .animation(.smooth(duration: 0.35), value: model.status)
+        .animation(.smooth(duration: 0.5), value: model.isDark)
     }
 
     @ViewBuilder var content: some View {
         switch model.selection {
-        case "calendar": CalendarView()
+        case "calendar": CalendarView().padding(.top, titleRowHeight).glass(model.colors.background, 0.55)
         case "focus": FocusView()
-        default: TaskListView(key: model.selection)
+        default: TaskListView(key: model.selection).padding(.top, titleRowHeight).glass(model.colors.background, 0.55)
         }
     }
 }
 
-/// Top bar over the content: only the Settings gear, on the right.
-struct TopBar: View {
+/// Height of the thin row the macOS window buttons and the Settings gear share.
+let titleRowHeight: CGFloat = 38
+
+/// The current timer scene, full window, behind everything.
+struct SceneBackdrop: View {
     @EnvironmentObject var model: AppModel
-    @Environment(\.md) var md
     var body: some View {
-        HStack {
-            Spacer()
-            IconButton(icon: "gearshape", label: "Settings", size: 34) { model.showSettings = true }
+        GeometryReader { geo in
+            if let img = model.backgroundImage(model.backgroundId) {
+                Image(decorative: img, scale: 1).resizable().scaledToFill()
+                    .frame(width: geo.size.width, height: geo.size.height).clipped()
+                    .id(model.backgroundId)
+                    .transition(.opacity)
+            }
         }
-        .padding(.horizontal, 12).frame(height: 52)
-        .background(md.background)
+        .animation(.easeInOut(duration: 1.2), value: model.backgroundId)
+        .allowsHitTesting(false)
+        .ignoresSafeArea()
+    }
+}
+
+extension View {
+    /// Tinted glass: the scene behind stays visible, dimmed with the theme colour so text stays readable.
+    func glass(_ tint: Color, _ opacity: Double) -> some View {
+        background {
+            tint.opacity(opacity)
+            .allowsHitTesting(false)
+        }
     }
 }
 

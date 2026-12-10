@@ -55,7 +55,7 @@ struct CalendarView: View {
                     }
                 }
             }
-            .background(md.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .background(md.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
         }
         .padding(.horizontal, 28).padding(.vertical, 20).padding(.bottom, 64)

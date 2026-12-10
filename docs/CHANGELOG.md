@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+- The timer's scene now shows through the whole app: the sidebar, lists, calendar and status panel are tinted glass over it.
+- Mac: much thinner top bar. The Settings gear now sits in the same row as the window buttons.
+- Smoother fades when switching screens and when the theme changes.
+
 ## 1.1.0
 - New welcome screen on first launch: your name, high school or college student, degree name and an optional photo.
 - Your name and photo now sit at the top of the sidebar. Click them for your profile, account and pairing with your other computer.

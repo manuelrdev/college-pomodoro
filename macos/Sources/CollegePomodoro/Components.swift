@@ -43,7 +43,7 @@ struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         content.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .background(fill ?? md.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .background((fill ?? md.surface).opacity(0.72), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 

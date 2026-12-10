@@ -107,7 +107,7 @@ struct SummaryCard: View {
             metric("\(metrics.3)", "Completed")
         }
         .padding(.vertical, 18)
-        .background(md.surface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .background(md.surface.opacity(0.55), in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
     }
     var divider: some View { Rectangle().fill(md.outlineVariant).frame(width: 1, height: 36) }
     func metric(_ v: String, _ l: String) -> some View {
@@ -173,7 +173,7 @@ struct QuickAddBar: View {
         .font(.system(size: 13))
         .foregroundStyle(md.onSurface)
         .padding(.horizontal, 16).frame(height: 48)
-        .background(md.surface, in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+        .background(md.surface.opacity(0.65), in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Radius.row).stroke(focused ? md.primary : .clear, lineWidth: 1.5))
         .onAppear(perform: defaults)
         .onChange(of: listKey) { _, _ in defaults() }
@@ -232,7 +232,7 @@ struct TaskRow: View {
             }
         }
         .padding(.horizontal, 12).frame(height: task.type != .task || task.priority != .none ? 54 : 46)
-        .background(active ? md.secondaryContainer.opacity(0.6) : (hover ? md.surfaceHigh : md.surface), in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
+        .background(active ? md.secondaryContainer.opacity(0.6) : (hover ? md.surfaceHigh.opacity(0.8) : md.surface.opacity(0.65)), in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture(count: 1, perform: edit)
