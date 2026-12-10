@@ -1,7 +1,10 @@
 # Changelog
 
-## 1.0.1
+## 1.0.2
 - Mac: "Update & restart" now always restarts, even while Settings is open.
+
+## 1.0.1
+- Version bump only (the Mac restart fix was left out by mistake; it ships in 1.0.2).
 
 ## 1.0.0
 - First release: SwiftUI app for macOS and Rust/Slint app for Windows.
