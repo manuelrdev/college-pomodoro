@@ -2,7 +2,7 @@
 # Builds a universal (Apple Silicon + Intel) College Pomodoro.app into ./dist and ad-hoc signs it.
 set -e
 cd "$(dirname "$0")/.."
-VERSION=$(grep '^version' ../windows/Cargo.toml | head -1 | cut -d'"' -f2)
+VERSION=${VERSION:-}; [ -n "$VERSION" ] || VERSION=$(grep '^version' ../windows/Cargo.toml | head -1 | cut -d'"' -f2)
 ./scripts/gen-shared.sh >/dev/null
 swift build -c release --arch arm64 --arch x86_64 --product CollegePomodoro
 BIN=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/CollegePomodoro

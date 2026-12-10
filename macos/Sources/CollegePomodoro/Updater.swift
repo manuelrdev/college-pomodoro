@@ -110,7 +110,10 @@ final class Updater: ObservableObject {
             p.arguments = [script.path]
             try p.run()
             status = "Restarting into version \(rel.version)…"
+            // An open sheet (Settings) can make AppKit ignore terminate; the swap script
+            // waits for this process to exit, so make sure it does. Data is already on disk.
             NSApp.terminate(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { exit(0) }
         } catch {
             busy = false
             status = error.localizedDescription

@@ -8,6 +8,7 @@ set -e
 V="$1"
 [ -n "$V" ] || { echo "usage: $0 <version>"; exit 2; }
 cd "$(dirname "$0")/.."
+if [ -n "$(git status --porcelain -- . ':!docs/CHANGELOG.md')" ]; then echo "Commit your changes first (only docs/CHANGELOG.md may be uncommitted)."; exit 1; fi
 grep -q "^## $V" docs/CHANGELOG.md || { echo "Add a '## $V' section to docs/CHANGELOG.md first."; exit 1; }
 sed -i '' "s/^version = \".*\"/version = \"$V\"/" windows/Cargo.toml
 (cd windows && cargo metadata --format-version 1 >/dev/null)
