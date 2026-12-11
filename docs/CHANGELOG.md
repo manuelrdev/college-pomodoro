@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+- Deleting a course now deletes its items too, so nothing is left behind on the calendar. Deleting a folder removes its courses and their items.
+- Cleans up once after updating: items left behind by courses deleted in earlier versions are removed. Items you changed after that are kept.
+- Calendar: week bars no longer spill into the next week when the window is small. Bars that don't fit are counted in "+N more" next to the day number; on Mac, click it to see them.
+- Mac: double-click the top of the window to enter or leave full screen.
+
 ## 1.4.0
 - Study steps: the AI prompt now looks for daily steps in your syllabus or planner. Each week becomes one Week Study item with a checklist underneath, so you can follow it step by step.
 - Click a week (or any item with steps) to open its checklist and tick steps off. The pencil opens the editor, where you can add, rename or remove steps.

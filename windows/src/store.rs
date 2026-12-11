@@ -72,6 +72,28 @@ impl Store {
         Ok(())
     }
 
+    /// Before 1.4.1, deleting a course kept its items and only cleared their course, leaving
+    /// imported weeks stranded on the calendar. Runs once: deletes items that lost their course
+    /// in the same moment a course was deleted (within 10 s). Items edited since are left alone.
+    pub fn remove_items_of_deleted_courses(&self) -> usize {
+        if self.meta("cleanup_deleted_course_items").is_some() {
+            return 0;
+        }
+        let deleted_at: Vec<i64> = {
+            let mut st = self.conn.prepare("SELECT updated_at FROM records WHERE tbl='courses' AND deleted=1").unwrap();
+            st.query_map([], |r| r.get(0)).unwrap().filter_map(Result::ok).collect()
+        };
+        let mut n = 0;
+        for r in self.all("tasks") {
+            let unlinked = r.data.get("course_id").map(|v| v.is_null()).unwrap_or(true);
+            if unlinked && deleted_at.iter().any(|d| (d - r.updated_at).abs() < 10_000) && self.delete("tasks", &r.id).is_ok() {
+                n += 1;
+            }
+        }
+        let _ = self.set_meta("cleanup_deleted_course_items", &n.to_string());
+        n
+    }
+
     fn next_seq(&self) -> rusqlite::Result<i64> {
         let n = self.meta("seq").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0) + 1;
         self.set_meta("seq", &n.to_string())?;
@@ -265,6 +287,22 @@ mod tests {
     fn tmp() -> Store {
         let p = std::env::temp_dir().join(format!("cpomo-test-{}.sqlite3", uuid::Uuid::new_v4()));
         Store::open(&p).unwrap()
+    }
+
+    #[test]
+    fn cleanup_removes_items_stranded_by_course_delete() {
+        let s = tmp();
+        s.put("courses", "c1", serde_json::json!({"name":"Calc"})).unwrap();
+        s.put("tasks", "keep", serde_json::json!({"title":"Mine","course_id":null})).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(10_100));
+        // old behaviour: unlink the item, then delete the course
+        s.put("tasks", "orphan", serde_json::json!({"title":"Week 1","course_id":null})).unwrap();
+        s.put("tasks", "linked", serde_json::json!({"title":"Other","course_id":"c2"})).unwrap();
+        s.delete("courses", "c1").unwrap();
+        assert_eq!(s.remove_items_of_deleted_courses(), 1);
+        let left: Vec<String> = s.all("tasks").into_iter().map(|r| r.id).collect();
+        assert!(left.contains(&"keep".into()) && left.contains(&"linked".into()) && !left.contains(&"orphan".into()));
+        assert_eq!(s.remove_items_of_deleted_courses(), 0, "runs once");
     }
 
     #[test]

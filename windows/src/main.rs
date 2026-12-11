@@ -507,11 +507,11 @@ impl App {
     }
 
     fn delete_course(&mut self, id: &str) {
+        // A course's items go with it, so nothing is left behind on the calendar.
         for t in self.data.tasks.clone() {
             if t.course_id.as_deref() == Some(id) {
-                let mut t = t;
-                t.course_id = None;
-                self.put(TASKS, &t.id.clone(), &t);
+                let _ = self.store.lock().unwrap().delete(TASKS, &t.id);
+                self.expanded.remove(&t.id);
             }
         }
         let _ = self.store.lock().unwrap().delete(COURSES, id);
@@ -813,6 +813,7 @@ impl App {
             // Multi-day items (study weeks) become bars across their days, packed into lanes per week.
             let mut week_bars: Vec<WeekBars> = vec![];
             let mut lanes_per_row = [0i32; 6];
+            let mut bar_lanes: Vec<Vec<i32>> = vec![vec![]; 42];
             for row in 0..6 {
                 let first = start + chrono::Duration::days(row * 7);
                 let last = first + chrono::Duration::days(6);
@@ -839,9 +840,6 @@ impl App {
                             lane_ends.len() - 1
                         }
                     };
-                    if lane >= 3 {
-                        continue;
-                    }
                     let cname = d.course(&t.course_id).map(|c| format!("{} • ", c.name)).unwrap_or_default();
                     bars.push(BarData {
                         id: ss(&t.id),
@@ -856,7 +854,12 @@ impl App {
                         steps: ss(if t.subtasks.is_empty() { String::new() } else { format!("{}/{}", t.subtasks_done(), t.subtasks.len()) }),
                     });
                 }
-                lanes_per_row[row as usize] = lane_ends.len().min(3) as i32;
+                lanes_per_row[row as usize] = lane_ends.len().min(4) as i32;
+                for b in &bars {
+                    for c in b.col..b.col + b.span {
+                        bar_lanes[(row * 7) as usize + c as usize].push(b.lane);
+                    }
+                }
                 week_bars.push(WeekBars { bars: model(bars) });
             }
             ui.set_week_bars(model(week_bars));
@@ -864,7 +867,8 @@ impl App {
                 .map(|i| {
                     let day = start + chrono::Duration::days(i);
                     let reserved = lanes_per_row[(i / 7) as usize];
-                    let room = (3 - reserved).max(0) as usize;
+                    let lanes = &bar_lanes[i as usize];
+                    let hidden_from: Vec<i32> = (0..=5).map(|k| lanes.iter().filter(|l| **l >= k).count() as i32).collect();
                     let key = day.to_string();
                     let mut evs: Vec<&Task> = d
                         .tasks
@@ -876,7 +880,7 @@ impl App {
                     evs.sort_by_key(|t| (t.is_completed, t.sort_order));
                     let events: Vec<EventData> = evs
                         .iter()
-                        .take(room)
+                        .take(4)
                         .map(|t| {
                             let cname = d.course(&t.course_id).map(|c| format!("{} • ", c.name)).unwrap_or_default();
                             let label = if t.kind == StudyType::Task { format!("{cname}{}", t.title) } else { format!("{cname}{}: {}", t.kind.label(), t.title) };
@@ -889,8 +893,9 @@ impl App {
                         in_month: day.month() == self.month.month(),
                         today: day == today,
                         events: model(events),
-                        more: ss(if evs.len() > room { format!("+{} more", evs.len() - room) } else { String::new() }),
+                        event_count: evs.len() as i32,
                         reserved,
+                        hidden_from: model(hidden_from),
                     }
                 })
                 .collect();
@@ -1257,6 +1262,7 @@ fn with_app(f: impl FnOnce(&mut App)) {
 fn main() -> Result<(), slint::PlatformError> {
     let dir = data_dir();
     let store = Arc::new(Mutex::new(Store::open(&dir.join("pomodoro.sqlite3")).expect("open the local database")));
+    store.lock().unwrap().remove_items_of_deleted_courses();
     let ui = AppWindow::new()?;
     let sync = SyncService::new(store.clone(), |e| {
         let _ = slint::invoke_from_event_loop(move || {

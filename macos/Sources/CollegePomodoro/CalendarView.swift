@@ -45,23 +45,26 @@ struct CalendarView: View {
                     VStack(spacing: 0) {
                         ForEach(0..<6, id: \.self) { row in
                             let bars = weekBars(row)
-                            let lanes = min(3, (bars.map(\.lane).max() ?? -1) + 1)
+                            // Lanes that fit under the day number; the rest count toward "+N more".
+                            let cap = max(1, min(4, Int((h - 30) / 21)))
+                            let lanes = min(cap, (bars.map(\.lane).max() ?? -1) + 1)
                             ZStack(alignment: .topLeading) {
                                 HStack(spacing: 0) {
                                     ForEach(0..<7, id: \.self) { col in
-                                        DayCell(day: days[row * 7 + col], month: month, filter: filter, reserved: lanes)
+                                        DayCell(day: days[row * 7 + col], month: month, filter: filter, reserved: lanes, capacity: cap,
+                                                hiddenBars: bars.filter { $0.lane >= cap && $0.startCol <= col && $0.endCol >= col }.map(\.task))
                                             .frame(maxWidth: .infinity).frame(height: h)
                                         if col < 6 { Rectangle().fill(md.outlineVariant).frame(width: 1) }
                                     }
                                 }
                                 // Multi-day items (study weeks): one bar across every day they cover.
-                                ForEach(bars.filter { $0.lane < 3 }) { b in
+                                ForEach(bars.filter { $0.lane < cap }) { b in
                                     EventChip(task: b.task, continuesLeft: b.cutLeft, continuesRight: b.cutRight)
                                         .frame(width: CGFloat(b.endCol - b.startCol + 1) * w - 8, alignment: .leading)
                                         .offset(x: CGFloat(b.startCol) * w + 4, y: 30 + CGFloat(b.lane) * 21)
                                 }
                             }
-                            .frame(height: h)
+                            .frame(height: h).clipped()
                             if row < 5 { Rectangle().fill(md.outlineVariant).frame(height: 1) }
                         }
                     }
@@ -114,8 +117,11 @@ struct DayCell: View {
     let month: Date
     let filter: String
     var reserved: Int = 0
+    var capacity: Int = 3
+    var hiddenBars: [StudyTask] = []
     @State private var hover = false
     @State private var adding = false
+    @State private var showAll = false
 
     var body: some View {
         let cal = DateUtil.cal
@@ -131,16 +137,28 @@ struct DayCell: View {
                     .foregroundStyle(today ? md.onPrimary : (inMonth ? md.onSurface : md.onSurfaceVariant.opacity(0.5)))
                     .frame(width: 24, height: 24)
                     .background(today ? md.primary : .clear, in: Circle())
-                Spacer()
+                Spacer(minLength: 2)
+                let room = max(0, capacity - reserved)
+                let hidden = hiddenBars.count + max(0, events.count - room)
+                if hidden > 0 {
+                    Button("+\(hidden) more") { showAll = true }
+                        .buttonStyle(.plain).font(.system(size: 10, weight: .medium)).foregroundStyle(md.onSurfaceVariant).lineLimit(1)
+                        .popover(isPresented: $showAll) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(day.formatted(.dateTime.weekday(.wide).month(.wide).day())).font(.headline).padding(.bottom, 4)
+                                ForEach(hiddenBars + Array(events.dropFirst(room))) { t in EventChip(task: t) }
+                            }
+                            .padding(14).frame(width: 300)
+                            .environmentObject(model).environment(\.md, md)
+                        }
+                }
                 if hover {
                     IconButton(icon: "plus", label: "Add on this day", size: 22, tint: md.primary) { adding = true }
                         .popover(isPresented: $adding) { CalendarQuickAdd(day: key) { adding = false }.environment(\.md, md) }
                 }
             }
             if reserved > 0 { Color.clear.frame(height: CGFloat(reserved) * 21 - 3) }
-            let room = max(0, 3 - reserved)
-            ForEach(events.prefix(room)) { t in EventChip(task: t) }
-            if events.count > room { Text("+\(events.count - room) more").font(.system(size: 10)).foregroundStyle(md.onSurfaceVariant).padding(.leading, 4) }
+            ForEach(events.prefix(max(0, capacity - reserved))) { t in EventChip(task: t) }
             Spacer(minLength: 0)
         }
         .padding(4)

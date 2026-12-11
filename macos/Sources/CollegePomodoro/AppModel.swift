@@ -64,6 +64,7 @@ final class AppModel: ObservableObject {
             fatalError("Cannot open the local database: \(error)")
         }
         self.store = store
+        store.removeItemsOfDeletedCourses()
         self.sync = SyncService(store: store)
         sync.onEvent = { [weak self] e in
             Task { @MainActor in self?.handle(e) }
@@ -167,7 +168,9 @@ final class AppModel: ObservableObject {
     }
 
     func deleteCourse(_ c: Course) {
-        for t in lib.tasks where t.courseId == c.id { var t = t; t.courseId = nil; store.save(t) }
+        // A course's items go with it, so nothing is left behind on the calendar.
+        for t in lib.tasks where t.courseId == c.id { store.delete(StudyTask.table, t.id) }
+        if let a = activeTaskId, lib.task(a)?.courseId == c.id, status == .idle { activeTaskId = nil }
         delete(c)
         if selection == "course:\(c.id)" { selection = "today" }
     }

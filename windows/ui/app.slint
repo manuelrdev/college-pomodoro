@@ -11,7 +11,9 @@ export struct TaskRowData { id: string, title: string, sub: string, tint: color,
 export struct BarData { id: string, label: string, tint: color, done: bool, col: int, span: int, lane: int, cut-left: bool, cut-right: bool, steps: string }
 export struct WeekBars { bars: [BarData] }
 export struct EventData { id: string, label: string, tint: color, done: bool }
-export struct DayData { day: string, key: string, in-month: bool, today: bool, events: [EventData], more: string, reserved: int }
+export struct DayData { day: string, key: string, in-month: bool, today: bool, events: [EventData], event-count: int, reserved: int,
+    // hidden-from[k]: study-week bars on this day in lane k or below (not shown when only k lanes fit)
+    hidden-from: [int] }
 export struct Block { x: float, w: float, tip: string }
 export struct RankData { name: string, value: string, frac: float, tint: color }
 export struct PeerData { id: string, name: string, detail: string }
@@ -140,11 +142,16 @@ component Metric inherits VerticalLayout {
 
 component DayCell inherits Rectangle {
     in property <DayData> d;
+    in property <int> cap: 3;
+    property <int> lanes: min(d.reserved, cap);
+    property <int> room: max(0, cap - lanes);
+    property <int> hidden: d.hidden-from[cap] + max(0, d.event-count - room);
     callback add(string);
     callback open(string);
     background: ta.has-hover ? Theme.md.on-surface.with-alpha(0.03) : transparent;
     ta := TouchArea { }
     VerticalLayout {
+        y: 0; height: parent.height;
         padding: 4px; spacing: 3px; alignment: start;
         HorizontalLayout {
             height: 24px;
@@ -155,11 +162,14 @@ component DayCell inherits Rectangle {
                     color: d.today ? Theme.md.on-primary : (d.in-month ? Theme.md.on-surface : Theme.md.on-surface-variant.with-alpha(0.5)); }
             }
             Rectangle { horizontal-stretch: 1; }
+            if root.hidden > 0: Text { text: "+" + root.hidden + " more"; font-size: 10px; font-weight: 500; vertical-alignment: center;
+                color: Theme.md.on-surface-variant; }
             if ta.has-hover: IconButton { icon: Icons.plus; size: 22px; tint: Theme.md.primary; tooltip: "Add on this day"; clicked => { root.add(d.key); } }
         }
-        if d.reserved > 0: Rectangle { height: d.reserved * 21px - 3px; }
-        for e in d.events: Rectangle {
-            height: 18px;
+        if root.lanes > 0: Rectangle { height: root.lanes * 21px - 3px; }
+        for e[i] in d.events: Rectangle {
+            visible: i < root.room;
+            height: i < root.room ? 18px : 0px;
             border-radius: 5px;
             background: e.tint.with-alpha(Theme.md.dark ? 0.28 : 0.35);
             clip: true;
@@ -168,7 +178,6 @@ component DayCell inherits Rectangle {
                 color: Theme.md.on-surface.with-alpha(e.done ? 0.5 : 1); }
             TouchArea { mouse-cursor: pointer; clicked => { root.open(e.id); } }
         }
-        if d.more != "": Text { text: d.more; font-size: 10px; color: Theme.md.on-surface-variant; }
     }
 }
 
@@ -669,6 +678,9 @@ export component AppWindow inherits Window {
                             Divider { }
                             for row in 6: Rectangle {
                                 vertical-stretch: 1;
+                                clip: true;
+                                // Bars that fit under the day numbers; the rest count toward "+N more".
+                                property <int> cap: max(1, min(4, floor((self.height - 33px) / 21px)));
                                 VerticalLayout {
                                 HorizontalLayout {
                                     vertical-stretch: 1;
@@ -677,6 +689,7 @@ export component AppWindow inherits Window {
                                         DayCell {
                                             horizontal-stretch: 1;
                                             d: root.days[row * 7 + col];
+                                            cap: cap;
                                             add(k) => { root.cal-add(k); }
                                             open(id) => { root.open-task(id); }
                                         }
@@ -687,6 +700,7 @@ export component AppWindow inherits Window {
                                 }
                                 // Multi-day items (study weeks): one bar across every day they cover.
                                 for b in root.week-bars[row].bars: Rectangle {
+                                    visible: b.lane < cap;
                                     x: b.col * (parent.width / 7) + 4px;
                                     y: 33px + b.lane * 21px;
                                     width: b.span * (parent.width / 7) - 8px;

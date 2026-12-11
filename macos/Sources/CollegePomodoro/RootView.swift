@@ -38,6 +38,10 @@ struct RootView: View {
                 .ignoresSafeArea()
             }
         }
+        // The top strip acts like a title bar: drag to move, double-click for full screen.
+        .overlay(alignment: .top) {
+            TitleBarStrip().frame(height: titleRowHeight).padding(.leading, 78).padding(.trailing, 48).ignoresSafeArea()
+        }
         .background(md.background)
         .environment(\.md, md)
         .preferredColorScheme(model.settings.themeMode == "system" ? nil : (model.isDark ? .dark : .light))
@@ -143,4 +147,19 @@ struct FloatingTimerPill: View {
         .background(md.surfaceHigh, in: Capsule())
         .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
     }
+}
+
+
+/// An invisible title bar: drags the window and toggles full screen on double-click.
+struct TitleBarStrip: NSViewRepresentable {
+    final class StripView: NSView {
+        override func mouseDown(with event: NSEvent) {
+            guard let window else { return }
+            if event.clickCount == 2 { window.toggleFullScreen(nil) } else { window.performDrag(with: event) }
+        }
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+    func makeNSView(context: Context) -> NSView { StripView() }
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }

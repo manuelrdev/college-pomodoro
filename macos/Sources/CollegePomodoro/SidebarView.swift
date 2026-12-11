@@ -111,7 +111,7 @@ struct SemesterSection: View {
             .buttonStyle(.plain)
             .contextMenu {
                 Button("Rename…") { name = semester.name; renaming = true }
-                Button("Delete Folder and Its Courses", role: .destructive) { model.deleteSemester(semester) }
+                Button("Delete Folder, Its Courses and Items", role: .destructive) { model.deleteSemester(semester) }
             }
             .popover(isPresented: $renaming) {
                 RenameForm(title: "Rename folder", name: $name) { var s = semester; s.name = name; model.save(s); renaming = false }.environment(\.md, md)
@@ -164,7 +164,7 @@ struct CourseRow: View {
                     }
                 }
                 Button("Hide Course") { var c = course; c.isVisible = false; model.save(c) }
-                Button("Delete Course", role: .destructive) { model.deleteCourse(course) }
+                Button("Delete Course and Its Items", role: .destructive) { model.deleteCourse(course) }
             }
             .popover(isPresented: $renaming) {
                 RenameForm(title: "Rename course", name: $name) { var c = course; c.name = name; model.save(c); renaming = false }.environment(\.md, md)

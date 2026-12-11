@@ -158,6 +158,23 @@ public final class Store: @unchecked Sendable {
 
     public func all<T: RecordModel>(_ type: T.Type) -> [T] { all(T.table).compactMap(T.from) }
 
+    /// Before 1.4.1, deleting a course kept its items and only cleared their course, which left
+    /// imported weeks stranded on the calendar. Runs once: deletes items that lost their course in
+    /// the same moment a course was deleted (within 10 s). Items edited since are left alone.
+    @discardableResult
+    public func removeItemsOfDeletedCourses() -> Int {
+        guard meta("cleanup_deleted_course_items") == nil else { return 0 }
+        var deletedAt: [Int64] = []
+        query("SELECT updated_at FROM records WHERE tbl='courses' AND deleted=1", []) { deletedAt.append(sqlite3_column_int64($0, 0)) }
+        var n = 0
+        for r in all("tasks") where (r.data["course_id"] == nil || r.data["course_id"] is NSNull)
+            && deletedAt.contains(where: { abs($0 - r.updatedAt) < 10_000 }) {
+            delete("tasks", r.id); n += 1
+        }
+        setMeta("cleanup_deleted_course_items", "\(n)")
+        return n
+    }
+
     public func changes(since: Int64) -> (rows: [Record], upto: Int64) {
         lock.lock(); defer { lock.unlock() }
         let upto = maxSeq
