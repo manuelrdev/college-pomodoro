@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+- Windows installer: download CollegePomodoro-Setup-x64.exe from the downloads page. It installs for your account (no admin password), adds College Pomodoro to the Start menu, can add a desktop shortcut, and appears in Settings → Apps for uninstalling. Your study data is kept. Check update keeps working inside the installed app.
+- Floating sidebar: turn it on in Settings → Appearance → Sidebar. The sidebar becomes a separate rounded glass panel with a darker tint, a soft blur (Mac), a thin edge and a shadow. Turn it off to keep the edge-to-edge sidebar.
+- Calendar: clicking a week or item now opens its course with that item expanded, so you see and tick its steps there. The calendar no longer pops up long lists.
+- Mac: the Edit study item window no longer breaks with many steps; the steps scroll inside their own box.
+- Windows: the search box no longer shows a second box inside it, and the Course button always works (with no folder yet, it asks you to create one first).
+
 ## 1.4.1
 - Deleting a course now deletes its items too, so nothing is left behind on the calendar. Deleting a folder removes its courses and their items.
 - Cleans up once after updating: items left behind by courses deleted in earlier versions are removed. Items you changed after that are kept.
