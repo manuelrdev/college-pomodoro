@@ -63,6 +63,8 @@ cargo run --release
 
 The executable is `windows\target\release\college-pomodoro.exe`. Copy it anywhere. It keeps its data in `%APPDATA%\College Pomodoro`.
 
+The installer (`CollegePomodoro-Setup-x64.exe`) is built from `windows\installer\college-pomodoro.iss` with Inno Setup 6 by the release workflow. It installs per user into `%LOCALAPPDATA%\Programs\College Pomodoro` with a Start menu entry and an uninstaller, and never touches the data folder.
+
 ### macOS
 
 ```bash

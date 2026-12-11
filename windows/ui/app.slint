@@ -264,6 +264,7 @@ export component AppWindow inherits Window {
     in-out property <int> onboarding-step;
     callback finish-onboarding();
     callback expand-task(string);
+    callback cal-open(string);
     callback toggle-subtask(string, string);
     callback drop-course(int, float);
     in property <[WeekBars]> week-bars;
@@ -523,7 +524,18 @@ export component AppWindow inherits Window {
                         HorizontalLayout {
                             padding-left: 14px; padding-right: 8px; spacing: 6px;
                             Icon { source: Icons.search; y: (parent.height - self.height) / 2; width: 16px; height: 16px; }
-                            search := LineEdit { placeholder-text: "Search tasks, courses..."; edited(t) => { root.search-changed(t); } }
+                            // A bare text input: the standard LineEdit draws its own box inside the pill on Windows.
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                search := TextInput {
+                                    width: parent.width; height: parent.height;
+                                    vertical-alignment: center; font-size: 13px; single-line: true;
+                                    color: Theme.md.on-surface; selection-background-color: Theme.md.primary.with-alpha(0.4);
+                                    edited => { root.search-changed(self.text); }
+                                }
+                                if search.text == "": Text { x: 0; text: "Search tasks, courses..."; font-size: 13px;
+                                    color: Theme.md.on-surface-variant; vertical-alignment: center; height: parent.height; }
+                            }
                         }
                     }
                     ListView {
@@ -548,8 +560,10 @@ export component AppWindow inherits Window {
                     Divider { }
                     HorizontalLayout {
                         height: 44px; padding-left: 2px; padding-right: 2px; spacing: 0px; alignment: space-between;
-                        PillButton { text: "Course"; kind: 2; has-icon: true; icon: Icons.plus; enabled: semester-names.length > 0;
-                            y: (parent.height - self.height) / 2; clicked => { root.show-new-course = true; } }
+                        PillButton { text: "Course"; kind: 2; has-icon: true; icon: Icons.plus;
+                            y: (parent.height - self.height) / 2;
+                            // A course lives in a folder: with no folder yet, make one first.
+                            clicked => { if (semester-names.length > 0) { root.show-new-course = true; } else { root.show-new-semester = true; } } }
                         PillButton { text: "Import"; kind: 2; has-icon: true; icon: Icons.upload;
                             y: (parent.height - self.height) / 2; clicked => { root.show-import = true; } }
                         PillButton { text: "Folder"; kind: 2; has-icon: true; icon: Icons.folder;
@@ -691,7 +705,7 @@ export component AppWindow inherits Window {
                                             d: root.days[row * 7 + col];
                                             cap: cap;
                                             add(k) => { root.cal-add(k); }
-                                            open(id) => { root.open-task(id); }
+                                            open(id) => { root.cal-open(id); }
                                         }
                                         if col < 6: Rectangle { width: 1px; background: Theme.md.outline-variant; }
                                     }
@@ -715,7 +729,7 @@ export component AppWindow inherits Window {
                                             color: Theme.md.on-surface.with-alpha(b.done ? 0.5 : 1); }
                                         Text { text: b.steps; font-size: 10.5px; vertical-alignment: center; color: Theme.md.on-surface.with-alpha(0.8); }
                                         if b.cut-right: Icon { source: Icons.chevron-right; width: 9px; height: 9px; y: (parent.height - self.height) / 2; } }
-                                    TouchArea { mouse-cursor: pointer; clicked => { root.open-task(b.id); } }
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.cal-open(b.id); } }
                                 }
                             }
                         }

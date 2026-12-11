@@ -373,6 +373,7 @@ struct TaskEditor: View {
                 }
             }
             Text("Subtasks").foregroundStyle(md.onSurfaceVariant)
+            ScrollView {
             VStack(alignment: .leading, spacing: 4) {
                 ForEach($task.subtasks) { $st in
                     HStack(spacing: 8) {
@@ -390,7 +391,9 @@ struct TaskEditor: View {
                         }
                 }
             }
-            .padding(8).frame(maxHeight: 180)
+            .padding(8)
+            }
+            .frame(height: min(220, CGFloat(task.subtasks.count + 1) * 30 + 16))
             .background(md.surfaceHighest, in: RoundedRectangle(cornerRadius: 8))
             Text("Notes").foregroundStyle(md.onSurfaceVariant)
             TextEditor(text: $task.notes).font(.system(size: 13)).frame(height: 90).scrollContentBackground(.hidden)

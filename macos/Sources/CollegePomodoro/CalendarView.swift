@@ -178,7 +178,13 @@ struct EventChip: View {
     var body: some View {
         let course = model.lib.course(task.courseId)
         let color = course.map { Color(hex: $0.colorHex) } ?? md.primary
-        Button { open = true } label: {
+        Button {
+            // Items with a course open in their course list (expanded); changes happen there.
+            if let c = task.courseId, model.lib.course(c) != nil {
+                if !task.subtasks.isEmpty { model.expandedTasks.insert(task.id) }
+                model.selection = "course:\(c)"
+            } else { open = true }
+        } label: {
             HStack(spacing: 6) {
                 if continuesLeft { Image(systemName: "chevron.left").font(.system(size: 8, weight: .bold)) }
                 Text(label(course)).lineLimit(1).strikethrough(task.isCompleted)
@@ -195,6 +201,7 @@ struct EventChip: View {
             .overlay(alignment: .leading) { if !continuesLeft { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 3) } }
         }
         .buttonStyle(.plain)
+        .help(task.courseId == nil ? "Edit" : "Open in its course")
         .popover(isPresented: $open) { EventDetail(task: task) { open = false }.environmentObject(model).environment(\.md, md) }
     }
     func label(_ c: Course?) -> String {
@@ -211,11 +218,6 @@ struct EventDetail: View {
     @State private var date = Date()
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if !task.subtasks.isEmpty, let live = model.lib.task(task.id) {
-                Text(live.title).font(.headline)
-                SubtaskChecklist(task: live).frame(width: 300)
-                Divider()
-            }
             TextField("Title", text: $task.title).textFieldStyle(.roundedBorder).frame(width: 300)
             Segmented(options: StudyType.allCases.map { ($0, $0.label) }, selection: $task.type)
             CoursePicker(courseId: $task.courseId)

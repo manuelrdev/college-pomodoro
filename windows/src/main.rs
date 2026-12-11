@@ -1645,6 +1645,18 @@ fn main() -> Result<(), slint::PlatformError> {
             a.banner("Profile saved.");
         }
     });
+    // Calendar: an item with a course opens in its course list, expanded; changes happen there.
+    on!(on_cal_open, |a, id: SharedString| {
+        let course = a.data.task(&id).and_then(|t| t.course_id.clone()).filter(|c| a.data.courses.iter().any(|x| x.id == *c));
+        match course {
+            Some(c) => {
+                a.expanded.insert(id.to_string());
+                a.view = format!("course:{c}");
+                a.refresh();
+            }
+            None => a.open_editor(&id),
+        }
+    });
     on!(on_expand_task, |a, id: SharedString| {
         let id = id.to_string();
         if !a.expanded.remove(&id) {
