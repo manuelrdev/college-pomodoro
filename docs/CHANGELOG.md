@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.0
+- Smooth 60 fps backgrounds on both Mac and Windows, drawn at your screen's full resolution (no more soft, stretched backgrounds on Windows).
+- Pausing no longer freezes the scene: everything glides back to its calm resting pose over a couple of seconds, and starting again eases the motion back in.
+- More of each scene moves: pine trees sway, mist bands drift to and fro, moons orbit and Saturn's ring tilts, coral sways, jellyfish pulse, cherry petals tumble, fireflies wander and blink, city windows flicker, the UFO's lights chase round, the retro sun's stripes scroll, and pulses run along every circuit trace.
+- Pixel-art scenes stay razor-sharp at any window size.
+- Windows: the search bar and the sidebar items line up on both edges with a proper gap between them, and the Pomodoro mode button on the Focus screen is one clean rounded pill with its own menu.
+
 ## 1.8.1
 - Windows: updates no longer fail with "Download failed … (os error 10060)" on slower connections. The download has no time limit as long as data keeps arriving, retries up to 3 times continuing where it stopped, and shows its progress (MB and %) in Settings → About.
 
