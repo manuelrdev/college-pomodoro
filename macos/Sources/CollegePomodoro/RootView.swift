@@ -17,7 +17,8 @@ struct RootView: View {
                     HStack(spacing: 0) {
                         let floating = model.settings.floatingSidebar
                         VStack(spacing: 0) {
-                            Color.clear.frame(height: floating ? titleRowHeight - 6 : titleRowHeight) // macOS window buttons
+                            // Edge-to-edge: room for the macOS window buttons. Floating: the panel starts below them.
+                            Color.clear.frame(height: floating ? 10 : titleRowHeight)
                             SidebarProfileButton().padding(.horizontal, 12).padding(.bottom, 6)
                             SidebarView()
                         }
@@ -39,7 +40,7 @@ struct RootView: View {
                 .ignoresSafeArea()
             }
         }
-        // The top strip acts like a title bar: drag to move, double-click for full screen.
+        // The top strip acts like a title bar: drag to move, double-click to fill the screen.
         .overlay(alignment: .top) {
             TitleBarStrip().frame(height: titleRowHeight).padding(.leading, 78).padding(.trailing, 48).ignoresSafeArea()
         }
@@ -170,12 +171,25 @@ struct FloatingTimerPill: View {
 }
 
 
-/// An invisible title bar: drags the window and toggles full screen on double-click.
+/// An invisible title bar: drags the window; double-click makes it fill the screen (and back).
 struct TitleBarStrip: NSViewRepresentable {
     final class StripView: NSView {
         override func mouseDown(with event: NSEvent) {
             guard let window else { return }
-            if event.clickCount == 2 { window.toggleFullScreen(nil) } else { window.performDrag(with: event) }
+            // Double-click fills the screen (zoom) and back; it does not enter full-screen mode.
+            if event.clickCount == 2 { fill(window) } else { window.performDrag(with: event) }
+        }
+        private var restore: NSRect?
+        /// Fills the screen's usable area (below the menu bar, beside the Dock); a second double-click restores.
+        private func fill(_ window: NSWindow) {
+            guard let area = window.screen?.visibleFrame else { return }
+            if let r = restore, window.frame.insetBy(dx: -2, dy: -2).contains(area) {
+                window.setFrame(r, display: true, animate: true)
+                restore = nil
+            } else {
+                restore = window.frame
+                window.setFrame(area, display: true, animate: true)
+            }
         }
         override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -190,7 +204,8 @@ struct SidePanel: ViewModifier {
     let floating: Bool
     func body(content: Content) -> some View {
         if floating {
-            content.floatingGlass(md).padding(.leading, 8).padding(.vertical, 8).padding(.trailing, 4)
+            // Starts below the window buttons so they never sit on top of the panel.
+            content.floatingGlass(md).padding(.leading, 8).padding(.top, titleRowHeight).padding(.bottom, 8).padding(.trailing, 4)
         } else {
             content.sideGlass(md)
         }

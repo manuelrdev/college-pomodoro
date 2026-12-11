@@ -31,6 +31,22 @@ export struct SettingsData {
     theme-index: int, sync-theme-globally: bool, rotate-background: bool,
 }
 
+component SideFooterButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    callback clicked();
+    horizontal-stretch: 1; min-width: 0px; preferred-width: 0px;
+    height: 34px;
+    border-radius: 17px;
+    background: fta.has-hover ? Theme.md.primary.with-alpha(0.12) : transparent;
+    HorizontalLayout {
+        alignment: center; spacing: 6px; padding-left: 4px; padding-right: 4px;
+        Icon { source: root.icon; tint: Theme.md.primary; width: 15px; height: 15px; y: (parent.height - self.height) / 2; }
+        Text { text: root.text; color: Theme.md.primary; font-size: 13px; font-weight: 500; vertical-alignment: center; overflow: elide; }
+    }
+    fta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
 component NavRow inherits Rectangle {
     in property <NavItem> item;
     in property <bool> selected;
@@ -484,7 +500,7 @@ export component AppWindow inherits Window {
     VerticalLayout {
         // Top row: the drawer's profile button (aligned with the sidebar) and ONLY the Settings gear on the right.
         Rectangle {
-            height: 56px;
+            height: 56px + root.side-inset;
             HorizontalLayout {
                 Rectangle {
                     width: 272px + root.side-inset + root.side-extra;
@@ -573,15 +589,13 @@ export component AppWindow inherits Window {
                     }
                     Divider { }
                     HorizontalLayout {
-                        height: 44px; padding-left: 2px; padding-right: 2px; spacing: 0px; alignment: space-between;
-                        PillButton { text: "Course"; kind: 2; has-icon: true; icon: Icons.plus;
-                            y: (parent.height - self.height) / 2;
+                        // Three equal slots: each button's hover background stays inside the sidebar.
+                        height: 44px; padding: 5px; padding-left: 6px; padding-right: 6px; spacing: 2px;
+                        SideFooterButton { text: "Course"; icon: Icons.plus;
                             // A course lives in a folder: with no folder yet, make one first.
                             clicked => { if (semester-names.length > 0) { root.show-new-course = true; } else { root.show-new-semester = true; } } }
-                        PillButton { text: "Import"; kind: 2; has-icon: true; icon: Icons.upload;
-                            y: (parent.height - self.height) / 2; clicked => { root.show-import = true; } }
-                        PillButton { text: "Folder"; kind: 2; has-icon: true; icon: Icons.folder;
-                            y: (parent.height - self.height) / 2; clicked => { root.show-new-semester = true; } }
+                        SideFooterButton { text: "Import"; icon: Icons.upload; clicked => { root.show-import = true; } }
+                        SideFooterButton { text: "Folder"; icon: Icons.folder; clicked => { root.show-new-semester = true; } }
                     }
                 }
             }
