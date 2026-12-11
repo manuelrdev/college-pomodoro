@@ -4,11 +4,17 @@ import SwiftUI
 struct FocusView: View {
     @EnvironmentObject var model: AppModel
 
+    /// The status panel grows and shrinks with the window: about a quarter of the content width, 280–440 pt.
+    static func panelWidth(_ total: CGFloat) -> CGFloat { min(440, max(280, (total * 0.27).rounded())) }
+
     var body: some View {
         let md = model.timerColors
-        HStack(spacing: 0) {
-            FocusCanvas()
-            StatusPanel().frame(width: 340)
+        GeometryReader { geo in
+            HStack(spacing: 0) {
+                // The canvas always takes the rest of the width, so the panel stays on the right edge.
+                FocusCanvas().frame(maxWidth: .infinity, maxHeight: .infinity)
+                StatusPanel().frame(width: Self.panelWidth(geo.size.width))
+            }
         }
         .environment(\.md, md)
     }
