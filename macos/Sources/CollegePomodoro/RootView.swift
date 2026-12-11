@@ -17,8 +17,8 @@ struct RootView: View {
                     HStack(spacing: 0) {
                         let floating = model.settings.floatingSidebar
                         VStack(spacing: 0) {
-                            // Edge-to-edge: room for the macOS window buttons. Floating: the panel starts below them.
-                            Color.clear.frame(height: floating ? 10 : titleRowHeight)
+                            // Room for the macOS window buttons (inside the panel when it floats).
+                            Color.clear.frame(height: floating ? 40 : titleRowHeight)
                             SidebarProfileButton().padding(.horizontal, 12).padding(.bottom, 6)
                             SidebarView()
                         }
@@ -42,7 +42,7 @@ struct RootView: View {
         }
         // The top strip acts like a title bar: drag to move, double-click to fill the screen.
         .overlay(alignment: .top) {
-            TitleBarStrip().frame(height: titleRowHeight).padding(.leading, 78).padding(.trailing, 48).ignoresSafeArea()
+            TitleBarStrip(insetButtons: model.settings.floatingSidebar).frame(height: titleRowHeight).padding(.leading, 78).padding(.trailing, 48).ignoresSafeArea()
         }
         .background(md.background)
         .environment(\.md, md)
@@ -175,7 +175,43 @@ struct FloatingTimerPill: View {
 
 /// An invisible title bar: drags the window; double-click makes it fill the screen (and back).
 struct TitleBarStrip: NSViewRepresentable {
+    var insetButtons = false
     final class StripView: NSView {
+        var insetButtons = false { didSet { if insetButtons != oldValue { placeButtons() } } }
+        private var defaults: (x: CGFloat, height: CGFloat)?
+        private var observers: [NSObjectProtocol] = []
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observers.forEach(NotificationCenter.default.removeObserver)
+            observers = []
+            guard let window else { return }
+            for name in [NSWindow.didResizeNotification, NSWindow.didEndLiveResizeNotification,
+                         NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification] {
+                observers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    self?.placeButtons()
+                })
+            }
+            DispatchQueue.main.async { self.placeButtons() }
+        }
+
+        /// Floating sidebar: moves close/minimize/zoom inward and down so they sit inside the panel's corner.
+        /// AppKit re-lays them out on resize, so this runs again after each resize and after full screen.
+        func placeButtons() {
+            guard let window, !window.styleMask.contains(.fullScreen),
+                  let close = window.standardWindowButton(.closeButton),
+                  let mini = window.standardWindowButton(.miniaturizeButton),
+                  let zoom = window.standardWindowButton(.zoomButton),
+                  let container = close.superview?.superview else { return }
+            if defaults == nil { defaults = (close.frame.minX, container.frame.height) }
+            let x = insetButtons ? 18 : defaults!.x
+            let height = insetButtons ? 44 : defaults!.height
+            container.frame = NSRect(x: 0, y: window.frame.height - height, width: window.frame.width, height: height)
+            let spacing = mini.frame.minX - close.frame.minX
+            for (i, b) in [close, mini, zoom].enumerated() {
+                b.setFrameOrigin(NSPoint(x: x + CGFloat(i) * spacing, y: (height - b.frame.height) / 2))
+            }
+        }
         override func mouseDown(with event: NSEvent) {
             guard let window else { return }
             // Double-click fills the screen (zoom) and back; it does not enter full-screen mode.
@@ -196,8 +232,8 @@ struct TitleBarStrip: NSViewRepresentable {
         override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     }
-    func makeNSView(context: Context) -> NSView { StripView() }
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func makeNSView(context: Context) -> NSView { let v = StripView(); v.insetButtons = insetButtons; return v }
+    func updateNSView(_ nsView: NSView, context: Context) { (nsView as? StripView)?.insetButtons = insetButtons }
 }
 
 /// Edge-to-edge glass sidebar, or a floating rounded panel (Settings → Appearance → Floating sidebar).
@@ -206,8 +242,8 @@ struct SidePanel: ViewModifier {
     let floating: Bool
     func body(content: Content) -> some View {
         if floating {
-            // Starts below the window buttons so they never sit on top of the panel.
-            content.floatingGlass(md).padding(.leading, 8).padding(.top, titleRowHeight).padding(.bottom, 8).padding(.trailing, 4)
+            // Full height; the window buttons are moved inside its top corner (TitleBarStrip).
+            content.floatingGlass(md).padding(.leading, 8).padding(.vertical, 8).padding(.trailing, 4)
         } else {
             content.sideGlass(md)
         }

@@ -117,6 +117,10 @@ struct App {
     cal_filter: i32,
     cal_add_day: String,
     editing: Option<String>,
+    /// Where the last popup menu opened (a submenu reopens there) and what "Rename" applies to.
+    menu_pos: (f32, f32),
+    qa_course_map: Vec<usize>,
+    rename_target: Option<(i32, String)>,
     /// Steps being edited in the editor dialog (saved with Save).
     ed_subs: Vec<Subtask>,
     /// Task rows showing their subtask checklist.
@@ -569,6 +573,158 @@ impl App {
         Some(id)
     }
 
+    /// Fills and shows the popup menu. `id` tells `menu_picked` what the entries mean.
+    fn show_menu(&mut self, id: String, entries: Vec<MenuEntry>) {
+        let ui = self.ui();
+        ui.set_menu_entries(model(entries));
+        ui.set_menu_id(ss(id));
+        ui.set_menu_x(self.menu_pos.0);
+        ui.set_menu_y(self.menu_pos.1);
+        ui.set_menu_open(true);
+    }
+
+    fn open_menu(&mut self, kind: &str, key: &str) {
+        let item = |t: &str| MenuEntry { text: ss(t), ..Default::default() };
+        let sep = || MenuEntry { kind: 1, ..Default::default() };
+        let pick = |t: &str, on: bool| MenuEntry { text: ss(t), checked: on, ..Default::default() };
+        let ui = self.ui();
+        match kind {
+            "course" => {
+                let id = key.trim_start_matches("course:").to_string();
+                self.show_menu(
+                    format!("course:{id}"),
+                    vec![
+                        item("Move to Folder…"),
+                        item("Rename…"),
+                        item("Color…"),
+                        sep(),
+                        item("Hide Course"),
+                        MenuEntry { text: ss("Delete Course and Its Items"), danger: true, ..Default::default() },
+                    ],
+                );
+            }
+            "folder" => self.show_menu(
+                format!("folder:{key}"),
+                vec![item("Rename…"), sep(), MenuEntry { text: ss("Delete Folder, Its Courses and Items"), danger: true, ..Default::default() }],
+            ),
+            "qa-type" => {
+                let cur = ui.get_qa_type();
+                self.show_menu("qa-type".into(), ["Task", "Test", "Week Study"].iter().enumerate().map(|(i, t)| pick(t, i as i32 == cur)).collect());
+            }
+            "qa-due" => {
+                let cur = ui.get_qa_due();
+                self.show_menu("qa-due".into(), ["No date", "Today", "Tomorrow", "In 2 days", "Next week"].iter().enumerate().map(|(i, t)| pick(t, i as i32 == cur)).collect());
+            }
+            "sort" => {
+                let cur = self.sort;
+                self.show_menu("sort".into(), ["Due Date", "Priority", "Course", "Study Type"].iter().enumerate().map(|(i, t)| pick(t, i as i32 == cur)).collect());
+            }
+            "qa-course" => {
+                let cur = ui.get_qa_course() as usize;
+                let mut entries = vec![];
+                let mut map = vec![];
+                entries.push(pick("No course", cur == 0));
+                map.push(0usize);
+                for sem in &self.data.semesters {
+                    let courses: Vec<&Course> = self.data.courses.iter().filter(|c| c.semester_id == sem.id).collect();
+                    if courses.is_empty() {
+                        continue;
+                    }
+                    entries.push(MenuEntry { text: ss(&sem.name), kind: 2, ..Default::default() });
+                    map.push(usize::MAX);
+                    for c in courses {
+                        let idx = self.course_ids.iter().position(|x| x.as_deref() == Some(c.id.as_str())).unwrap_or(0);
+                        entries.push(MenuEntry { text: ss(&c.name), checked: idx == cur, tint: hexcol(&c.color_hex), has_tint: true, ..Default::default() });
+                        map.push(idx);
+                    }
+                }
+                self.qa_course_map = map;
+                self.show_menu("qa-course".into(), entries);
+            }
+            _ => {}
+        }
+    }
+
+    fn menu_picked(&mut self, id: &str, i: usize) {
+        let ui = self.ui();
+        if let Some(cid) = id.strip_prefix("course:") {
+            let Some(c) = self.data.courses.iter().find(|c| c.id == cid).cloned() else { return };
+            match i {
+                0 => {
+                    let entries: Vec<MenuEntry> = std::iter::once(MenuEntry { text: ss("Move to folder"), kind: 2, ..Default::default() })
+                        .chain(self.data.semesters.iter().map(|s| MenuEntry { text: ss(&s.name), checked: s.id == c.semester_id, ..Default::default() }))
+                        .collect();
+                    self.show_menu(format!("move:{cid}"), entries);
+                }
+                1 => {
+                    self.rename_target = Some((1, c.id.clone()));
+                    ui.set_rename_title(ss("Rename course"));
+                    ui.set_rename_text(ss(&c.name));
+                    ui.set_show_rename(true);
+                }
+                2 => {
+                    ui.set_color_course_id(ss(&c.id));
+                    ui.set_color_course_name(ss(&c.name));
+                    ui.set_color_course_current(hexcol(&c.color_hex));
+                    ui.set_show_course_color(true);
+                }
+                4 => {
+                    let mut c = c;
+                    c.is_visible = false;
+                    self.put(COURSES, &c.id.clone(), &c);
+                    self.after_write();
+                }
+                5 => {
+                    self.delete_course(&c.id);
+                    self.after_write();
+                }
+                _ => {}
+            }
+        } else if let Some(cid) = id.strip_prefix("move:") {
+            if i >= 1 {
+                if let Some(s) = self.data.semesters.get(i - 1).cloned() {
+                    self.move_course(cid, &s.id);
+                }
+            }
+        } else if let Some(sid) = id.strip_prefix("folder:") {
+            let Some(s) = self.data.semesters.iter().find(|s| s.id == sid).cloned() else { return };
+            match i {
+                0 => {
+                    self.rename_target = Some((0, s.id.clone()));
+                    ui.set_rename_title(ss("Rename folder"));
+                    ui.set_rename_text(ss(&s.name));
+                    ui.set_show_rename(true);
+                }
+                2 => {
+                    for c in self.data.courses.clone().iter().filter(|c| c.semester_id == s.id) {
+                        self.delete_course(&c.id);
+                    }
+                    let _ = self.store.lock().unwrap().delete(SEMESTERS, &s.id);
+                    self.after_write();
+                }
+                _ => {}
+            }
+        } else {
+            match id {
+                "qa-type" => ui.set_qa_type(i as i32),
+                "qa-due" => ui.set_qa_due(i as i32),
+                "qa-course" => {
+                    if let Some(&idx) = self.qa_course_map.get(i) {
+                        if idx != usize::MAX {
+                            ui.set_qa_course(idx as i32);
+                        }
+                    }
+                }
+                "sort" => {
+                    self.sort = i as i32;
+                    ui.set_sort_index(i as i32);
+                    self.refresh();
+                }
+                _ => {}
+            }
+        }
+    }
+
     fn refresh_ed_subs(&self) {
         let subs: Vec<SubData> = self.ed_subs.iter().map(|x| SubData { id: ss(&x.id), title: ss(&x.title), done: x.done, due: ss("") }).collect();
         self.ui().set_ed_subs(model(subs));
@@ -773,6 +929,10 @@ impl App {
         }
         self.course_ids = ids;
         ui.set_course_names(strings(names));
+        let short: Vec<String> = std::iter::once("No course".to_string())
+            .chain(self.course_ids.iter().flatten().map(|id| d.courses.iter().find(|c| c.id == *id).map(|c| c.name.clone()).unwrap_or_default()))
+            .collect();
+        ui.set_course_short_names(strings(short));
 
         // task list
         if self.view != "calendar" && self.view != "focus" {
@@ -1304,6 +1464,9 @@ fn main() -> Result<(), slint::PlatformError> {
         cal_filter: 0,
         cal_add_day: String::new(),
         editing: None,
+        menu_pos: (0.0, 0.0),
+        qa_course_map: vec![],
+        rename_target: None,
         ed_subs: Vec::new(),
         expanded: Default::default(),
         nav_meta: Vec::new(),
@@ -1376,6 +1539,28 @@ fn main() -> Result<(), slint::PlatformError> {
             a.put(SEMESTERS, &uuid::Uuid::new_v4().to_string(), &Semester { name: name.trim().into(), is_expanded: true, sort_order: order, ..Default::default() });
             a.after_write();
         }
+    });
+    on!(on_open_menu, |a, kind: SharedString, key: SharedString, x: f32, y: f32| {
+        a.menu_pos = (x, y);
+        a.open_menu(&kind, &key);
+    });
+    on!(on_menu_picked, |a, id: SharedString, i: i32| a.menu_picked(&id, i.max(0) as usize));
+    on!(on_rename_done, |a, name: SharedString| {
+        let name = name.trim().to_string();
+        let Some((kind, id)) = a.rename_target.take() else { return };
+        if name.is_empty() {
+            return;
+        }
+        if kind == 0 {
+            if let Some(mut s) = a.data.semesters.iter().find(|s| s.id == id).cloned() {
+                s.name = name;
+                a.put(SEMESTERS, &id, &s);
+            }
+        } else if let Some(mut c) = a.data.courses.iter().find(|c| c.id == id).cloned() {
+            c.name = name;
+            a.put(COURSES, &id, &c);
+        }
+        a.after_write();
     });
     on!(on_set_course_color, |a, id: SharedString, color: Color| {
         if let Some(mut c) = a.data.courses.iter().find(|c| c.id == id.as_str()).cloned() {
@@ -1913,7 +2098,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // Developer aid: CPOMO_SNAPSHOT_DIR=<dir> saves PNGs of each main screen, then quits.
     let _snap_timer = std::env::var("CPOMO_SNAPSHOT_DIR").ok().map(|dir| {
         let weak = ui.as_weak();
-        let steps = ["calendar", "week", "editor", "color", "today", "focus", "profile", "settings:1", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
+        let steps = ["calendar", "week", "menu", "menu2", "editor", "color", "today", "focus", "profile", "settings:1", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
         let mut i = 0usize;
         let t = slint::Timer::default();
         t.start(slint::TimerMode::Repeated, Duration::from_millis(1500), move || {
@@ -1934,11 +2119,18 @@ fn main() -> Result<(), slint::PlatformError> {
                 a.ui().set_show_import(false);
                 if step != "editor" { a.ui().set_show_editor(false); }
                 if step != "color" { a.ui().set_show_course_color(false); }
+                if !step.starts_with("menu") { a.ui().set_menu_open(false); }
                 if let Some(n) = step.strip_prefix("onboard:") {
                     a.ui().set_show_settings(false);
                     a.onboarding_active = true;
                     a.ui().set_onboarding_step(n.parse().unwrap());
                     a.refresh();
+                } else if step == "menu" || step == "menu2" {
+                    if let Some(c) = a.data.courses.first().cloned() {
+                        a.menu_pos = (160.0, 520.0);
+                        a.open_menu("course", &format!("course:{}", c.id));
+                        if step == "menu2" { a.menu_picked(&format!("course:{}", c.id), 0); }
+                    }
                 } else if step == "color" {
                     a.ui().set_show_settings(false);
                     if let Some(c) = a.data.courses.first().cloned() {

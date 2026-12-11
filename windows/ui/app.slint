@@ -5,6 +5,7 @@ import { Icon, PillButton, IconButton, Card, Chip, Segmented, CircleCheck, Toggl
 export { Theme, Palette }
 
 export struct NavItem { key: string, title: string, icon: string, trailing: string, count: string, dot: color, has-dot: bool, kind: int, expanded: bool }
+export struct MenuEntry { text: string, kind: int, checked: bool, tint: color, has-tint: bool, danger: bool }
 export struct SubData { id: string, title: string, done: bool, due: string }
 export struct TaskRowData { id: string, title: string, sub: string, tint: color, done: bool, active: bool, running: bool, pomos: string, due: string, overdue: bool, header: bool, header-name: string,
     steps: string, expanded: bool, subs: [SubData] }
@@ -79,6 +80,22 @@ component ColorChooser inherits VerticalLayout {
     }
 }
 
+// A plain text picker with a small arrow (no box), like the Mac. Opens the app's popup menu.
+component DropText inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: Theme.md.primary;
+    callback open(length, length);
+    height: 30px;
+    min-width: dl.preferred-width + 16px;
+    border-radius: 8px;
+    background: dta.has-hover ? Theme.md.on-surface.with-alpha(0.07) : transparent;
+    dl := HorizontalLayout { padding-left: 8px; padding-right: 8px; spacing: 4px; alignment: center;
+        Text { text: root.text; color: root.tint; font-size: 13px; font-weight: 500; vertical-alignment: center; }
+        Icon { source: Icons.chevron-down; tint: root.tint; width: 10px; height: 10px; y: (parent.height - self.height) / 2; } }
+    dta := TouchArea { mouse-cursor: pointer;
+        clicked => { root.open(self.absolute-position.x, self.absolute-position.y + root.height + 2px); } }
+}
+
 component SideFooterButton inherits Rectangle {
     in property <string> text;
     in property <image> icon;
@@ -99,6 +116,7 @@ component NavRow inherits Rectangle {
     in property <NavItem> item;
     in property <bool> selected;
     callback clicked();
+    callback context(length, length);
     callback dropped(length);
     out property <bool> dragging;
     out property <length> drag-dy;
@@ -125,6 +143,11 @@ component NavRow inherits Rectangle {
     ta := TouchArea {
         mouse-cursor: root.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
         pointer-event(e) => {
+            // Right-click: the course/folder menu at the pointer.
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) {
+                root.context(self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                return;
+            }
             if (e.kind == PointerEventKind.down) { root.was-dragged = false; }
             if (e.kind == PointerEventKind.up && root.dragging) { root.dropped(root.drag-dy); root.dragging = false; root.drag-dy = 0; }
         }
@@ -512,6 +535,20 @@ export component AppWindow inherits Window {
     callback project-rename(int, string, string);
     callback project-color(int, string);
     callback set-course-color(string, color);
+    // App-drawn popup menu (right-click menus and the text pickers).
+    callback open-menu(string, string, length, length);
+    in property <[string]> course-short-names;
+    callback menu-picked(string, int);
+    in-out property <bool> menu-open;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    in-out property <string> menu-id;
+    in property <[MenuEntry]> menu-entries;
+    // Rename dialog for a course or folder.
+    in-out property <bool> show-rename;
+    in-out property <string> rename-title;
+    in-out property <string> rename-text;
+    callback rename-done(string);
     in-out property <bool> show-course-color;
     in-out property <bool> color-more;
     in-out property <string> color-course-id;
@@ -633,6 +670,7 @@ export component AppWindow inherits Window {
                                 drop-shadow-blur: self.dragging ? 12px : 0;
                                 drop-shadow-color: #00000066;
                                 dropped(dy) => { root.drop-course(i, dy / 1px); }
+                                context(x, y) => { if (item.kind == 1 || item.kind == 3) { root.open-menu(item.kind == 1 ? "folder" : "course", item.key, x, y); } }
                                 item: item;
                                 selected: item.key == root.view;
                                 clicked => {
@@ -674,9 +712,9 @@ export component AppWindow inherits Window {
                             badge := Text { text: list-badge; font-size: 12px; font-weight: 500; color: Theme.md.on-secondary-container; }
                         }
                         Rectangle { horizontal-stretch: 1; }
-                        Icon { source: Icons.sort; y: (parent.height - self.height) / 2; }
-                        ComboBox { width: 150px; model: ["Due Date", "Priority", "Course", "Study Type"];
-                            current-index <=> root.sort-index; selected => { root.sort-changed(self.current-index); } }
+                        Icon { source: Icons.sort; tint: Theme.md.primary; y: (parent.height - self.height) / 2; }
+                        DropText { text: "Sort: " + ["Due Date", "Priority", "Course", "Study Type"][root.sort-index]; y: (parent.height - self.height) / 2;
+                            open(x, y) => { root.open-menu("sort", "", x - 120px, y); } }
                     }
                     Card {
                         height: 84px;
@@ -695,19 +733,26 @@ export component AppWindow inherits Window {
                         height: 52px;
                         background: Theme.md.surface.with-alpha(0.65);
                         border-radius: Theme.r-row;
-                        border-width: qa.has-focus ? 1.5px : 0;
-                        border-color: Theme.md.primary;
+                        border-width: qa.has-focus ? 1px : 0;
+                        border-color: Theme.md.primary.with-alpha(0.6);
                         HorizontalLayout {
                             padding-left: 14px; padding-right: 10px; spacing: 8px;
                             Icon { source: Icons.plus; tint: Theme.md.primary; y: (parent.height - self.height) / 2; }
-                            qa := LineEdit {
-                                horizontal-stretch: 1;
-                                placeholder-text: "Add a study task, press Enter to save...";
-                                accepted(text) => { root.quick-add(text); self.text = ""; }
+                            Rectangle {
+                                horizontal-stretch: 1; clip: true;
+                                qa := TextInput {
+                                    width: parent.width; height: parent.height; single-line: true;
+                                    vertical-alignment: center; font-size: 13px; color: Theme.md.on-surface;
+                                    selection-background-color: Theme.md.primary.with-alpha(0.4);
+                                    accepted => { root.quick-add(self.text); self.text = ""; }
+                                }
+                                if qa.text == "": Text { x: 0; height: parent.height; vertical-alignment: center; font-size: 13px;
+                                    text: "Add a study task, press Enter to save..."; color: Theme.md.on-surface-variant; }
                             }
-                            ComboBox { width: 116px; model: ["Task", "Test", "Week Study"]; current-index <=> root.qa-type; }
+                            DropText { text: ["Task", "Test", "Week Study"][root.qa-type]; y: (parent.height - self.height) / 2;
+                                open(x, y) => { root.open-menu("qa-type", "", x, y); } }
                             HorizontalLayout {
-                                spacing: 2px; alignment: center;
+                                spacing: 2px; alignment: center; horizontal-stretch: 0; width: 86px;
                                 for n in 5: Rectangle {
                                     width: 14px; height: 14px; y: (parent.height - self.height) / 2; border-radius: 7px;
                                     background: n < root.qa-pomos ? #E57373 : transparent;
@@ -715,8 +760,10 @@ export component AppWindow inherits Window {
                                     TouchArea { mouse-cursor: pointer; clicked => { root.qa-pomos = n + 1; } }
                                 }
                             }
-                            ComboBox { width: 160px; model: root.course-names; current-index <=> root.qa-course; }
-                            ComboBox { width: 116px; model: ["No date", "Today", "Tomorrow", "In 2 days", "Next week"]; current-index <=> root.qa-due; }
+                            DropText { text: root.course-short-names[root.qa-course]; y: (parent.height - self.height) / 2;
+                                open(x, y) => { root.open-menu("qa-course", "", x, y); } }
+                            DropText { text: ["No date", "Today", "Tomorrow", "In 2 days", "Next week"][root.qa-due]; y: (parent.height - self.height) / 2;
+                                open(x, y) => { root.open-menu("qa-due", "", x, y); } }
                         }
                     }
                     if rows.length == 0: Text { text: empty-text; color: Theme.md.on-surface-variant; horizontal-alignment: center; height: 80px; vertical-alignment: center; }
@@ -1034,6 +1081,48 @@ export component AppWindow inherits Window {
         HorizontalLayout { alignment: end; spacing: 8px;
             PillButton { text: "Cancel"; kind: 2; clicked => { root.show-new-semester = false; } }
             PillButton { text: "Create"; clicked => { root.create-semester(sem.text); root.show-new-semester = false; } } }
+    }
+
+    if menu-open: Rectangle {
+        width: root.width; height: root.height;
+        TouchArea {
+            clicked => { root.menu-open = false; }
+            pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.menu-open = false; } }
+        }
+        Rectangle {
+            x: min(root.menu-x, root.width - self.width - 8px);
+            y: min(root.menu-y, root.height - self.height - 8px);
+            width: 240px; height: mcol.preferred-height;
+            border-radius: 10px;
+            background: Theme.md.surface-high;
+            border-width: 1px; border-color: #ffffff1c;
+            drop-shadow-blur: 18px; drop-shadow-offset-y: 6px; drop-shadow-color: #00000070;
+            mcol := VerticalLayout { padding: 5px;
+                for e[i] in root.menu-entries: Rectangle {
+                    height: e.kind == 1 ? 9px : 30px;
+                    border-radius: 6px;
+                    background: e.kind == 0 && mta.has-hover ? Theme.md.primary.with-alpha(0.16) : transparent;
+                    if e.kind == 1: Rectangle { height: 1px; x: 8px; width: parent.width - 16px; background: Theme.md.outline-variant; }
+                    if e.kind != 1: HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px;
+                        if e.has-tint: Rectangle { width: 12px; Rectangle { width: 10px; height: 10px; border-radius: 5px; background: e.tint; } }
+                        Text { text: e.text; font-size: 13px; vertical-alignment: center; horizontal-stretch: 1; overflow: elide;
+                            color: e.danger ? Theme.md.error : (e.kind == 2 ? Theme.md.on-surface-variant : Theme.md.on-surface);
+                            font-weight: e.kind == 2 ? 600 : 400; }
+                        if e.checked: Icon { source: Icons.check; tint: Theme.md.primary; width: 14px; height: 14px; y: (parent.height - self.height) / 2; } }
+                    mta := TouchArea { enabled: e.kind == 0; mouse-cursor: pointer;
+                        clicked => { root.menu-open = false; root.menu-picked(root.menu-id, i); } }
+                }
+            }
+        }
+    }
+
+    if show-rename: Dialog {
+        title: root.rename-title; dialog-width: 400px;
+        close => { root.show-rename = false; }
+        rn := LineEdit { text: root.rename-text; accepted(t) => { root.rename-done(t); root.show-rename = false; } }
+        HorizontalLayout { alignment: end; spacing: 8px;
+            PillButton { text: "Cancel"; kind: 2; clicked => { root.show-rename = false; } }
+            PillButton { text: "Save"; clicked => { root.rename-done(rn.text); root.show-rename = false; } } }
     }
 
     if show-course-color: Dialog {
