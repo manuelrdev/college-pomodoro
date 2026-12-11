@@ -2,7 +2,7 @@
 
 **Download:** https://manuelrdev.github.io/college-pomodoro/ (Windows and Mac tabs)
 
-Two native apps that share one data contract and sync over Wi‑Fi with a pairing code:
+Two native apps that share one data contract and sync through iCloud Drive or Google Drive on any network, or directly over Wi‑Fi with a pairing code:
 
 | | macOS | Windows |
 | --- | --- | --- |
@@ -37,7 +37,13 @@ There is no cloud and no account. The Account tab therefore has no email, passwo
 
 The format is `college-pomodoro-syllabus` version 1; see the prompt and [`shared/syllabus-example.json`](shared/syllabus-example.json).
 
-## Pairing the two computers
+## Cloud Sync (any network)
+
+1. Install the same cloud service on both computers: **iCloud Drive** (built into the Mac; iCloud for Windows on the PC) or **Google Drive for desktop**.
+2. On each computer, click **your name at the top of the sidebar** and press **Connect** on iCloud Drive or Google Drive. If the app can't find the folder, it asks you to choose it. Choose the same service on both computers.
+3. Each computer writes its data to `College Pomodoro Sync` in that folder and reads the other one's. They sync on launch, every 15 s, about 2 s after an edit and on **Sync Now**, and work even when the computers are on different networks. The **Synced devices** list shows when each one last synced.
+
+## Pairing over Wi‑Fi (optional)
 
 1. Both computers must be on the same Wi‑Fi network.
 2. On one computer, click **your name at the top of the sidebar → Pair a device**. It shows a code like `K7Q4-M9XP`, valid for 3 minutes.

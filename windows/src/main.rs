@@ -108,6 +108,8 @@ struct App {
     ui: slint::Weak<AppWindow>,
     store: Arc<Mutex<Store>>,
     sync: Arc<SyncService>,
+    cloud: Arc<pomodoro_core::cloud::CloudSync>,
+    cloud_error: String,
     audio: Audio,
     data: Data,
     view: String,
@@ -163,6 +165,7 @@ impl App {
     fn after_write(&mut self) {
         self.reload();
         self.sync.mark_dirty();
+        self.cloud.mark_dirty();
         self.refresh();
     }
 
@@ -1272,6 +1275,45 @@ impl App {
         )));
         ui.set_joining(self.joining);
         ui.set_join_error(ss(&self.join_error));
+        // Cloud sync (iCloud Drive / Google Drive folder)
+        {
+            use pomodoro_core::cloud::{Provider, Status};
+            let c = &self.cloud;
+            let prov = c.provider();
+            ui.set_cloud_provider(ss(prov.as_str()));
+            let (state, text) = match c.status() {
+                Status::NotConnected => (0, "Not connected".to_string()),
+                Status::Syncing => (1, "Syncing…".to_string()),
+                Status::Synced(t) => (2, format!("Synced · {}", fmt_relative(t))),
+                Status::Issue(m) => (3, format!("Sync issue — {m}")),
+            };
+            ui.set_cloud_state(if prov == Provider::None { 0 } else { state });
+            ui.set_cloud_status(ss(if prov == Provider::None { "Not connected".to_string() } else { text }));
+            let root = c.root();
+            let friendly = match (&root, prov) {
+                (Some(r), Provider::ICloud) if Some(r.clone()) == pomodoro_core::cloud::icloud_root() => "iCloud Drive".to_string(),
+                (Some(r), Provider::GDrive) => format!("Google Drive / {}", r.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()),
+                (Some(r), _) => r.display().to_string(),
+                _ => String::new(),
+            };
+            ui.set_cloud_folder(ss(format!("{friendly} / {}", pomodoro_core::cloud::FOLDER_NAME)));
+            // Short label for the Drive card: the last two parts of the folder (e.g. "G:\\My Drive").
+            ui.set_cloud_gdrive_detail(ss(root.as_ref().map(|r| {
+                let parts: Vec<String> = r.components().rev().take(2).map(|c| c.as_os_str().to_string_lossy().trim_end_matches(['\\', '/']).to_string()).collect();
+                parts.into_iter().rev().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(" / ")
+            }).unwrap_or_default()));
+            ui.set_cloud_error(ss(&self.cloud_error));
+            ui.set_cloud_devices(model(
+                c.devices()
+                    .iter()
+                    .map(|d| PeerData {
+                        id: ss(if d.platform == "macos" { "mac" } else { "pc" }),
+                        name: ss(&d.name),
+                        detail: ss(if d.is_this { "This PC".to_string() } else { format!("{} · {}", if d.platform == "macos" { "Mac" } else { "Windows" }, fmt_relative(d.updated_at)) }),
+                    })
+                    .collect(),
+            ));
+        }
         ui.set_alarm_names(strings(ALARMS.iter().map(|a| a.1.to_string())));
         ui.set_about_data(ss(data_dir().display().to_string()));
     }
@@ -1450,11 +1492,26 @@ fn main() -> Result<(), slint::PlatformError> {
             });
         });
     });
+    let wifi = sync.clone();
+    let cloud = pomodoro_core::cloud::CloudSync::new(store.clone(), move || wifi.device_name(), |e| {
+        let _ = slint::invoke_from_event_loop(move || {
+            with_app(|app| match e {
+                SyncEvent::DataChanged => {
+                    app.reload();
+                    app.refresh();
+                    app.refresh_settings();
+                }
+                _ => app.refresh_settings(),
+            });
+        });
+    });
     let today = Local::now().date_naive();
     let app = Rc::new(RefCell::new(App {
         ui: ui.as_weak(),
         store,
         sync: sync.clone(),
+        cloud: cloud.clone(),
+        cloud_error: String::new(),
         audio: Audio::new(),
         data: Data::default(),
         view: "calendar".into(),
@@ -1501,6 +1558,7 @@ fn main() -> Result<(), slint::PlatformError> {
         a.refresh();
     }
     sync.start();
+    cloud.start();
     tray_init();
     pomodoro_core::updater::cleanup_old();
     check_update(false);
@@ -1935,9 +1993,54 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
     on!(on_import_text, |a, text: SharedString| a.import_syllabus(&text));
+    on!(on_cloud_connect, |a, which: SharedString| {
+        use pomodoro_core::cloud::{gdrive_roots, icloud_root, Provider};
+        a.cloud_error.clear();
+        let (prov, found) = if which == "icloud" { (Provider::ICloud, icloud_root()) } else { (Provider::GDrive, gdrive_roots().into_iter().next()) };
+        let root = found.or_else(|| {
+            rfd::FileDialog::new()
+                .set_title(if prov == Provider::ICloud { "Choose your iCloud Drive folder" } else { "Choose your Google Drive folder" })
+                .pick_folder()
+        });
+        match root {
+            Some(r) => {
+                if let Err(e) = a.cloud.connect(prov, &r) {
+                    a.cloud_error = e;
+                }
+            }
+            None => {
+                a.cloud_error = if prov == Provider::ICloud {
+                    "iCloud for Windows wasn't found. Install it from the Microsoft Store, sign in and turn on iCloud Drive, then press Connect again.".into()
+                } else {
+                    "Google Drive for desktop wasn't found. Install it from google.com/drive/download, sign in, then press Connect again.".into()
+                }
+            }
+        }
+        a.refresh_settings();
+    });
+    on!(on_cloud_disconnect, |a| {
+        a.cloud.disconnect();
+        a.refresh_settings();
+    });
+    on!(on_cloud_change_folder, |a| {
+        use pomodoro_core::cloud::Provider;
+        if let Some(r) = rfd::FileDialog::new().set_title("Choose the folder to sync through (the same cloud folder on your other computer)").pick_folder() {
+            let p = match a.cloud.provider() { Provider::None => Provider::Folder, p => p };
+            if let Err(e) = a.cloud.connect(p, &r) {
+                a.cloud_error = e;
+            }
+            a.refresh_settings();
+        }
+    });
+    on!(on_cloud_sync_now, |a| {
+        a.cloud.sync_now();
+    });
     on!(on_open_profile, |a| {
         let ui = a.ui();
         ui.set_profile_degree_draft(ss(&a.data.profile.degree_name));
+        ui.set_pseg_college(a.data.profile.education != "high_school");
+        ui.set_avatar_menu_open(false);
+        a.cloud_error.clear();
         ui.set_show_profile(true);
         a.refresh_settings();
     });
@@ -2098,7 +2201,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // Developer aid: CPOMO_SNAPSHOT_DIR=<dir> saves PNGs of each main screen, then quits.
     let _snap_timer = std::env::var("CPOMO_SNAPSHOT_DIR").ok().map(|dir| {
         let weak = ui.as_weak();
-        let steps = ["calendar", "week", "menu", "menu2", "editor", "color", "today", "focus", "profile", "settings:1", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
+        let steps = ["calendar", "week", "menu", "menu2", "editor", "color", "today", "focus", "profile", "settings:1", "settings:4", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
         let mut i = 0usize;
         let t = slint::Timer::default();
         t.start(slint::TimerMode::Repeated, Duration::from_millis(1500), move || {
@@ -2153,6 +2256,7 @@ fn main() -> Result<(), slint::PlatformError> {
                     a.ui().set_show_settings(false);
                     a.ui().set_show_import(true);
                 } else if step == "profile" {
+                    a.ui().set_profile_degree_draft(ss(&a.data.profile.degree_name));
                     a.ui().set_show_profile(true);
                     a.refresh_settings();
                 } else if let Some(tab) = step.strip_prefix("settings:") {

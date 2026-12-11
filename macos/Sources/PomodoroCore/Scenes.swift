@@ -6,7 +6,24 @@ import Foundation
 public struct ScenePreset: Decodable, Identifiable, Hashable { public let id: String; public let name: String; public let seed: String }
 
 public struct FocusScene: Decodable, Identifiable, Hashable {
-    public struct Sun: Decodable, Hashable { let x, y, r: Double; let color: String; let glow: Double }
+    public struct Sun: Decodable, Hashable {
+        let x, y, r: Double; let color: String; let glow: Double
+        /// Retro sun: `stripes` horizontal gaps across its lower half, painted in `stripe_color`.
+        let stripes: Int?; let stripe_color: String?
+    }
+    public struct Nebula: Decodable, Hashable { let x, y, r, alpha: Double; let color: String }
+    public struct Crater: Decodable, Hashable { let dx, dy, r: Double }
+    public struct Planet: Decodable, Hashable {
+        let x, y, r: Double; let colors: [String]; let ring: String?; let shade: Double?; let craters: [Crater]?
+    }
+    public struct Meteor: Decodable, Hashable { let x, y, len, angle, width: Double; let color: String }
+    public struct Ray: Decodable, Hashable { let x, w, alpha: Double }
+    public struct Fish: Decodable, Hashable { let x, y, s: Double; let color: String; let dir: Double }
+    public struct Grid: Decodable, Hashable { let horizon: Double; let floor: [String]; let color: String; let alpha: Double }
+    public struct Block: Decodable, Hashable { let x, y, w, h: Double; let color: String }
+    public struct Coin: Decodable, Hashable { let x, y, r: Double; let color: String }
+    public struct Ufo: Decodable, Hashable { let x, y, w: Double; let color: String; let beam: Bool }
+    public struct Alien: Decodable, Hashable { let x, y, s: Double; let color: String }
     public struct Ridge: Decodable, Hashable { let color: String; let base, amp, freq, phase, pine: Double }
     public struct Water: Decodable, Hashable { let y: Double; let top, bottom: String }
     public struct Mist: Decodable, Hashable { let y, h, alpha: Double; let color: String }
@@ -19,6 +36,14 @@ public struct FocusScene: Decodable, Identifiable, Hashable {
     let ridges: [Ridge]
     let water: Water?
     let mist: [Mist]
+    // Optional layers (see the comment at the top of shared/scenes.json).
+    let star_count: Int?; let star_band: Double?
+    let nebulae: [Nebula]?; let planets: [Planet]?; let meteors: [Meteor]?
+    let rays: [Ray]?; let bubbles: Int?; let fish: [Fish]?
+    let grid: Grid?; let blocks: [Block]?; let coins: [Coin]?
+    let ufos: [Ufo]?; let aliens: [Alien]?
+    /// Pixel-art: drawn at 1/pixel of the width (pixel = block size at 1600 px wide) and scaled up without smoothing.
+    let pixel: Int?
 }
 
 public enum SceneLibrary {
@@ -52,18 +77,38 @@ public enum SceneLibrary {
 
     /// Render to a CGImage with a top-left origin (y grows downwards like the Rust renderer).
     public static func render(_ s: FocusScene, width: Int, height: Int) -> CGImage? {
+        if let px = s.pixel, px > 1 {
+            let block = max(1, Int((Double(px) * Double(width) / 1600).rounded()))
+            let sw = max(1, width / block), sh = max(1, height / block)
+            guard let small = renderFull(s, width: sw, height: sh),
+                  let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            ctx.interpolationQuality = .none
+            ctx.draw(small, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return ctx.makeImage()
+        }
+        return renderFull(s, width: width, height: height)
+    }
+
+    static func renderFull(_ s: FocusScene, width: Int, height: Int) -> CGImage? {
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         let W = CGFloat(width), H = CGFloat(height)
         ctx.translateBy(x: 0, y: H); ctx.scaleBy(x: 1, y: -1)
         ctx.setShouldAntialias(true)
         let full = CGRect(x: 0, y: 0, width: W, height: H)
-        vgrad(ctx, 0, H, [(0, color(s.sky[0])), (1, color(s.sky[1]))], clip: full)
+        let n = max(1, s.sky.count - 1)
+        vgrad(ctx, 0, H, s.sky.enumerated().map { (CGFloat($0.offset) / CGFloat(n), color($0.element)) }, clip: full)
+        for nb in s.nebulae ?? [] {
+            let c = CGPoint(x: nb.x * W, y: nb.y * H), r = CGFloat(nb.r) * W
+            radial(ctx, c, r, [(0, color(nb.color, nb.alpha)), (1, color(nb.color, 0))])
+        }
 
         if s.stars {
-            for i in 0..<140 {
+            let band = CGFloat(s.star_band ?? 0.55)
+            for i in 0..<(s.star_count ?? 140) {
                 let d = Double(i)
-                let x = CGFloat(hash(d, 1)) * W, y = CGFloat(hash(d, 2)) * H * 0.55
+                let x = CGFloat(hash(d, 1)) * W, y = CGFloat(hash(d, 2)) * H * band
                 let r = max(0.5, CGFloat(0.6 + hash(d, 3) * 1.2) * (W / 1600))
                 ctx.setFillColor(color("#FFFFFF", 0.35 + hash(d, 4) * 0.5))
                 ctx.fillEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
@@ -75,7 +120,27 @@ public enum SceneLibrary {
             ctx.drawRadialGradient(g, startCenter: c, startRadius: 0, endCenter: c, endRadius: r * 6, options: [])
             ctx.setFillColor(color(sun.color))
             ctx.fillEllipse(in: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
+            if let n = sun.stripes, n > 0, let sc = sun.stripe_color {
+                ctx.setFillColor(color(sc))
+                for k in 0..<n {
+                    let t = CGFloat(k) / CGFloat(n)
+                    let yy = c.y + r * (0.1 + 0.85 * t), hh = r * 0.04 * (1 + 2 * t)
+                    ctx.fill(CGRect(x: c.x - r, y: yy, width: 2 * r, height: hh).intersection(CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)))
+                }
+            }
         }
+        for p in s.planets ?? [] { drawPlanet(ctx, p, W, H) }
+        for m in s.meteors ?? [] { drawMeteor(ctx, m, W, H) }
+        for ray in s.rays ?? [] {
+            let x0 = CGFloat(ray.x - ray.w / 2) * W, x1 = CGFloat(ray.x + ray.w / 2) * W
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: x0, y: 0)); p.addLine(to: CGPoint(x: x1, y: 0))
+            p.addLine(to: CGPoint(x: x1 + CGFloat(ray.w) * W, y: H)); p.addLine(to: CGPoint(x: x0 - CGFloat(ray.w) * W * 0.4, y: H)); p.closeSubpath()
+            ctx.saveGState(); ctx.addPath(p); ctx.clip()
+            vgrad(ctx, 0, H, [(0, color("#FFFFFF", ray.alpha)), (1, color("#FFFFFF", 0))], clip: full)
+            ctx.restoreGState()
+        }
+        if let g = s.grid { drawGrid(ctx, g, W, H) }
         let waterY = s.water?.y ?? 2
         var waterDrawn = false
         let firstBase = s.ridges.first?.base ?? 1
@@ -87,7 +152,143 @@ public enum SceneLibrary {
             for m in s.mist where m.y >= ridge.base && m.y < next { drawMist(ctx, m, W, H) }
         }
         if !waterDrawn && s.water != nil { drawWater(ctx, s, W, H) }
+        for b in s.blocks ?? [] {
+            let r = CGRect(x: b.x * W, y: b.y * H, width: b.w * W, height: b.h * H)
+            ctx.setFillColor(color(b.color)); ctx.fill(r)
+            ctx.setFillColor(color("#000000", 0.18)); ctx.fill(CGRect(x: r.minX, y: r.maxY - r.height * 0.18, width: r.width, height: r.height * 0.18))
+        }
+        for c in s.coins ?? [] {
+            let r = CGFloat(c.r) * W, p = CGPoint(x: c.x * W, y: c.y * H)
+            ctx.setFillColor(color(c.color)); ctx.fillEllipse(in: CGRect(x: p.x - r * 0.7, y: p.y - r, width: r * 1.4, height: 2 * r))
+            ctx.setFillColor(color("#FFFFFF", 0.45)); ctx.fillEllipse(in: CGRect(x: p.x - r * 0.25, y: p.y - r * 0.6, width: r * 0.3, height: r * 1.0))
+        }
+        for f in s.fish ?? [] { drawFish(ctx, f, W, H) }
+        if let n = s.bubbles {
+            for i in 0..<n {
+                let d = Double(i)
+                let r = CGFloat(0.003 + 0.007 * hash(d, 21)) * W
+                let p = CGPoint(x: CGFloat(hash(d, 22)) * W, y: CGFloat(hash(d, 23)) * H)
+                ctx.setFillColor(color("#FFFFFF", 0.16)); ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+                ctx.setStrokeColor(color("#FFFFFF", 0.45)); ctx.setLineWidth(max(1, r * 0.18))
+                ctx.strokeEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+                ctx.setFillColor(color("#FFFFFF", 0.7)); ctx.fillEllipse(in: CGRect(x: p.x - r * 0.5, y: p.y - r * 0.55, width: r * 0.4, height: r * 0.4))
+            }
+        }
+        for u in s.ufos ?? [] { drawUfo(ctx, u, W, H) }
+        for a in s.aliens ?? [] { drawAlien(ctx, a, W, H) }
         return ctx.makeImage()
+    }
+
+    static func radial(_ ctx: CGContext, _ c: CGPoint, _ r: CGFloat, _ stops: [(CGFloat, CGColor)]) {
+        let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: stops.map(\.1) as CFArray, locations: stops.map(\.0))!
+        ctx.drawRadialGradient(g, startCenter: c, startRadius: 0, endCenter: c, endRadius: r, options: [])
+    }
+
+    /// Bands (colors top to bottom, repeated twice), optional craters, a soft shadow on the lower right, optional ring.
+    static func drawPlanet(_ ctx: CGContext, _ p: FocusScene.Planet, _ W: CGFloat, _ H: CGFloat) {
+        let c = CGPoint(x: p.x * W, y: p.y * H), r = CGFloat(p.r) * W
+        let disc = CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)
+        let ringRect = CGRect(x: c.x - r * 2.1, y: c.y - r * 0.42, width: r * 4.2, height: r * 0.84)
+        if let ring = p.ring {
+            ctx.setStrokeColor(color(ring, 0.85)); ctx.setLineWidth(r * 0.16); ctx.strokeEllipse(in: ringRect)
+        }
+        ctx.saveGState(); ctx.addEllipse(in: disc); ctx.clip()
+        let bands = p.colors.count * 2
+        for k in 0..<bands {
+            ctx.setFillColor(color(p.colors[k % p.colors.count]))
+            ctx.fill(CGRect(x: disc.minX, y: disc.minY + CGFloat(k) * disc.height / CGFloat(bands), width: disc.width, height: disc.height / CGFloat(bands) + 1))
+        }
+        for cr in p.craters ?? [] {
+            let cc = CGPoint(x: c.x + CGFloat(cr.dx) * r, y: c.y + CGFloat(cr.dy) * r), rr = CGFloat(cr.r) * r
+            ctx.setFillColor(color("#000000", 0.16)); ctx.fillEllipse(in: CGRect(x: cc.x - rr, y: cc.y - rr, width: 2 * rr, height: 2 * rr))
+            ctx.setFillColor(color("#FFFFFF", 0.10)); ctx.fillEllipse(in: CGRect(x: cc.x - rr * 0.8, y: cc.y - rr * 0.95, width: rr * 1.4, height: rr * 1.2))
+        }
+        let shade = p.shade ?? 0.55
+        radial(ctx, CGPoint(x: c.x - r * 0.45, y: c.y - r * 0.45), r * 2.0, [(0, color("#000000", 0)), (0.45, color("#000000", 0)), (1, color("#000000", shade))])
+        ctx.restoreGState()
+        if let ring = p.ring { // front half of the ring over the planet
+            ctx.saveGState(); ctx.clip(to: CGRect(x: ringRect.minX - r, y: c.y, width: ringRect.width + 2 * r, height: r * 2))
+            ctx.setStrokeColor(color(ring, 0.85)); ctx.setLineWidth(r * 0.16); ctx.strokeEllipse(in: ringRect)
+            ctx.restoreGState()
+        }
+    }
+
+    static func drawMeteor(_ ctx: CGContext, _ m: FocusScene.Meteor, _ W: CGFloat, _ H: CGFloat) {
+        let head = CGPoint(x: m.x * W, y: m.y * H)
+        let a = m.angle * Double.pi / 180, len = CGFloat(m.len) * W
+        let tail = CGPoint(x: head.x - CGFloat(cos(a)) * len, y: head.y - CGFloat(sin(a)) * len)
+        let w = CGFloat(m.width) * W
+        let nx = -CGFloat(sin(a)) * w / 2, ny = CGFloat(cos(a)) * w / 2
+        let p = CGMutablePath()
+        p.move(to: tail); p.addLine(to: CGPoint(x: head.x + nx, y: head.y + ny)); p.addLine(to: CGPoint(x: head.x - nx, y: head.y - ny)); p.closeSubpath()
+        ctx.saveGState(); ctx.addPath(p); ctx.clip()
+        let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color(m.color, 0), color(m.color, 0.9)] as CFArray, locations: [0, 1])!
+        ctx.drawLinearGradient(g, start: tail, end: head, options: [])
+        ctx.restoreGState()
+        radial(ctx, head, w * 3, [(0, color("#FFFFFF", 0.9)), (1, color(m.color, 0))])
+    }
+
+    static func drawGrid(_ ctx: CGContext, _ g: FocusScene.Grid, _ W: CGFloat, _ H: CGFloat) {
+        let hy = CGFloat(g.horizon) * H
+        let n = max(1, g.floor.count - 1)
+        vgrad(ctx, hy, H, g.floor.enumerated().map { (CGFloat($0.offset) / CGFloat(n), color($0.element)) }, clip: CGRect(x: 0, y: hy, width: W, height: H - hy))
+        ctx.setStrokeColor(color(g.color, g.alpha)); ctx.setLineWidth(max(1, W / 900))
+        for i in -12...12 { // lines converging to the middle of the horizon
+            ctx.move(to: CGPoint(x: W / 2 + CGFloat(i) * W * 0.02, y: hy)); ctx.addLine(to: CGPoint(x: W / 2 + CGFloat(i) * W * 0.16, y: H))
+        }
+        for k in 1...14 {
+            let t = pow(CGFloat(k) / 14, 2.2)
+            ctx.move(to: CGPoint(x: 0, y: hy + (H - hy) * t)); ctx.addLine(to: CGPoint(x: W, y: hy + (H - hy) * t))
+        }
+        ctx.strokePath()
+        vgrad(ctx, hy - H * 0.02, hy + H * 0.03, [(0, color(g.color, 0)), (0.5, color(g.color, 0.55)), (1, color(g.color, 0))],
+              clip: CGRect(x: 0, y: hy - H * 0.02, width: W, height: H * 0.05))
+    }
+
+    static func drawFish(_ ctx: CGContext, _ f: FocusScene.Fish, _ W: CGFloat, _ H: CGFloat) {
+        let c = CGPoint(x: f.x * W, y: f.y * H), s = CGFloat(f.s) * W, d = CGFloat(f.dir >= 0 ? 1 : -1)
+        ctx.setFillColor(color(f.color))
+        ctx.fillEllipse(in: CGRect(x: c.x - s, y: c.y - s * 0.45, width: 2 * s, height: s * 0.9))
+        let t = CGMutablePath()
+        t.move(to: CGPoint(x: c.x - d * s * 0.8, y: c.y)); t.addLine(to: CGPoint(x: c.x - d * s * 1.6, y: c.y - s * 0.5))
+        t.addLine(to: CGPoint(x: c.x - d * s * 1.6, y: c.y + s * 0.5)); t.closeSubpath()
+        ctx.addPath(t); ctx.fillPath()
+        ctx.setFillColor(color("#FFFFFF", 0.9)); ctx.fillEllipse(in: CGRect(x: c.x + d * s * 0.5 - s * 0.14, y: c.y - s * 0.22, width: s * 0.28, height: s * 0.28))
+        ctx.setFillColor(color("#10202A")); ctx.fillEllipse(in: CGRect(x: c.x + d * s * 0.5 - s * 0.07, y: c.y - s * 0.15, width: s * 0.14, height: s * 0.14))
+    }
+
+    static func drawUfo(_ ctx: CGContext, _ u: FocusScene.Ufo, _ W: CGFloat, _ H: CGFloat) {
+        let c = CGPoint(x: u.x * W, y: u.y * H), w = CGFloat(u.w) * W
+        if u.beam {
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: c.x - w * 0.22, y: c.y)); p.addLine(to: CGPoint(x: c.x + w * 0.22, y: c.y))
+            p.addLine(to: CGPoint(x: c.x + w * 0.75, y: H)); p.addLine(to: CGPoint(x: c.x - w * 0.75, y: H)); p.closeSubpath()
+            ctx.saveGState(); ctx.addPath(p); ctx.clip()
+            vgrad(ctx, c.y, H, [(0, color("#D8FFB0", 0.45)), (1, color("#D8FFB0", 0.04))], clip: CGRect(x: 0, y: c.y, width: W, height: H - c.y))
+            ctx.restoreGState()
+        }
+        ctx.setFillColor(color("#BDF0FF", 0.75)); ctx.fillEllipse(in: CGRect(x: c.x - w * 0.22, y: c.y - w * 0.26, width: w * 0.44, height: w * 0.4))
+        ctx.setFillColor(color(u.color)); ctx.fillEllipse(in: CGRect(x: c.x - w / 2, y: c.y - w * 0.1, width: w, height: w * 0.24))
+        for k in 0..<5 {
+            let x = c.x - w * 0.32 + CGFloat(k) * w * 0.16
+            ctx.setFillColor(color(k % 2 == 0 ? "#FFE36E" : "#8CFF9E")); ctx.fillEllipse(in: CGRect(x: x - w * 0.025, y: c.y - w * 0.005, width: w * 0.05, height: w * 0.05))
+        }
+    }
+
+    static func drawAlien(_ ctx: CGContext, _ a: FocusScene.Alien, _ W: CGFloat, _ H: CGFloat) {
+        let c = CGPoint(x: a.x * W, y: a.y * H), s = CGFloat(a.s) * W
+        ctx.setFillColor(color(a.color))
+        ctx.fillEllipse(in: CGRect(x: c.x - s * 0.35, y: c.y, width: s * 0.7, height: s * 0.9))          // body
+        ctx.fillEllipse(in: CGRect(x: c.x - s * 0.5, y: c.y - s * 0.75, width: s, height: s * 0.85))      // head
+        ctx.setStrokeColor(color(a.color)); ctx.setLineWidth(max(1, s * 0.06))
+        ctx.move(to: CGPoint(x: c.x - s * 0.2, y: c.y - s * 0.7)); ctx.addLine(to: CGPoint(x: c.x - s * 0.32, y: c.y - s * 1.05))
+        ctx.move(to: CGPoint(x: c.x + s * 0.2, y: c.y - s * 0.7)); ctx.addLine(to: CGPoint(x: c.x + s * 0.32, y: c.y - s * 1.05))
+        ctx.strokePath()
+        ctx.fillEllipse(in: CGRect(x: c.x - s * 0.4, y: c.y - s * 1.14, width: s * 0.16, height: s * 0.16))
+        ctx.fillEllipse(in: CGRect(x: c.x + s * 0.24, y: c.y - s * 1.14, width: s * 0.16, height: s * 0.16))
+        ctx.setFillColor(color("#141A1F"))
+        ctx.fillEllipse(in: CGRect(x: c.x - s * 0.32, y: c.y - s * 0.48, width: s * 0.24, height: s * 0.3))
+        ctx.fillEllipse(in: CGRect(x: c.x + s * 0.08, y: c.y - s * 0.48, width: s * 0.24, height: s * 0.3))
     }
 
     static func drawWater(_ ctx: CGContext, _ s: FocusScene, _ W: CGFloat, _ H: CGFloat) {

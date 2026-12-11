@@ -1,5 +1,6 @@
 //! Core of the Windows app: model, local store, Wi‑Fi sync, theme, scenes, audio.
 pub mod audio;
+pub mod cloud;
 pub mod crypto;
 pub mod model;
 pub mod scenes;

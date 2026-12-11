@@ -23,6 +23,7 @@ struct CustomBackground: Identifiable, Hashable {
 final class AppModel: ObservableObject {
     let store: Store
     let sync: SyncService
+    let cloud: CloudSync
     let audio = AudioEngine()
     let updater = Updater()
 
@@ -68,14 +69,20 @@ final class AppModel: ObservableObject {
         }
         self.store = store
         store.removeItemsOfDeletedCourses()
-        self.sync = SyncService(store: store)
+        let wifi = SyncService(store: store)
+        self.sync = wifi
+        self.cloud = CloudSync(store: store, platform: "macos", deviceName: { wifi.deviceName })
         sync.onEvent = { [weak self] e in
+            Task { @MainActor in self?.handle(e) }
+        }
+        cloud.onEvent = { [weak self] e in
             Task { @MainActor in self?.handle(e) }
         }
         reload()
         loadCustomBackgrounds()
         remaining = plannedSeconds(.pomodoro)
         sync.start()
+        cloud.start()
         ticker = Timer.publish(every: 0.25, on: .main, in: .common).autoconnect().sink { [weak self] d in self?.tick(d) }
         if Bundle.main.bundleIdentifier != nil {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
@@ -110,7 +117,7 @@ final class AppModel: ObservableObject {
     /// Every write goes through here: store (+outbox), refresh UI, schedule a sync.
     func save<T: RecordModel>(_ m: T) { store.save(m); afterWrite() }
     func delete<T: RecordModel>(_ m: T) { store.delete(T.table, m.id); afterWrite() }
-    func afterWrite() { reload(); sync.markDirty() }
+    func afterWrite() { reload(); sync.markDirty(); cloud.markDirty() }
 
     func updateSettings(_ f: (inout StudySettings) -> Void) {
         var s = lib.settings

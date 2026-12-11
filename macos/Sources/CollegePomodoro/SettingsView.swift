@@ -98,6 +98,8 @@ struct SyncSection: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.md) var md
     var initialMode: String? = nil
+    /// Inside the Profile & Sync sheet: no section title, the status row is shown by the sheet itself.
+    var compact = false
     @State private var mode: String? // "host" | "join"
     @State private var code = ""
     @State private var manual = ""
@@ -108,7 +110,14 @@ struct SyncSection: View {
 
     var body: some View {
         let _ = model.syncTick
-        Section2(title: "Sync with your Windows PC (Wi‑Fi)") {
+        if compact {
+            VStack(alignment: .leading, spacing: 0) { rows(statusRow: true) }
+        } else {
+            Section2(title: "Sync with your Windows PC (Wi‑Fi)") { rows(statusRow: true) }
+        }
+    }
+
+    @ViewBuilder func rows(statusRow: Bool) -> some View {
             HStack {
                 Circle().fill(model.sync.isOnline ? Color.green : md.outline).frame(width: 8, height: 8)
                 Text(model.sync.peers.isEmpty ? "Not paired yet" : (model.sync.isOnline ? "Online" : "Paired device not reachable"))
@@ -151,7 +160,7 @@ struct SyncSection: View {
             }.padding(.vertical, 10)
             if mode == "host" { hostPanel }
             if mode == "join" { joinPanel }
-        }
+            Color.clear.frame(height: 0)
         .onAppear {
             deviceName = model.sync.deviceName
             if mode == nil, let m = initialMode {
@@ -366,8 +375,8 @@ struct AppearanceTab: View {
             Divider()
             ToggleRow(title: "Sync theme across Calendar, Tasks, Status Bar & Timer", isOn: settingBinding(model, \.syncThemeGlobally))
         }
-        Section2(title: "Sidebar") {
-            ToggleRow(title: "Floating sidebar", subtitle: "Shows the sidebar as a separate rounded glass panel. Turn off for the edge-to-edge sidebar.",
+        Section2(title: "Layout") {
+            ToggleRow(title: "Floating Panels", subtitle: "On: one continuous background with a floating glass sidebar and floating Focus cards. Off: the classic docked sidebars with dividers.",
                       isOn: settingBinding(model, \.floatingSidebar))
         }
         Section2(title: "Timer Background") {

@@ -1,7 +1,7 @@
 // College Pomodoro — Windows UI (Slint). State lives in Rust (src/main.rs); this file is the view.
 import { LineEdit, ComboBox, Switch, Slider, ScrollView, TextEdit, ListView, Palette as StdPalette } from "std-widgets.slint";
 import { Theme, Icons, Palette } from "theme.slint";
-import { Icon, PillButton, IconButton, Card, Chip, Segmented, CircleCheck, ToggleRow, Divider, SectionCard, Dialog } from "widgets.slint";
+import { Icon, PillButton, IconButton, Card, Chip, Segmented, CircleCheck, ToggleRow, Divider, SectionCard, Dialog, GlassPill, ProviderCard } from "widgets.slint";
 export { Theme, Palette }
 
 export struct NavItem { key: string, title: string, icon: string, trailing: string, count: string, dot: color, has-dot: bool, kind: int, expanded: bool }
@@ -494,6 +494,20 @@ export component AppWindow inherits Window {
     in property <string> sync-error;
     in-out property <string> device-name;
     in property <[PeerData]> peers;
+    in property <string> cloud-provider: "none";
+    in property <string> cloud-status: "Not connected";
+    in property <int> cloud-state; // 0 not connected, 1 syncing, 2 synced, 3 issue
+    in property <string> cloud-folder;
+    in property <string> cloud-gdrive-detail;
+    in property <string> cloud-error;
+    in property <[PeerData]> cloud-devices;
+    in-out property <bool> wifi-open;
+    in-out property <bool> avatar-menu-open;
+    in-out property <bool> pseg-college: true;
+    callback cloud-connect(string);
+    callback cloud-disconnect();
+    callback cloud-change-folder();
+    callback cloud-sync-now();
     in property <[FoundData]> found;
     in-out property <int> pair-mode; // 0 none, 1 host, 2 join
     in property <string> pair-code;
@@ -579,6 +593,8 @@ export component AppWindow inherits Window {
     // Floating: one even tint over the whole window (no column behind the card), so the wallpaper
     // runs continuously and shows in the gap around the panel.
     if root.floating-sidebar && view != "focus": Rectangle { background: Theme.md.background.with-alpha(0.55); }
+    // Focus screen with Floating Panels: the timer's soft shading spans the whole window (no seam).
+    if root.floating-sidebar && view == "focus": Rectangle { background: @linear-gradient(180deg, #00000026 0%, #00000000 45%, #00000059 100%); }
     if root.floating-sidebar: Rectangle {
         x: 10px; y: 10px; width: 272px + root.side-extra; height: parent.height - 20px;
         border-radius: 16px;
@@ -878,7 +894,7 @@ export component AppWindow inherits Window {
                     Rectangle {
                         horizontal-stretch: 1;
                         clip: true;
-                        Rectangle { background: @linear-gradient(180deg, #00000026 0%, #00000000 45%, #00000059 100%); }
+                        if !root.floating-sidebar: Rectangle { background: @linear-gradient(180deg, #00000026 0%, #00000000 45%, #00000059 100%); }
                         VerticalLayout {
                             padding-top: 20px; padding-bottom: 24px; spacing: 0;
                             HorizontalLayout {
@@ -959,14 +975,15 @@ export component AppWindow inherits Window {
                     // Right status panel (dynamic-tinted cards)
                     Rectangle {
                         width: 340px;
-                        background: Theme.t.surface-low.mix(#000000, 0.55).with-alpha(0.6);
+                        // Floating Panels: no column and no divider; each card floats over the scene.
+                        background: root.floating-sidebar ? transparent : Theme.t.surface-low.mix(#000000, 0.55).with-alpha(0.6);
                         border-width: 0;
-                        Rectangle { x: 0; width: 1px; background: #00000059; }
+                        if !root.floating-sidebar: Rectangle { x: 0; width: 1px; background: #00000059; }
                         ScrollView {
                             VerticalLayout {
                                 padding: 16px; spacing: 12px; alignment: start;
                                 Card {
-                                    fill: Theme.t.surface;
+                                    fill: Theme.t.surface; glass: root.floating-sidebar;
                                     VerticalLayout { padding: 16px; spacing: 6px;
                                         Text { text: "Focus Time of Today"; font-size: 13px; font-weight: 500; color: Theme.t.on-surface-variant; }
                                         Text { text: focus-today; font-size: 40px; font-weight: 600; color: Theme.t.primary; }
@@ -974,7 +991,7 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 Card {
-                                    fill: Theme.t.surface;
+                                    fill: Theme.t.surface; glass: root.floating-sidebar;
                                     VerticalLayout { padding: 16px; spacing: 8px;
                                         Text { text: "Today"; font-size: 13px; font-weight: 500; color: Theme.t.on-surface-variant; }
                                         if queue.length == 0: Text { text: "No tasks due today."; font-size: 11px; color: Theme.t.on-surface-variant; }
@@ -990,7 +1007,7 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 Card {
-                                    fill: Theme.t.surface;
+                                    fill: Theme.t.surface; glass: root.floating-sidebar;
                                     VerticalLayout { padding: 16px; spacing: 8px;
                                         Text { text: "Today's Focus Time Records"; font-size: 13px; font-weight: 500; color: Theme.t.on-surface-variant; }
                                         Rectangle {
@@ -1014,7 +1031,7 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 if ranking-on: Card {
-                                    fill: Theme.t.surface;
+                                    fill: Theme.t.surface; glass: root.floating-sidebar;
                                     VerticalLayout { padding: 16px; spacing: 8px;
                                         Text { text: "Focus Time Ranking · 7 days"; font-size: 13px; font-weight: 500; color: Theme.t.on-surface-variant; }
                                         if ranking.length == 0: Text { text: "No focus sessions this week yet."; font-size: 11px; color: Theme.t.on-surface-variant; }
@@ -1028,7 +1045,7 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 if forest-on: Card {
-                                    fill: Theme.t.surface;
+                                    fill: Theme.t.surface; glass: root.floating-sidebar;
                                     VerticalLayout { padding: 16px; spacing: 8px;
                                         Text { text: "Forest"; font-size: 13px; font-weight: 500; color: Theme.t.on-surface-variant; }
                                         if forest-count == 0: Text { text: "Each completed Pomodoro grows a tree here."; font-size: 11px; color: Theme.t.on-surface-variant; }
@@ -1340,61 +1357,120 @@ export component AppWindow inherits Window {
             PillButton { text: "Show Calendar"; kind: 1; clicked => { root.show-import = false; root.show-calendar(); } } }
     }
 
+    // Profile & Sync: compact frosted sheet (dark plum glass, soft lavender accents).
     if show-profile: Rectangle {
-        background: #00000088;
+        background: #00000099;
         TouchArea { clicked => { root.show-profile = false; } }
         Rectangle {
-            width: min(760px, parent.width - 40px);
-            height: min(700px, parent.height - 40px);
-            border-radius: Theme.r-modal;
-            background: Theme.md.surface-high;
+            width: min(640px, parent.width - 40px);
+            height: min(720px, parent.height - 40px);
+            border-radius: 18px;
+            background: @linear-gradient(180deg, #261c30 0%, #17131d 100%);
+            border-width: 1px; border-color: #ffffff1f;
+            drop-shadow-blur: 30px; drop-shadow-offset-y: 12px; drop-shadow-color: #00000080;
             clip: true;
             TouchArea { }
             VerticalLayout {
-                HorizontalLayout { padding: 12px; padding-left: 28px;
-                    Text { text: "Profile & Sync"; font-size: 20px; font-weight: 600; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
-                    IconButton { icon: Icons.close; tooltip: "Close profile"; clicked => { root.show-profile = false; } } }
+                Rectangle { height: 52px;
+                    Text { text: "Profile & Sync"; font-size: 17px; font-weight: 600; color: #ffffff; }
+                    Rectangle { x: parent.width - 46px; width: 28px; height: 28px; border-radius: 14px; background: pclose.has-hover ? #ffffff26 : #ffffff14;
+                        border-width: 1px; border-color: #ffffff1f;
+                        Image { width: 12px; height: 12px; source: Icons.close; colorize: #ffffff; }
+                        pclose := TouchArea { mouse-cursor: pointer; clicked => { root.show-profile = false; } } } }
                 ScrollView {
                     vertical-stretch: 1;
                     VerticalLayout {
-                        padding-left: 28px; padding-right: 28px; padding-bottom: 28px; spacing: 18px; alignment: start;
-                            SectionCard {
-                                title: "Profile";
-                                VerticalLayout { padding-top: 10px; padding-bottom: 10px; spacing: 14px;
-                                    HorizontalLayout { spacing: 16px;
-                                        Rectangle { width: 72px; height: 72px; border-radius: 36px; clip: true; background: Theme.md.primary-container;
-                                            if has-avatar: Image { source: avatar; width: 72px; height: 72px; image-fit: cover; }
-                                            if !has-avatar: Text { text: initial; font-size: 30px; color: Theme.md.on-primary-container; } }
-                                        VerticalLayout { alignment: center; spacing: 6px;
-                                            HorizontalLayout { spacing: 8px; alignment: start;
-                                                PillButton { text: has-avatar ? "Change photo" : "Add photo"; kind: 1; has-icon: true; icon: Icons.upload; clicked => { root.upload-avatar(); } }
-                                                if has-avatar: PillButton { text: "Remove"; kind: 2; clicked => { root.remove-avatar(); } } }
-                                            Text { text: "Optional · JPEG, PNG or WebP"; font-size: 11px; color: Theme.md.on-surface-variant; } } }
-                                    Text { text: "Your name"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
-                                    pname := LineEdit { text: root.username; placeholder-text: "First name or nickname"; }
-                                    Text { text: "What are you?"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
-                                    pseg := Segmented { options: ["High school student", "College student"]; selected: root.education == "high_school" ? 0 : 1; }
-                                    if pseg.selected == 1: Text { text: "Degree name"; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; }
-                                    if pseg.selected == 1: pdeg := LineEdit { text: root.degree-name; placeholder-text: "For example Electrical Engineering (optional)";
-                                        edited(t) => { root.profile-degree-draft = t; } }
-                                    HorizontalLayout { alignment: end; spacing: 8px;
-                                        PillButton { text: "Save"; kind: 0;
-                                            clicked => { root.save-profile(pname.text, pseg.selected == 0 ? "high_school" : "college", pseg.selected == 1 ? root.profile-degree-draft : ""); } } }
-                                }
-                            }
-                            SectionCard {
-                                title: "Account";
-                                VerticalLayout { padding-top: 10px; padding-bottom: 10px; spacing: 4px;
-                                    Text { text: "Local account — no email or password"; color: Theme.md.on-surface; font-weight: 600; }
-                                    Text { wrap: word-wrap; font-size: 11px; color: Theme.md.on-surface-variant;
-                                        text: "Your study data lives in a local database on each computer and syncs directly between your Windows PC and Mac over Wi‑Fi after you pair them with a code. Nothing is uploaded to a cloud service, so there is no email, password or online account to manage."; } }
-                            }
-                            SectionCard {
-                                title: "Sync with your Mac (Wi‑Fi)";
-                                HorizontalLayout { spacing: 8px; padding-top: 8px; padding-bottom: 8px;
+                        padding-left: 20px; padding-right: 20px; padding-bottom: 14px; spacing: 12px; alignment: start;
+                        // ---- profile card
+                        Rectangle { border-radius: 16px; background: #ffffff0d; border-width: 1px; border-color: #ffffff1f;
+                            VerticalLayout { padding: 16px; spacing: 12px;
+                                HorizontalLayout { spacing: 16px;
+                                    Rectangle { width: 74px; height: 74px;
+                                        Rectangle { width: 74px; height: 74px; border-radius: 37px; border-width: 2px; border-color: #b9a6f2b3; }
+                                        Rectangle { x: 4px; y: 4px; width: 66px; height: 66px; border-radius: 33px; clip: true; background: #b9a6f240;
+                                            if has-avatar: Image { source: avatar; width: 66px; height: 66px; image-fit: cover; }
+                                            if !has-avatar: Text { text: initial; font-size: 28px; color: #ffffff; } }
+                                        Rectangle { x: 50px; y: 50px; width: 24px; height: 24px; border-radius: 12px; background: #b9a6f2;
+                                            border-width: 2px; border-color: #261c30;
+                                            Image { width: 12px; height: 12px; source: Icons.camera; colorize: #1c1526; }
+                                            TouchArea { mouse-cursor: pointer; clicked => { root.avatar-menu-open = !root.avatar-menu-open; } } } }
+                                    VerticalLayout { alignment: center; spacing: 3px; horizontal-stretch: 1;
+                                        Text { text: pname.text == "" ? "Your name" : pname.text; font-size: 18px; font-weight: 600; color: #ffffff; overflow: elide; }
+                                        Text { text: root.profile-degree-draft != "" ? root.profile-degree-draft : (pseg-college ? "College student" : "High school student");
+                                            font-size: 13px; color: #ffffff99; overflow: elide; } } }
+                                if root.avatar-menu-open: HorizontalLayout { spacing: 8px; alignment: start;
+                                    GlassPill { text: has-avatar ? "Change photo…" : "Choose photo…"; clicked => { root.avatar-menu-open = false; root.upload-avatar(); } }
+                                    if has-avatar: GlassPill { text: "Remove photo"; tint: #ff8a8a; clicked => { root.avatar-menu-open = false; root.remove-avatar(); } } }
+                                HorizontalLayout { spacing: 12px;
+                                    VerticalLayout { spacing: 6px; horizontal-stretch: 1;
+                                        Text { text: "Display Name"; font-size: 11px; font-weight: 600; color: #ffffff8c; }
+                                        pname := LineEdit { text: root.username; placeholder-text: "First name or nickname"; } }
+                                    VerticalLayout { spacing: 6px; width: 230px;
+                                        Text { text: "What are you?"; font-size: 11px; font-weight: 600; color: #ffffff8c; }
+                                        Rectangle { height: 34px; border-radius: 17px; background: #ffffff0f; border-width: 1px; border-color: #ffffff1f;
+                                            HorizontalLayout { padding: 3px; spacing: 4px;
+                                                Rectangle { border-radius: 14px; background: !pseg-college ? #b9a6f2 : transparent;
+                                                    Text { text: (!pseg-college ? "✓ " : "") + "High School"; font-size: 12px; font-weight: 500; color: !pseg-college ? #1c1526 : #ffffffbf; }
+                                                    TouchArea { mouse-cursor: pointer; clicked => { root.pseg-college = false; } } }
+                                                Rectangle { border-radius: 14px; background: pseg-college ? #b9a6f2 : transparent;
+                                                    Text { text: (pseg-college ? "✓ " : "") + "College"; font-size: 12px; font-weight: 500; color: pseg-college ? #1c1526 : #ffffffbf; }
+                                                    TouchArea { mouse-cursor: pointer; clicked => { root.pseg-college = true; } } } } } } }
+                                Text { text: pseg-college ? "Degree / Major" : "School or grade (optional)"; font-size: 11px; font-weight: 600; color: #ffffff8c; }
+                                LineEdit { text: root.degree-name; placeholder-text: pseg-college ? "For example Electrical Engineering" : "For example Grade 11";
+                                    edited(t) => { root.profile-degree-draft = t; } }
+                                HorizontalLayout { alignment: end;
+                                    Rectangle { width: 132px; height: 32px; border-radius: 16px; background: #b9a6f2;
+                                        opacity: pname.text != "" && (pname.text != root.username || root.profile-degree-draft != root.degree-name || pseg-college != (root.education != "high_school")) ? 1 : 0.4;
+                                        Text { text: "Save Changes"; font-size: 13px; font-weight: 600; color: #1c1526; }
+                                        TouchArea { mouse-cursor: pointer;
+                                            clicked => { root.save-profile(pname.text, pseg-college ? "college" : "high_school", root.profile-degree-draft); } } } } } }
+                        // ---- cloud sync card
+                        Rectangle { border-radius: 16px; background: #ffffff0d; border-width: 1px; border-color: #ffffff1f;
+                            VerticalLayout { padding: 16px; spacing: 12px;
+                                HorizontalLayout { spacing: 8px;
+                                    VerticalLayout { spacing: 4px; horizontal-stretch: 1;
+                                        Text { text: "Cloud Sync · Works Anywhere"; font-size: 14px; font-weight: 600; color: #ffffff; }
+                                        HorizontalLayout { spacing: 6px; alignment: start;
+                                            Rectangle { width: 8px; height: 8px; border-radius: 4px; y: (parent.height - 8px) / 2;
+                                                background: cloud-state == 2 ? #4caf50 : cloud-state == 1 ? #f0a030 : cloud-state == 3 ? #ef5350 : #8a8a8a;
+                                                opacity: cloud-state == 1 && pulse.running ? 0.6 : 1; }
+                                            Text { text: cloud-status; font-size: 12px; color: #ffffffa6; } } }
+                                    GlassPill { text: "Sync Now"; has-icon: true; icon: Icons.sync; clicked => { root.cloud-sync-now(); root.sync-now(); } } }
+                                pulse := Timer { interval: 700ms; running: cloud-state == 1; }
+                                HorizontalLayout { spacing: 12px;
+                                    ProviderCard { glyph: Icons.cloud; glyph-color: #8cbfff; title: "iCloud Drive"; subtitle: "Mac & Windows via iCloud folder";
+                                        active: cloud-provider == "icloud"; detail: "Mac & Windows via iCloud folder";
+                                        connect => { root.cloud-connect("icloud"); } disconnect => { root.cloud-disconnect(); } }
+                                    ProviderCard { drive: true; title: "Google Drive"; subtitle: "Drive folder on each computer";
+                                        active: cloud-provider == "gdrive"; detail: cloud-gdrive-detail;
+                                        connect => { root.cloud-connect("gdrive"); } disconnect => { root.cloud-disconnect(); } } }
+                                if cloud-error != "": Text { text: cloud-error; font-size: 12px; color: #ff9999; wrap: word-wrap; }
+                                if cloud-provider != "none": HorizontalLayout { spacing: 10px;
+                                    Image { width: 16px; height: 16px; y: (parent.height - 16px) / 2; source: Icons.folder; colorize: #b9a6f2; }
+                                    Text { text: "Sync Folder: " + cloud-folder; font-size: 12px; color: #ffffffcc; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                                    GlassPill { text: "Change"; clicked => { root.cloud-change-folder(); } } }
+                                if cloud-provider != "none": Rectangle { border-radius: 12px; background: #0000002e; border-width: 1px; border-color: #ffffff14;
+                                    VerticalLayout { padding: 12px; spacing: 6px;
+                                        Text { text: "Synced devices"; font-size: 11px; font-weight: 600; color: #ffffff8c; }
+                                        for d in cloud-devices: HorizontalLayout { spacing: 10px;
+                                            Image { width: 16px; height: 16px; y: (parent.height - 16px) / 2; source: d.id == "mac" ? Icons.laptop : Icons.monitor; colorize: #ffffffbf; }
+                                            Text { text: d.name; font-size: 13px; color: #ffffff; horizontal-stretch: 1; overflow: elide; }
+                                            Text { text: d.detail; font-size: 12px; color: #ffffff8c; } }
+                                        if cloud-devices.length < 2: Text { text: "Waiting for your other computer to join this folder…"; font-size: 12px; color: #ffffff73; } } }
+                                if cloud-provider == "none": Text { wrap: word-wrap; font-size: 12px; color: #ffffff8c;
+                                    text: "Choose the same service on your Windows PC and your Mac (install iCloud for Windows or Google Drive for desktop here). They then stay in sync on any Wi‑Fi or network."; }
+                                Rectangle { height: 1px; background: #ffffff14; }
+                                Rectangle { height: 26px;
+                                    HorizontalLayout { spacing: 8px;
+                                        Image { width: 14px; height: 14px; y: (parent.height - 14px) / 2; source: root.wifi-open ? Icons.chevron-down : Icons.chevron-right; colorize: #ffffff99; }
+                                        Text { text: "Local Wi‑Fi Sync"; font-size: 13px; font-weight: 500; color: #ffffff; vertical-alignment: center; }
+                                        Text { text: peers.length == 0 ? "Pair a device on the same network" : peers.length + " paired"; font-size: 12px; color: #ffffff80; vertical-alignment: center; horizontal-stretch: 1; } }
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.wifi-open = !root.wifi-open; } } }
+                                if root.wifi-open: Rectangle { border-radius: 12px; background: Theme.md.surface-high;
+                                    VerticalLayout { padding: 12px; spacing: 0;
+                                HorizontalLayout { spacing: 8px; padding-top: 4px; padding-bottom: 8px;
                                     Rectangle { width: 8px; height: 8px; border-radius: 4px; y: (parent.height - self.height) / 2; background: sync-online ? #4CAF50 : Theme.md.outline; }
-                                    Text { text: sync-status; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; }
-                                    PillButton { text: "Sync Now"; kind: 1; has-icon: true; icon: Icons.sync; clicked => { root.sync-now(); } } }
+                                    Text { text: sync-status; color: Theme.md.on-surface; vertical-alignment: center; horizontal-stretch: 1; } }
                                 if sync-error != "": Text { text: sync-error; font-size: 11px; color: Theme.md.error; wrap: word-wrap; }
                                 Divider { }
                                 HorizontalLayout { spacing: 10px; padding-top: 8px; padding-bottom: 8px;
@@ -1445,20 +1521,17 @@ export component AppWindow inherits Window {
                                         if join-error != "": Text { text: join-error; font-size: 11px; color: Theme.md.error; wrap: word-wrap; }
                                     }
                                 }
-                            }
-
-                            SectionCard {
-                                title: "Account Management";
-                                HorizontalLayout { spacing: 12px; padding-top: 10px; padding-bottom: 10px;
-                                    VerticalLayout { horizontal-stretch: 1; spacing: 2px;
-                                        Text { text: "Delete Data"; color: Theme.md.on-surface; }
-                                        Text { wrap: word-wrap; font-size: 11px; color: Theme.md.on-surface-variant;
-                                            text: "Removes all semesters, courses, tasks, calendar items and focus records — also on paired devices. Settings and profile are kept."; } }
-                                    PillButton { text: "Delete Data…"; kind: 3; y: (parent.height - self.height) / 2; clicked => { root.delete-typed = ""; root.show-delete-confirm = true; } } }
-                            }
-
+                                    } }
+                            } }
                     }
                 }
+                // ---- compact footer
+                Rectangle { height: 54px; background: #0000002e;
+                    Rectangle { y: 0; height: 1px; background: #ffffff12; }
+                    HorizontalLayout { padding-left: 20px; padding-right: 20px; padding-top: 12px; padding-bottom: 12px;
+                        GlassPill { text: "Export Backup"; has-icon: true; icon: Icons.export; clicked => { root.export-backup(); } }
+                        Rectangle { horizontal-stretch: 1; }
+                        GlassPill { text: "Delete Data…"; has-icon: true; icon: Icons.trash; tint: #ff7373; clicked => { root.delete-typed = ""; root.show-delete-confirm = true; } } } }
             }
         }
     }
@@ -1611,8 +1684,8 @@ export component AppWindow inherits Window {
                                 ToggleRow { title: "Sync theme across Calendar, Tasks, Status Bar & Timer"; checked: st.sync-theme-globally; toggled(v) => { root.set-bool("sync_theme_globally", v); } }
                             }
                             if settings-tab == 4: SectionCard {
-                                title: "Sidebar";
-                                ToggleRow { title: "Floating sidebar"; subtitle: "Shows the sidebar as a separate rounded glass panel. Turn off for the edge-to-edge sidebar.";
+                                title: "Layout";
+                                ToggleRow { title: "Floating Panels"; subtitle: "On: one continuous background with a floating glass sidebar and floating Focus cards. Off: the classic docked sidebars with dividers.";
                                     checked: root.floating-sidebar; toggled(v) => { root.set-bool("floating_sidebar", v); } }
                             }
                             if settings-tab == 4: SectionCard {

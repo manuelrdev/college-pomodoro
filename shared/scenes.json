@@ -1,111 +1,1348 @@
 {
   "_comment": "Procedural focus backgrounds drawn identically by both apps. Coordinates are 0..1 of the canvas. Ridge y(x) = base - amp*(0.55*sin(2pi*freq*x + phase) + 0.30*sin(2pi*freq*2.7*x + 1.7*phase) + 0.15*sin(2pi*freq*6.3*x + 2.3*phase)). Pine i at x = i*0.012 has height pine*(0.6 + 0.4*hash(i, phase)), hash(i,p) = fract(sin(i*12.9898 + p*78.233)*43758.5453).",
   "presets": [
-    { "id": "misty_teal", "name": "Misty Teal", "seed": "#5B9EA0" },
-    { "id": "warm_coral", "name": "Warm Coral", "seed": "#E07A5F" },
-    { "id": "soft_lavender", "name": "Soft Lavender", "seed": "#9C89D9" },
-    { "id": "sage_forest", "name": "Sage Forest", "seed": "#7FA27A" },
-    { "id": "midnight_slate", "name": "Midnight Slate", "seed": "#5A6B8C" }
+    {
+      "id": "misty_teal",
+      "name": "Misty Teal",
+      "seed": "#5B9EA0"
+    },
+    {
+      "id": "warm_coral",
+      "name": "Warm Coral",
+      "seed": "#E07A5F"
+    },
+    {
+      "id": "soft_lavender",
+      "name": "Soft Lavender",
+      "seed": "#9C89D9"
+    },
+    {
+      "id": "sage_forest",
+      "name": "Sage Forest",
+      "seed": "#7FA27A"
+    },
+    {
+      "id": "midnight_slate",
+      "name": "Midnight Slate",
+      "seed": "#5A6B8C"
+    }
   ],
   "scenes": [
     {
-      "id": "misty_lake", "name": "Misty Lake", "seed": "#6E98A3",
-      "sky": ["#9FBCC7", "#DDE7E7"], "stars": false,
-      "sun": { "x": 0.72, "y": 0.30, "r": 0.045, "color": "#F4F1E6", "glow": 0.35 },
-      "ridges": [
-        { "color": "#9DB4BC", "base": 0.52, "amp": 0.10, "freq": 1.3, "phase": 0.4, "pine": 0 },
-        { "color": "#7E99A3", "base": 0.58, "amp": 0.07, "freq": 1.9, "phase": 2.1, "pine": 0 },
-        { "color": "#5D7A85", "base": 0.63, "amp": 0.05, "freq": 2.6, "phase": 4.0, "pine": 0.035 }
+      "id": "misty_lake",
+      "name": "Misty Lake",
+      "seed": "#6E98A3",
+      "sky": [
+        "#9FBCC7",
+        "#DDE7E7"
       ],
-      "water": { "y": 0.64, "top": "#A8C2C9", "bottom": "#6F8F99" },
-      "mist": [ { "y": 0.55, "h": 0.12, "alpha": 0.55, "color": "#E6EEEE" }, { "y": 0.70, "h": 0.10, "alpha": 0.25, "color": "#E6EEEE" } ]
+      "stars": false,
+      "sun": {
+        "x": 0.72,
+        "y": 0.3,
+        "r": 0.045,
+        "color": "#F4F1E6",
+        "glow": 0.35
+      },
+      "ridges": [
+        {
+          "color": "#9DB4BC",
+          "base": 0.52,
+          "amp": 0.1,
+          "freq": 1.3,
+          "phase": 0.4,
+          "pine": 0
+        },
+        {
+          "color": "#7E99A3",
+          "base": 0.58,
+          "amp": 0.07,
+          "freq": 1.9,
+          "phase": 2.1,
+          "pine": 0
+        },
+        {
+          "color": "#5D7A85",
+          "base": 0.63,
+          "amp": 0.05,
+          "freq": 2.6,
+          "phase": 4.0,
+          "pine": 0.035
+        }
+      ],
+      "water": {
+        "y": 0.64,
+        "top": "#A8C2C9",
+        "bottom": "#6F8F99"
+      },
+      "mist": [
+        {
+          "y": 0.55,
+          "h": 0.12,
+          "alpha": 0.55,
+          "color": "#E6EEEE"
+        },
+        {
+          "y": 0.7,
+          "h": 0.1,
+          "alpha": 0.25,
+          "color": "#E6EEEE"
+        }
+      ]
     },
     {
-      "id": "morning_pines", "name": "Morning Pines", "seed": "#5E8B6B",
-      "sky": ["#F2C9A0", "#FDF1E2"], "stars": false,
-      "sun": { "x": 0.30, "y": 0.34, "r": 0.06, "color": "#FFE7C2", "glow": 0.5 },
+      "id": "morning_pines",
+      "name": "Morning Pines",
+      "seed": "#5E8B6B",
+      "sky": [
+        "#F2C9A0",
+        "#FDF1E2"
+      ],
+      "stars": false,
+      "sun": {
+        "x": 0.3,
+        "y": 0.34,
+        "r": 0.06,
+        "color": "#FFE7C2",
+        "glow": 0.5
+      },
       "ridges": [
-        { "color": "#B9C9B0", "base": 0.55, "amp": 0.09, "freq": 1.1, "phase": 1.2, "pine": 0 },
-        { "color": "#7FA088", "base": 0.66, "amp": 0.08, "freq": 1.7, "phase": 3.3, "pine": 0.05 },
-        { "color": "#456B55", "base": 0.80, "amp": 0.06, "freq": 2.3, "phase": 5.1, "pine": 0.09 },
-        { "color": "#2B4A3B", "base": 0.93, "amp": 0.04, "freq": 3.1, "phase": 0.7, "pine": 0.14 }
+        {
+          "color": "#B9C9B0",
+          "base": 0.55,
+          "amp": 0.09,
+          "freq": 1.1,
+          "phase": 1.2,
+          "pine": 0
+        },
+        {
+          "color": "#7FA088",
+          "base": 0.66,
+          "amp": 0.08,
+          "freq": 1.7,
+          "phase": 3.3,
+          "pine": 0.05
+        },
+        {
+          "color": "#456B55",
+          "base": 0.8,
+          "amp": 0.06,
+          "freq": 2.3,
+          "phase": 5.1,
+          "pine": 0.09
+        },
+        {
+          "color": "#2B4A3B",
+          "base": 0.93,
+          "amp": 0.04,
+          "freq": 3.1,
+          "phase": 0.7,
+          "pine": 0.14
+        }
       ],
       "water": null,
-      "mist": [ { "y": 0.62, "h": 0.10, "alpha": 0.45, "color": "#FBEBDD" } ]
+      "mist": [
+        {
+          "y": 0.62,
+          "h": 0.1,
+          "alpha": 0.45,
+          "color": "#FBEBDD"
+        }
+      ]
     },
     {
-      "id": "alpine_dusk", "name": "Alpine Dusk", "seed": "#8E6BA8",
-      "sky": ["#2D2A4A", "#E59A7A"], "stars": true,
-      "sun": { "x": 0.55, "y": 0.58, "r": 0.05, "color": "#FFC9A3", "glow": 0.6 },
+      "id": "alpine_dusk",
+      "name": "Alpine Dusk",
+      "seed": "#8E6BA8",
+      "sky": [
+        "#2D2A4A",
+        "#E59A7A"
+      ],
+      "stars": true,
+      "sun": {
+        "x": 0.55,
+        "y": 0.58,
+        "r": 0.05,
+        "color": "#FFC9A3",
+        "glow": 0.6
+      },
       "ridges": [
-        { "color": "#7A5F8C", "base": 0.56, "amp": 0.20, "freq": 1.4, "phase": 0.9, "pine": 0 },
-        { "color": "#55406B", "base": 0.68, "amp": 0.13, "freq": 2.0, "phase": 2.7, "pine": 0 },
-        { "color": "#33264A", "base": 0.84, "amp": 0.08, "freq": 2.8, "phase": 4.4, "pine": 0.07 }
+        {
+          "color": "#7A5F8C",
+          "base": 0.56,
+          "amp": 0.2,
+          "freq": 1.4,
+          "phase": 0.9,
+          "pine": 0
+        },
+        {
+          "color": "#55406B",
+          "base": 0.68,
+          "amp": 0.13,
+          "freq": 2.0,
+          "phase": 2.7,
+          "pine": 0
+        },
+        {
+          "color": "#33264A",
+          "base": 0.84,
+          "amp": 0.08,
+          "freq": 2.8,
+          "phase": 4.4,
+          "pine": 0.07
+        }
       ],
       "water": null,
-      "mist": [ { "y": 0.66, "h": 0.08, "alpha": 0.25, "color": "#E8A892" } ]
+      "mist": [
+        {
+          "y": 0.66,
+          "h": 0.08,
+          "alpha": 0.25,
+          "color": "#E8A892"
+        }
+      ]
     },
     {
-      "id": "foggy_valley", "name": "Foggy Valley", "seed": "#7D8C88",
-      "sky": ["#C4CACF", "#E8EAEB"], "stars": false,
+      "id": "foggy_valley",
+      "name": "Foggy Valley",
+      "seed": "#7D8C88",
+      "sky": [
+        "#C4CACF",
+        "#E8EAEB"
+      ],
+      "stars": false,
       "sun": null,
       "ridges": [
-        { "color": "#B4BDBB", "base": 0.50, "amp": 0.12, "freq": 1.2, "phase": 2.2, "pine": 0.03 },
-        { "color": "#96A39F", "base": 0.62, "amp": 0.10, "freq": 1.6, "phase": 0.3, "pine": 0.045 },
-        { "color": "#71817C", "base": 0.75, "amp": 0.08, "freq": 2.2, "phase": 3.8, "pine": 0.06 },
-        { "color": "#4D5C58", "base": 0.90, "amp": 0.06, "freq": 2.9, "phase": 1.6, "pine": 0.10 }
+        {
+          "color": "#B4BDBB",
+          "base": 0.5,
+          "amp": 0.12,
+          "freq": 1.2,
+          "phase": 2.2,
+          "pine": 0.03
+        },
+        {
+          "color": "#96A39F",
+          "base": 0.62,
+          "amp": 0.1,
+          "freq": 1.6,
+          "phase": 0.3,
+          "pine": 0.045
+        },
+        {
+          "color": "#71817C",
+          "base": 0.75,
+          "amp": 0.08,
+          "freq": 2.2,
+          "phase": 3.8,
+          "pine": 0.06
+        },
+        {
+          "color": "#4D5C58",
+          "base": 0.9,
+          "amp": 0.06,
+          "freq": 2.9,
+          "phase": 1.6,
+          "pine": 0.1
+        }
       ],
       "water": null,
-      "mist": [ { "y": 0.52, "h": 0.14, "alpha": 0.7, "color": "#ECEEEF" }, { "y": 0.68, "h": 0.12, "alpha": 0.6, "color": "#ECEEEF" }, { "y": 0.82, "h": 0.10, "alpha": 0.45, "color": "#ECEEEF" } ]
+      "mist": [
+        {
+          "y": 0.52,
+          "h": 0.14,
+          "alpha": 0.7,
+          "color": "#ECEEEF"
+        },
+        {
+          "y": 0.68,
+          "h": 0.12,
+          "alpha": 0.6,
+          "color": "#ECEEEF"
+        },
+        {
+          "y": 0.82,
+          "h": 0.1,
+          "alpha": 0.45,
+          "color": "#ECEEEF"
+        }
+      ]
     },
     {
-      "id": "quiet_river", "name": "Quiet River", "seed": "#4F8FA6",
-      "sky": ["#B7D3E6", "#EAF3F7"], "stars": false,
-      "sun": { "x": 0.82, "y": 0.22, "r": 0.04, "color": "#FFFFFF", "glow": 0.3 },
-      "ridges": [
-        { "color": "#A7C4CB", "base": 0.50, "amp": 0.08, "freq": 1.5, "phase": 3.1, "pine": 0 },
-        { "color": "#6E9C93", "base": 0.60, "amp": 0.07, "freq": 2.1, "phase": 1.1, "pine": 0.05 },
-        { "color": "#3F6F66", "base": 0.68, "amp": 0.04, "freq": 2.9, "phase": 5.5, "pine": 0.08 }
+      "id": "quiet_river",
+      "name": "Quiet River",
+      "seed": "#4F8FA6",
+      "sky": [
+        "#B7D3E6",
+        "#EAF3F7"
       ],
-      "water": { "y": 0.69, "top": "#9FC5D3", "bottom": "#3E7488" },
-      "mist": [ { "y": 0.60, "h": 0.08, "alpha": 0.35, "color": "#F2F7F9" } ]
+      "stars": false,
+      "sun": {
+        "x": 0.82,
+        "y": 0.22,
+        "r": 0.04,
+        "color": "#FFFFFF",
+        "glow": 0.3
+      },
+      "ridges": [
+        {
+          "color": "#A7C4CB",
+          "base": 0.5,
+          "amp": 0.08,
+          "freq": 1.5,
+          "phase": 3.1,
+          "pine": 0
+        },
+        {
+          "color": "#6E9C93",
+          "base": 0.6,
+          "amp": 0.07,
+          "freq": 2.1,
+          "phase": 1.1,
+          "pine": 0.05
+        },
+        {
+          "color": "#3F6F66",
+          "base": 0.68,
+          "amp": 0.04,
+          "freq": 2.9,
+          "phase": 5.5,
+          "pine": 0.08
+        }
+      ],
+      "water": {
+        "y": 0.69,
+        "top": "#9FC5D3",
+        "bottom": "#3E7488"
+      },
+      "mist": [
+        {
+          "y": 0.6,
+          "h": 0.08,
+          "alpha": 0.35,
+          "color": "#F2F7F9"
+        }
+      ]
     },
     {
-      "id": "autumn_ridge", "name": "Autumn Ridge", "seed": "#C0703F",
-      "sky": ["#F0AE85", "#F9E1C8"], "stars": false,
-      "sun": { "x": 0.64, "y": 0.40, "r": 0.055, "color": "#FFE0B8", "glow": 0.5 },
+      "id": "autumn_ridge",
+      "name": "Autumn Ridge",
+      "seed": "#C0703F",
+      "sky": [
+        "#F0AE85",
+        "#F9E1C8"
+      ],
+      "stars": false,
+      "sun": {
+        "x": 0.64,
+        "y": 0.4,
+        "r": 0.055,
+        "color": "#FFE0B8",
+        "glow": 0.5
+      },
       "ridges": [
-        { "color": "#D9A07C", "base": 0.55, "amp": 0.10, "freq": 1.2, "phase": 0.2, "pine": 0 },
-        { "color": "#B66F45", "base": 0.68, "amp": 0.09, "freq": 1.8, "phase": 2.4, "pine": 0.05 },
-        { "color": "#7E4325", "base": 0.82, "amp": 0.06, "freq": 2.5, "phase": 4.9, "pine": 0.09 },
-        { "color": "#4A2817", "base": 0.95, "amp": 0.04, "freq": 3.3, "phase": 1.3, "pine": 0.13 }
+        {
+          "color": "#D9A07C",
+          "base": 0.55,
+          "amp": 0.1,
+          "freq": 1.2,
+          "phase": 0.2,
+          "pine": 0
+        },
+        {
+          "color": "#B66F45",
+          "base": 0.68,
+          "amp": 0.09,
+          "freq": 1.8,
+          "phase": 2.4,
+          "pine": 0.05
+        },
+        {
+          "color": "#7E4325",
+          "base": 0.82,
+          "amp": 0.06,
+          "freq": 2.5,
+          "phase": 4.9,
+          "pine": 0.09
+        },
+        {
+          "color": "#4A2817",
+          "base": 0.95,
+          "amp": 0.04,
+          "freq": 3.3,
+          "phase": 1.3,
+          "pine": 0.13
+        }
       ],
       "water": null,
-      "mist": [ { "y": 0.64, "h": 0.08, "alpha": 0.35, "color": "#FBE3CC" } ]
+      "mist": [
+        {
+          "y": 0.64,
+          "h": 0.08,
+          "alpha": 0.35,
+          "color": "#FBE3CC"
+        }
+      ]
     },
     {
-      "id": "northern_night", "name": "Northern Night", "seed": "#3E6FB0",
-      "sky": ["#0C1530", "#2A4A75"], "stars": true,
-      "sun": { "x": 0.25, "y": 0.22, "r": 0.035, "color": "#EEF2FF", "glow": 0.35 },
+      "id": "northern_night",
+      "name": "Northern Night",
+      "seed": "#3E6FB0",
+      "sky": [
+        "#0C1530",
+        "#2A4A75"
+      ],
+      "stars": true,
+      "sun": {
+        "x": 0.25,
+        "y": 0.22,
+        "r": 0.035,
+        "color": "#EEF2FF",
+        "glow": 0.35
+      },
       "ridges": [
-        { "color": "#2B4366", "base": 0.60, "amp": 0.14, "freq": 1.3, "phase": 1.9, "pine": 0 },
-        { "color": "#1B2D4A", "base": 0.74, "amp": 0.10, "freq": 1.9, "phase": 3.6, "pine": 0.06 },
-        { "color": "#0E1A2E", "base": 0.90, "amp": 0.06, "freq": 2.7, "phase": 0.5, "pine": 0.11 }
+        {
+          "color": "#2B4366",
+          "base": 0.6,
+          "amp": 0.14,
+          "freq": 1.3,
+          "phase": 1.9,
+          "pine": 0
+        },
+        {
+          "color": "#1B2D4A",
+          "base": 0.74,
+          "amp": 0.1,
+          "freq": 1.9,
+          "phase": 3.6,
+          "pine": 0.06
+        },
+        {
+          "color": "#0E1A2E",
+          "base": 0.9,
+          "amp": 0.06,
+          "freq": 2.7,
+          "phase": 0.5,
+          "pine": 0.11
+        }
       ],
       "water": null,
-      "mist": [ { "y": 0.70, "h": 0.08, "alpha": 0.2, "color": "#6E8DB8" } ]
+      "mist": [
+        {
+          "y": 0.7,
+          "h": 0.08,
+          "alpha": 0.2,
+          "color": "#6E8DB8"
+        }
+      ]
     },
     {
-      "id": "desert_dawn", "name": "Desert Dawn", "seed": "#D08C5A",
-      "sky": ["#F5BE97", "#FDE9D2"], "stars": false,
-      "sun": { "x": 0.50, "y": 0.50, "r": 0.07, "color": "#FFF0D6", "glow": 0.55 },
+      "id": "desert_dawn",
+      "name": "Desert Dawn",
+      "seed": "#D08C5A",
+      "sky": [
+        "#F5BE97",
+        "#FDE9D2"
+      ],
+      "stars": false,
+      "sun": {
+        "x": 0.5,
+        "y": 0.5,
+        "r": 0.07,
+        "color": "#FFF0D6",
+        "glow": 0.55
+      },
       "ridges": [
-        { "color": "#E6B98F", "base": 0.62, "amp": 0.06, "freq": 0.9, "phase": 2.6, "pine": 0 },
-        { "color": "#C98E62", "base": 0.74, "amp": 0.05, "freq": 1.3, "phase": 0.8, "pine": 0 },
-        { "color": "#9A6340", "base": 0.88, "amp": 0.04, "freq": 1.8, "phase": 4.2, "pine": 0 }
+        {
+          "color": "#E6B98F",
+          "base": 0.62,
+          "amp": 0.06,
+          "freq": 0.9,
+          "phase": 2.6,
+          "pine": 0
+        },
+        {
+          "color": "#C98E62",
+          "base": 0.74,
+          "amp": 0.05,
+          "freq": 1.3,
+          "phase": 0.8,
+          "pine": 0
+        },
+        {
+          "color": "#9A6340",
+          "base": 0.88,
+          "amp": 0.04,
+          "freq": 1.8,
+          "phase": 4.2,
+          "pine": 0
+        }
       ],
       "water": null,
-      "mist": [ { "y": 0.66, "h": 0.06, "alpha": 0.3, "color": "#FFF1E0" } ]
+      "mist": [
+        {
+          "y": 0.66,
+          "h": 0.06,
+          "alpha": 0.3,
+          "color": "#FFF1E0"
+        }
+      ]
+    },
+    {
+      "id": "deep_space",
+      "name": "Deep Space",
+      "seed": "#6A5ACD",
+      "sky": [
+        "#04050E",
+        "#0C1030",
+        "#1A1040"
+      ],
+      "stars": true,
+      "star_count": 360,
+      "star_band": 1.0,
+      "sun": null,
+      "nebulae": [
+        {
+          "x": 0.3,
+          "y": 0.35,
+          "r": 0.35,
+          "alpha": 0.35,
+          "color": "#7B3FBF"
+        },
+        {
+          "x": 0.72,
+          "y": 0.62,
+          "r": 0.3,
+          "alpha": 0.3,
+          "color": "#2E6BD6"
+        },
+        {
+          "x": 0.55,
+          "y": 0.2,
+          "r": 0.18,
+          "alpha": 0.22,
+          "color": "#D94FA0"
+        }
+      ],
+      "planets": [
+        {
+          "x": 0.82,
+          "y": 0.24,
+          "r": 0.035,
+          "colors": [
+            "#7FB7E6",
+            "#5A8FD0",
+            "#9AD0F0"
+          ],
+          "shade": 0.6
+        }
+      ],
+      "ridges": [],
+      "water": null,
+      "mist": []
+    },
+    {
+      "id": "the_sun",
+      "name": "The Sun",
+      "seed": "#E8873A",
+      "sky": [
+        "#14060A",
+        "#2A0C0A",
+        "#0B0406"
+      ],
+      "stars": true,
+      "star_count": 220,
+      "star_band": 1.0,
+      "sun": {
+        "x": 0.62,
+        "y": 0.48,
+        "r": 0.12,
+        "color": "#FFB04A",
+        "glow": 0.5
+      },
+      "nebulae": [
+        {
+          "x": 0.62,
+          "y": 0.48,
+          "r": 0.32,
+          "alpha": 0.3,
+          "color": "#FF6A1F"
+        },
+        {
+          "x": 0.62,
+          "y": 0.48,
+          "r": 0.17,
+          "alpha": 0.55,
+          "color": "#FFD27A"
+        }
+      ],
+      "planets": [
+        {
+          "x": 0.18,
+          "y": 0.7,
+          "r": 0.025,
+          "colors": [
+            "#8A7A6A",
+            "#6E6156"
+          ],
+          "shade": 0.75
+        }
+      ],
+      "ridges": [],
+      "water": null,
+      "mist": []
+    },
+    {
+      "id": "full_moon",
+      "name": "Full Moon",
+      "seed": "#5C6F9E",
+      "sky": [
+        "#060A1A",
+        "#15224A",
+        "#2A3B68"
+      ],
+      "stars": true,
+      "star_count": 200,
+      "sun": null,
+      "planets": [
+        {
+          "x": 0.7,
+          "y": 0.28,
+          "r": 0.085,
+          "colors": [
+            "#ECE8DC",
+            "#E2DDCF",
+            "#EFEBE0"
+          ],
+          "shade": 0.32,
+          "craters": [
+            {
+              "dx": -0.35,
+              "dy": -0.25,
+              "r": 0.22
+            },
+            {
+              "dx": 0.3,
+              "dy": 0.1,
+              "r": 0.16
+            },
+            {
+              "dx": -0.05,
+              "dy": 0.45,
+              "r": 0.12
+            },
+            {
+              "dx": 0.4,
+              "dy": -0.45,
+              "r": 0.09
+            },
+            {
+              "dx": -0.5,
+              "dy": 0.3,
+              "r": 0.1
+            }
+          ]
+        }
+      ],
+      "nebulae": [
+        {
+          "x": 0.7,
+          "y": 0.28,
+          "r": 0.3,
+          "alpha": 0.18,
+          "color": "#DDE6FF"
+        }
+      ],
+      "ridges": [
+        {
+          "color": "#22325A",
+          "base": 0.66,
+          "amp": 0.1,
+          "freq": 1.3,
+          "phase": 1.1,
+          "pine": 0
+        },
+        {
+          "color": "#172443",
+          "base": 0.78,
+          "amp": 0.07,
+          "freq": 1.9,
+          "phase": 3.2,
+          "pine": 0.06
+        },
+        {
+          "color": "#0C1428",
+          "base": 0.9,
+          "amp": 0.04,
+          "freq": 2.7,
+          "phase": 0.4,
+          "pine": 0.1
+        }
+      ],
+      "water": {
+        "y": 0.8,
+        "top": "#2A3B68",
+        "bottom": "#0C1428"
+      },
+      "mist": [
+        {
+          "y": 0.72,
+          "h": 0.08,
+          "alpha": 0.18,
+          "color": "#8FA4D6"
+        }
+      ]
+    },
+    {
+      "id": "jupiter",
+      "name": "Jupiter",
+      "seed": "#C98E5A",
+      "sky": [
+        "#05060C",
+        "#0E0F1E",
+        "#1C1626"
+      ],
+      "stars": true,
+      "star_count": 260,
+      "star_band": 1.0,
+      "sun": null,
+      "planets": [
+        {
+          "x": 0.66,
+          "y": 0.56,
+          "r": 0.24,
+          "colors": [
+            "#EAD7B6",
+            "#C98E5A",
+            "#F2E4CA",
+            "#A9683D",
+            "#DDBA90",
+            "#F0DDBF"
+          ],
+          "shade": 0.7,
+          "craters": [
+            {
+              "dx": 0.25,
+              "dy": 0.32,
+              "r": 0.13
+            }
+          ]
+        },
+        {
+          "x": 0.2,
+          "y": 0.26,
+          "r": 0.03,
+          "colors": [
+            "#D9C08A",
+            "#C7A86C"
+          ],
+          "ring": "#CDB98E",
+          "shade": 0.6
+        },
+        {
+          "x": 0.33,
+          "y": 0.7,
+          "r": 0.012,
+          "colors": [
+            "#CFCAC2"
+          ],
+          "shade": 0.6
+        }
+      ],
+      "ridges": [],
+      "water": null,
+      "mist": []
+    },
+    {
+      "id": "meteor_shower",
+      "name": "Meteor Shower",
+      "seed": "#4E6BB0",
+      "sky": [
+        "#070A1E",
+        "#1A2550",
+        "#3A3F70"
+      ],
+      "stars": true,
+      "star_count": 240,
+      "sun": null,
+      "meteors": [
+        {
+          "x": 0.3,
+          "y": 0.22,
+          "len": 0.16,
+          "angle": 32,
+          "width": 0.004,
+          "color": "#BFE3FF"
+        },
+        {
+          "x": 0.55,
+          "y": 0.15,
+          "len": 0.12,
+          "angle": 32,
+          "width": 0.003,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 0.78,
+          "y": 0.3,
+          "len": 0.2,
+          "angle": 32,
+          "width": 0.005,
+          "color": "#FFD8A8"
+        },
+        {
+          "x": 0.45,
+          "y": 0.4,
+          "len": 0.09,
+          "angle": 32,
+          "width": 0.003,
+          "color": "#CDE8FF"
+        },
+        {
+          "x": 0.9,
+          "y": 0.12,
+          "len": 0.1,
+          "angle": 32,
+          "width": 0.003,
+          "color": "#FFFFFF"
+        },
+        {
+          "x": 0.18,
+          "y": 0.45,
+          "len": 0.07,
+          "angle": 32,
+          "width": 0.0025,
+          "color": "#E6D8FF"
+        }
+      ],
+      "ridges": [
+        {
+          "color": "#2A3360",
+          "base": 0.66,
+          "amp": 0.1,
+          "freq": 1.3,
+          "phase": 1.1,
+          "pine": 0
+        },
+        {
+          "color": "#1A2142",
+          "base": 0.78,
+          "amp": 0.07,
+          "freq": 1.9,
+          "phase": 3.2,
+          "pine": 0.06
+        },
+        {
+          "color": "#0D1126",
+          "base": 0.9,
+          "amp": 0.04,
+          "freq": 2.7,
+          "phase": 0.4,
+          "pine": 0.1
+        }
+      ],
+      "water": null,
+      "mist": [
+        {
+          "y": 0.74,
+          "h": 0.08,
+          "alpha": 0.2,
+          "color": "#7A86C2"
+        }
+      ]
+    },
+    {
+      "id": "alien_visit",
+      "name": "Alien Visit",
+      "seed": "#5FBF7A",
+      "sky": [
+        "#0A0820",
+        "#251A4A",
+        "#3E6A5A"
+      ],
+      "stars": true,
+      "star_count": 180,
+      "sun": null,
+      "planets": [
+        {
+          "x": 0.16,
+          "y": 0.2,
+          "r": 0.04,
+          "colors": [
+            "#C7A2FF",
+            "#9C7BE0"
+          ],
+          "ring": "#E2CCFF",
+          "shade": 0.55
+        }
+      ],
+      "ridges": [
+        {
+          "color": "#2D3A5C",
+          "base": 0.68,
+          "amp": 0.08,
+          "freq": 1.2,
+          "phase": 0.8,
+          "pine": 0
+        },
+        {
+          "color": "#1D2A3A",
+          "base": 0.84,
+          "amp": 0.03,
+          "freq": 1.6,
+          "phase": 2.4,
+          "pine": 0
+        }
+      ],
+      "water": null,
+      "mist": [],
+      "ufos": [
+        {
+          "x": 0.62,
+          "y": 0.3,
+          "w": 0.13,
+          "color": "#9AA6B8",
+          "beam": true
+        }
+      ],
+      "aliens": [
+        {
+          "x": 0.58,
+          "y": 0.8,
+          "s": 0.022,
+          "color": "#7CE08A"
+        },
+        {
+          "x": 0.67,
+          "y": 0.81,
+          "s": 0.017,
+          "color": "#8BEA98"
+        },
+        {
+          "x": 0.3,
+          "y": 0.82,
+          "s": 0.014,
+          "color": "#6FD27E"
+        }
+      ]
+    },
+    {
+      "id": "under_ocean",
+      "name": "Under the Ocean",
+      "seed": "#1F8FA8",
+      "sky": [
+        "#1A93AE",
+        "#0A5470",
+        "#03243A"
+      ],
+      "stars": false,
+      "sun": null,
+      "rays": [
+        {
+          "x": 0.22,
+          "w": 0.05,
+          "alpha": 0.2
+        },
+        {
+          "x": 0.4,
+          "w": 0.03,
+          "alpha": 0.14
+        },
+        {
+          "x": 0.62,
+          "w": 0.06,
+          "alpha": 0.18
+        },
+        {
+          "x": 0.82,
+          "w": 0.035,
+          "alpha": 0.12
+        }
+      ],
+      "ridges": [
+        {
+          "color": "#0D4A5A",
+          "base": 0.82,
+          "amp": 0.06,
+          "freq": 1.4,
+          "phase": 1.3,
+          "pine": 0.08
+        },
+        {
+          "color": "#C9B07A",
+          "base": 0.93,
+          "amp": 0.025,
+          "freq": 2.1,
+          "phase": 3.0,
+          "pine": 0
+        }
+      ],
+      "water": null,
+      "mist": [
+        {
+          "y": 0.6,
+          "h": 0.25,
+          "alpha": 0.12,
+          "color": "#7FD6E8"
+        }
+      ],
+      "bubbles": 46,
+      "fish": [
+        {
+          "x": 0.25,
+          "y": 0.4,
+          "s": 0.022,
+          "color": "#FF9F43",
+          "dir": 1
+        },
+        {
+          "x": 0.31,
+          "y": 0.46,
+          "s": 0.014,
+          "color": "#FFC56E",
+          "dir": 1
+        },
+        {
+          "x": 0.7,
+          "y": 0.3,
+          "s": 0.026,
+          "color": "#5EE0D2",
+          "dir": -1
+        },
+        {
+          "x": 0.78,
+          "y": 0.58,
+          "s": 0.018,
+          "color": "#F16FA0",
+          "dir": -1
+        },
+        {
+          "x": 0.52,
+          "y": 0.66,
+          "s": 0.012,
+          "color": "#FFE066",
+          "dir": 1
+        }
+      ]
+    },
+    {
+      "id": "retro_arcade",
+      "name": "Retro Arcade",
+      "seed": "#D94FC4",
+      "sky": [
+        "#0E0022",
+        "#3A0A5E",
+        "#FF4FA3"
+      ],
+      "stars": true,
+      "star_count": 120,
+      "star_band": 0.45,
+      "sun": {
+        "x": 0.5,
+        "y": 0.52,
+        "r": 0.13,
+        "color": "#FFC64A",
+        "glow": 0.55,
+        "stripes": 7,
+        "stripe_color": "#5A0F5E"
+      },
+      "grid": {
+        "horizon": 0.64,
+        "floor": [
+          "#1C0038",
+          "#07000F"
+        ],
+        "color": "#FF4FD8",
+        "alpha": 0.75
+      },
+      "ridges": [],
+      "water": null,
+      "mist": []
+    },
+    {
+      "id": "pixel_quest",
+      "name": "Pixel Quest",
+      "seed": "#4FA3E0",
+      "sky": [
+        "#5DB8F5",
+        "#A8DCFF"
+      ],
+      "stars": false,
+      "pixel": 8,
+      "sun": {
+        "x": 0.86,
+        "y": 0.16,
+        "r": 0.045,
+        "color": "#FFF1A8",
+        "glow": 0.3
+      },
+      "ridges": [
+        {
+          "color": "#8FD27A",
+          "base": 0.7,
+          "amp": 0.09,
+          "freq": 1.1,
+          "phase": 0.6,
+          "pine": 0
+        },
+        {
+          "color": "#5DBB4A",
+          "base": 0.84,
+          "amp": 0,
+          "freq": 1,
+          "phase": 0,
+          "pine": 0
+        },
+        {
+          "color": "#8B5A2B",
+          "base": 0.87,
+          "amp": 0,
+          "freq": 1,
+          "phase": 0,
+          "pine": 0
+        }
+      ],
+      "water": null,
+      "mist": [],
+      "blocks": [
+        {
+          "x": 0.4,
+          "y": 0.52,
+          "w": 0.035,
+          "h": 0.062,
+          "color": "#C0602C"
+        },
+        {
+          "x": 0.435,
+          "y": 0.52,
+          "w": 0.035,
+          "h": 0.062,
+          "color": "#F2B632"
+        },
+        {
+          "x": 0.47,
+          "y": 0.52,
+          "w": 0.035,
+          "h": 0.062,
+          "color": "#C0602C"
+        },
+        {
+          "x": 0.505,
+          "y": 0.52,
+          "w": 0.035,
+          "h": 0.062,
+          "color": "#F2B632"
+        },
+        {
+          "x": 0.72,
+          "y": 0.4,
+          "w": 0.035,
+          "h": 0.062,
+          "color": "#F2B632"
+        },
+        {
+          "x": 0.18,
+          "y": 0.74,
+          "w": 0.05,
+          "h": 0.1,
+          "color": "#3FA34D"
+        }
+      ],
+      "coins": [
+        {
+          "x": 0.44,
+          "y": 0.44,
+          "r": 0.012,
+          "color": "#FFD23F"
+        },
+        {
+          "x": 0.51,
+          "y": 0.44,
+          "r": 0.012,
+          "color": "#FFD23F"
+        },
+        {
+          "x": 0.737,
+          "y": 0.32,
+          "r": 0.012,
+          "color": "#FFD23F"
+        },
+        {
+          "x": 0.6,
+          "y": 0.7,
+          "r": 0.012,
+          "color": "#FFD23F"
+        }
+      ]
+    },
+    {
+      "id": "pixel_sunset",
+      "name": "Pixel Mountains",
+      "seed": "#E07A5F",
+      "sky": [
+        "#2B1B4A",
+        "#B4476A",
+        "#F6A66A"
+      ],
+      "stars": true,
+      "star_count": 60,
+      "star_band": 0.3,
+      "pixel": 10,
+      "sun": {
+        "x": 0.5,
+        "y": 0.6,
+        "r": 0.07,
+        "color": "#FFD39A",
+        "glow": 0.5
+      },
+      "ridges": [
+        {
+          "color": "#7A3B6A",
+          "base": 0.6,
+          "amp": 0.16,
+          "freq": 1.3,
+          "phase": 0.9,
+          "pine": 0
+        },
+        {
+          "color": "#4A2550",
+          "base": 0.74,
+          "amp": 0.1,
+          "freq": 2.0,
+          "phase": 2.7,
+          "pine": 0.05
+        },
+        {
+          "color": "#24132E",
+          "base": 0.88,
+          "amp": 0.05,
+          "freq": 2.8,
+          "phase": 4.4,
+          "pine": 0.1
+        }
+      ],
+      "water": null,
+      "mist": [
+        {
+          "y": 0.66,
+          "h": 0.06,
+          "alpha": 0.3,
+          "color": "#F2A07A"
+        }
+      ]
+    },
+    {
+      "id": "sunrise",
+      "name": "Sunrise",
+      "seed": "#E8936A",
+      "sky": [
+        "#2E3E72",
+        "#9A7AB0",
+        "#F4A27C",
+        "#FFE0A8"
+      ],
+      "stars": true,
+      "star_count": 40,
+      "star_band": 0.25,
+      "sun": {
+        "x": 0.42,
+        "y": 0.66,
+        "r": 0.06,
+        "color": "#FFE7B8",
+        "glow": 0.8
+      },
+      "ridges": [
+        {
+          "color": "#B88AA6",
+          "base": 0.62,
+          "amp": 0.08,
+          "freq": 1.2,
+          "phase": 2.0,
+          "pine": 0
+        },
+        {
+          "color": "#7A5C82",
+          "base": 0.74,
+          "amp": 0.07,
+          "freq": 1.8,
+          "phase": 0.6,
+          "pine": 0.04
+        },
+        {
+          "color": "#3E2F4E",
+          "base": 0.88,
+          "amp": 0.05,
+          "freq": 2.6,
+          "phase": 3.9,
+          "pine": 0.09
+        }
+      ],
+      "water": null,
+      "mist": [
+        {
+          "y": 0.64,
+          "h": 0.1,
+          "alpha": 0.45,
+          "color": "#FFD9C0"
+        },
+        {
+          "y": 0.8,
+          "h": 0.08,
+          "alpha": 0.25,
+          "color": "#F7C6B0"
+        }
+      ]
+    },
+    {
+      "id": "sunset",
+      "name": "Sunset",
+      "seed": "#D9604A",
+      "sky": [
+        "#2A1640",
+        "#8E2F5A",
+        "#E0604A",
+        "#F8B360"
+      ],
+      "stars": false,
+      "sun": {
+        "x": 0.62,
+        "y": 0.6,
+        "r": 0.075,
+        "color": "#FFD07A",
+        "glow": 0.75
+      },
+      "ridges": [
+        {
+          "color": "#6B2A4A",
+          "base": 0.62,
+          "amp": 0.09,
+          "freq": 1.3,
+          "phase": 1.5,
+          "pine": 0
+        },
+        {
+          "color": "#3E1A36",
+          "base": 0.68,
+          "amp": 0.05,
+          "freq": 2.2,
+          "phase": 4.1,
+          "pine": 0.05
+        }
+      ],
+      "water": {
+        "y": 0.69,
+        "top": "#E07850",
+        "bottom": "#2A1640"
+      },
+      "mist": [
+        {
+          "y": 0.66,
+          "h": 0.05,
+          "alpha": 0.35,
+          "color": "#FFB88A"
+        }
+      ]
     }
-  ]
+  ],
+  "_comment_layers": "Optional layers, drawn in this order after the sky (sky may list 2+ colors top to bottom): nebulae (radial glows), stars (star_count, star_band = fraction of height), sun (optional retro stripes), planets (banded discs, craters, shade, ring), meteors, rays (light shafts), grid (retro floor from horizon), then mist/ridges/water as before, then blocks, coins, fish, bubbles (count), ufos, aliens. Sizes r/w/s/len are fractions of the width; x/y fractions of width/height. pixel = block size at 1600px wide: render small, scale up without smoothing."
 }

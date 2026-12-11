@@ -1,3 +1,4 @@
+import ImageIO
 import CryptoKit
 import XCTest
 @testable import PomodoroCore
@@ -83,5 +84,39 @@ final class CoreTests: XCTestCase {
         // Must match the Rust app's theme test output.
         print("dark primary", scheme.primary.hex, "bg", scheme.background.hex)
         print("light primary", M3.scheme(seed: RGB(hex: "#5B9EA0")!, dark: false).primary.hex)
+    }
+
+    /// Every scene renders; with CPOMO_SCENE_DIR set, also writes PNG previews there.
+    func testAllScenesRender() throws {
+        let dir = ProcessInfo.processInfo.environment["CPOMO_SCENE_DIR"]
+        for s in SceneLibrary.scenes {
+            let img = try XCTUnwrap(SceneLibrary.render(s, width: 800, height: 450))
+            XCTAssertEqual(img.width, 800)
+            if let dir {
+                let url = URL(fileURLWithPath: dir).appendingPathComponent(s.id + ".png") as CFURL
+                let dest = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil)!
+                CGImageDestinationAddImage(dest, img, nil); CGImageDestinationFinalize(dest)
+            }
+        }
+    }
+
+    /// Two devices sharing one folder converge. With CPOMO_CLOUD_DIR set, the folder is kept there
+    /// so the Windows test can read the Mac snapshot (interop check).
+    func testCloudFolderSync() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("cpomo-cloud-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        let a = try Store(url: tmp.appendingPathComponent("a.sqlite3")), b = try Store(url: tmp.appendingPathComponent("b.sqlite3"))
+        a.put("courses", "c1", ["name": "Calculus", "color_hex": "#112233"])
+        let root = ProcessInfo.processInfo.environment["CPOMO_CLOUD_DIR"].map { URL(fileURLWithPath: $0) } ?? tmp.appendingPathComponent("cloud")
+        let ca = CloudSync(store: a, platform: "macos", deviceName: { "Mac A" })
+        let cb = CloudSync(store: b, platform: "macos", deviceName: { "Mac B" })
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("College Pomodoro Sync/devices"), withIntermediateDirectories: true)
+        for s in [a, b] { s.setMeta("cloud_provider", "folder"); s.setMeta("cloud_root", root.path) }
+        ca.cycle(force: false); cb.cycle(force: false)
+        XCTAssertEqual(b.get("courses", "c1")?.data["name"] as? String, "Calculus")
+        b.put("courses", "c1", ["name": "Calculus II", "color_hex": "#112233"])
+        cb.cycle(force: false); ca.cycle(force: false)
+        XCTAssertEqual(a.get("courses", "c1")?.data["name"] as? String, "Calculus II")
+        XCTAssertEqual(ca.devices.count, 2)
     }
 }

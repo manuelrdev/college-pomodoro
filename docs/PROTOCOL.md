@@ -117,3 +117,35 @@ cursor for the peer to `upto`.
 
 Apps sync on launch, on "Sync Now", every 30 s while a paired peer is reachable,
 and ~2 s after local edits.
+
+## 5. Cloud folder sync (works on any network)
+
+Besides Wi‑Fi, both apps can sync through a folder that a cloud service keeps in step
+between computers: **iCloud Drive** (iCloud for Windows on the PC) or **Google Drive**
+(Google Drive for desktop), or any folder the user picks. The service moves files; the
+apps never talk to it directly, need no account of their own and store no tokens.
+
+```
+<root>/College Pomodoro Sync/devices/<device_id>.json
+```
+
+Each device writes **only its own file** (written to `.<device_id>.tmp`, then renamed),
+so the cloud service never sees two writers on one file and makes no conflict copies:
+
+```json
+{"format": 1, "app": "College Pomodoro", "device_id": "...", "device_name": "...",
+ "platform": "macos" | "windows", "updated_at": <ms>, "rows": [ <every row, as in §4> ]}
+```
+
+`rows` is the device's whole `records` table (soft-deleted rows included, so deletions
+spread). Every ~15 s, ~2 s after local edits and on "Sync Now", a device reads each other
+device's file whose `updated_at` it has not merged yet (`meta` key `cloud_seen_<id>`),
+applies its rows with the Last-Write-Wins rule of §1, then rewrites its own file if its
+`seq` moved since the last write (`meta` key `cloud_written_seq`). The device list in
+Profile & Sync comes from these files. Device-local `meta` keys: `cloud_provider`
+(`none`|`icloud`|`gdrive`|`folder`) and `cloud_root` (the folder that contains
+`College Pomodoro Sync`). Files are plain JSON inside the user's own cloud storage.
+
+Default roots: macOS `~/Library/Mobile Documents/com~apple~CloudDocs` (iCloud Drive) and
+`~/Library/CloudStorage/GoogleDrive-<account>/My Drive`; Windows `%USERPROFILE%\iCloudDrive`
+and `<drive>:\My Drive` (Google Drive for desktop). Otherwise the user picks the folder.

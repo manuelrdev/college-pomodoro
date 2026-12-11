@@ -71,8 +71,18 @@ export component IconButton inherits Rectangle {
 
 export component Card inherits Rectangle {
     in property <color> fill: Theme.md.surface;
-    background: fill;
-    border-radius: Theme.r-card;
+    // Floating Panels: a floating frosted card (navy glass on dark themes, light glass on light).
+    // Slint has no backdrop blur, so the tint is a little denser than on the Mac.
+    in property <bool> glass;
+    background: glass ? (Theme.md.dark ? #121826b8 : #ffffffa6) : fill;
+    border-radius: glass ? 15px : Theme.r-card;
+    border-width: glass ? 1px : 0;
+    border-color: Theme.md.dark ? #ffffff1f : #00000017;
+    drop-shadow-blur: glass ? 24px : 0;
+    drop-shadow-offset-y: glass ? 8px : 0;
+    drop-shadow-color: #0000005a;
+    if glass: Rectangle { x: 12px; y: 1px; width: parent.width - 24px; height: 1px;
+        background: @linear-gradient(90deg, #ffffff00 0%, #ffffff14 20%, #ffffff14 80%, #ffffff00 100%); }
 }
 
 export component Chip inherits Rectangle {
@@ -199,5 +209,66 @@ export component Dialog inherits Rectangle {
             }
             @children
         }
+    }
+}
+
+/// Small frosted pill used on the Profile & Sync sheet.
+export component GlassPill inherits Rectangle {
+    in property <string> text;
+    in property <color> tint: #ffffff;
+    in property <image> icon;
+    in property <bool> has-icon;
+    callback clicked();
+    height: 28px;
+    min-width: t.preferred-width + (has-icon ? 46px : 26px);
+    max-width: self.min-width;
+    horizontal-stretch: 0;
+    border-radius: 14px;
+    background: tint.with-alpha(ta.pressed ? 0.18 : ta.has-hover ? 0.12 : 0.08);
+    border-width: 1px; border-color: tint.with-alpha(0.2);
+    if has-icon: Image { x: 12px; width: 14px; height: 14px; source: root.icon; colorize: root.tint; }
+    t := Text { x: has-icon ? 32px : (parent.width - self.width) / 2; text: root.text; color: root.tint; font-size: 12px; font-weight: 500; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/// iCloud Drive / Google Drive choice on the Profile & Sync sheet.
+export component ProviderCard inherits Rectangle {
+    in property <image> glyph;
+    in property <bool> drive;
+    in property <color> glyph-color;
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> detail;
+    in property <bool> active;
+    callback connect();
+    callback disconnect();
+    border-radius: 14px;
+    background: active ? #ffffff14 : (hv.has-hover ? #ffffff0f : #ffffff0a);
+    border-width: active ? 1.5px : 1px;
+    border-color: active ? #b9a6f2d9 : #ffffff1f;
+    drop-shadow-blur: active ? 12px : 0;
+    drop-shadow-color: #b9a6f259;
+    hv := TouchArea { }
+    VerticalLayout { padding: 12px; spacing: 10px;
+        HorizontalLayout { spacing: 10px;
+            Rectangle { width: 34px; height: 34px; border-radius: 9px; background: #ffffff12;
+                if !drive: Image { width: 20px; height: 20px; source: root.glyph; colorize: root.glyph-color; }
+                if drive: Path { width: 22px; height: 20px; viewbox-width: 22; viewbox-height: 20; stroke-width: 3px; stroke: #21a654;
+                    MoveTo { x: 11; y: 2; } LineTo { x: 2; y: 17; } }
+                if drive: Path { width: 22px; height: 20px; viewbox-width: 22; viewbox-height: 20; stroke-width: 3px; stroke: #4285f4;
+                    MoveTo { x: 2; y: 17; } LineTo { x: 20; y: 17; } }
+                if drive: Path { width: 22px; height: 20px; viewbox-width: 22; viewbox-height: 20; stroke-width: 3px; stroke: #f9bd05;
+                    MoveTo { x: 20; y: 17; } LineTo { x: 11; y: 2; } } }
+            VerticalLayout { alignment: center; spacing: 2px;
+                Text { text: root.title; font-size: 14px; font-weight: 600; color: #ffffff; }
+                Text { text: active ? root.detail : root.subtitle; font-size: 11px; color: #ffffff8c; overflow: elide; } } }
+        HorizontalLayout { spacing: 8px;
+            if active: Rectangle { width: 92px; height: 22px; border-radius: 11px; background: #4caf5029;
+                Text { text: "✓ Connected"; font-size: 11px; font-weight: 600; color: #73e68c; } }
+            Rectangle { horizontal-stretch: 1; }
+            if active: GlassPill { text: "Disconnect"; clicked => { root.disconnect(); } }
+            if !active: Rectangle { width: 84px; height: 28px; border-radius: 14px; background: #b9a6f2;
+                Text { text: "Connect"; font-size: 12px; font-weight: 600; color: #1c1526; }
+                TouchArea { mouse-cursor: pointer; clicked => { root.connect(); } } } }
     }
 }

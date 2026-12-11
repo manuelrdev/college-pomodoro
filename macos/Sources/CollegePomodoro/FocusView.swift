@@ -21,8 +21,10 @@ struct FocusCanvas: View {
 
     var body: some View {
         ZStack {
-            LinearGradient(colors: [.black.opacity(0.15), .clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
-                .allowsHitTesting(false)
+            if !model.settings.floatingSidebar {
+                LinearGradient(colors: [.black.opacity(0.15), .clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+                    .allowsHitTesting(false)
+            }
 
             VStack(spacing: 0) {
                 topPill.padding(.top, titleRowHeight + 6)
@@ -184,14 +186,14 @@ struct StatusPanel: View {
         let seconds = today.reduce(0) { $0 + $1.durationSeconds }
         ScrollView {
             VStack(spacing: 12) {
-                Card(fill: md.surface) {
+                PanelCard {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Focus Time of Today").font(.system(size: 13, weight: .medium)).foregroundStyle(md.onSurfaceVariant)
                         Text(Fmt.minutes(seconds / 60)).font(.system(size: 40, weight: .semibold)).monospacedDigit().foregroundStyle(md.primary)
                         Text("\(today.count) session\(today.count == 1 ? "" : "s") completed").font(.system(size: 12)).foregroundStyle(md.onSurfaceVariant)
                     }
                 }
-                Card(fill: md.surface) {
+                PanelCard {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Today").font(.system(size: 13, weight: .medium)).foregroundStyle(md.onSurfaceVariant)
                         let queue = model.lib.list("today")
@@ -210,13 +212,36 @@ struct StatusPanel: View {
                         }
                     }
                 }
-                Card(fill: md.surface) { Timeline(sessions: today) }
-                if model.settings.enableFocusRanking { Card(fill: md.surface) { Ranking() } }
-                if model.settings.enableForest { Card(fill: md.surface) { Forest(count: today.count) } }
+                PanelCard { Timeline(sessions: today) }
+                if model.settings.enableFocusRanking { PanelCard { Ranking() } }
+                if model.settings.enableForest { PanelCard { Forest(count: today.count) } }
             }
             .padding(16).padding(.top, titleRowHeight - 10)
         }
-        .sideGlass(md, edge: .leading)
+        .modifier(StatusColumn(md: md, floating: model.settings.floatingSidebar))
+    }
+}
+
+/// Docked: the classic tinted column with a divider. Floating Panels: no column at all, the cards float.
+struct StatusColumn: ViewModifier {
+    let md: Palette
+    let floating: Bool
+    func body(content: Content) -> some View {
+        if floating { content } else { content.sideGlass(md, edge: .leading) }
+    }
+}
+
+/// A status-panel card: a plain surface card when docked, its own frosted-glass card when floating.
+struct PanelCard<Content: View>: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.md) var md
+    @ViewBuilder var content: Content
+    var body: some View {
+        if model.settings.floatingSidebar {
+            content.padding(16).frame(maxWidth: .infinity, alignment: .leading).floatingCardGlass(md)
+        } else {
+            Card(fill: md.surface) { content }
+        }
     }
 }
 

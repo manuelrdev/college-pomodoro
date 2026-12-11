@@ -19,6 +19,11 @@ struct RootView: View {
                     if model.settings.floatingSidebar && model.selection != "focus" {
                         model.colors.background.opacity(0.55).ignoresSafeArea().allowsHitTesting(false).transition(.opacity)
                     }
+                    // Focus screen with Floating Panels: the timer's soft shading spans the whole window (no seam).
+                    if model.settings.floatingSidebar && model.selection == "focus" {
+                        LinearGradient(colors: [.black.opacity(0.15), .clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom)
+                            .ignoresSafeArea().allowsHitTesting(false).transition(.opacity)
+                    }
                     HStack(spacing: 0) {
                         let floating = model.settings.floatingSidebar
                         VStack(spacing: 0) {
@@ -123,8 +128,9 @@ extension View {
             .clipShape(shape)
             .background {
                 ZStack {
-                    Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
-                    Color(red: 18 / 255, green: 24 / 255, blue: 38 / 255).opacity(0.68)
+                    // Dark themes: midnight-navy glass. Light theme: light frosted glass so dark text stays readable.
+                    Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, md.dark ? .dark : .light)
+                    if md.dark { Color(red: 18 / 255, green: 24 / 255, blue: 38 / 255).opacity(0.68) } else { Color.white.opacity(0.55) }
                 }
                 .clipShape(shape)
                 .shadow(color: .black.opacity(0.45), radius: 16, x: 0, y: 12)
@@ -132,11 +138,34 @@ extension View {
             }
             .overlay {
                 ZStack {
-                    shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                    shape.strokeBorder(md.dark ? Color.white.opacity(0.14) : Color.black.opacity(0.10), lineWidth: 1)
                     // inner top highlight (like inset 0 1px 0 rgba(255,255,255,.08))
                     shape.inset(by: 1).stroke(
                         LinearGradient(colors: [Color.white.opacity(0.08), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.04)),
                         lineWidth: 1)
+                }
+                .allowsHitTesting(false)
+            }
+    }
+
+    /// Floating Panels widget card: frosted dark glass (~58%), 15pt corners, 1px contour, top highlight, soft shadow.
+    func floatingCardGlass(_ md: Palette) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+        return self
+            .background {
+                ZStack {
+                    Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, md.dark ? .dark : .light)
+                    if md.dark { Color(red: 18 / 255, green: 24 / 255, blue: 38 / 255).opacity(0.58) } else { Color.white.opacity(0.50) }
+                }
+                .clipShape(shape)
+                .shadow(color: .black.opacity(0.35), radius: 12, x: 0, y: 8)
+                .allowsHitTesting(false)
+            }
+            .overlay {
+                ZStack {
+                    shape.strokeBorder(md.dark ? Color.white.opacity(0.12) : Color.black.opacity(0.09), lineWidth: 1)
+                    shape.inset(by: 1).stroke(
+                        LinearGradient(colors: [Color.white.opacity(0.08), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.06)), lineWidth: 1)
                 }
                 .allowsHitTesting(false)
             }
