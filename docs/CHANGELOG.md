@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.1
+- Focus screen: the status panel stays against the right edge of the window with Floating Panels on (it drifted to the middle on large windows), and it now grows and shrinks with the window.
+
 ## 1.6.0
 - Floating Panels (Settings → Appearance → Layout): one continuous background behind the whole window, a floating frosted-glass sidebar and, on the Focus screen, every status card ("Focus Time of Today", "Today", records, ranking, forest) as its own floating glass card. Off brings back the classic docked sidebars with dividers.
 - 12 new timer backgrounds: Deep Space, The Sun, Full Moon, Jupiter, Meteor Shower, Alien Visit, Under the Ocean, Retro Arcade, Pixel Quest, Pixel Mountains, Sunrise and Sunset.
