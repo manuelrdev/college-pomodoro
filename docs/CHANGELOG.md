@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1
+- Windows: the Course, Import and Folder buttons now share the sidebar width evenly, so Folder no longer spills onto the page.
+- Windows: with the floating sidebar, your name and photo now sit inside the panel.
+- Mac: with the floating sidebar, the panel starts below the close, minimize and zoom buttons so they no longer cover it.
+- Mac: double-clicking the top of the window now makes it fill the screen (and back to its previous size on the next double-click) instead of entering full-screen mode.
+
 ## 1.5.0
 - Windows installer: download CollegePomodoro-Setup-x64.exe from the downloads page. It installs for your account (no admin password), adds College Pomodoro to the Start menu, can add a desktop shortcut, and appears in Settings → Apps for uninstalling. Your study data is kept. Check update keeps working inside the installed app.
 - Floating sidebar: turn it on in Settings → Appearance → Sidebar. The sidebar becomes a separate rounded glass panel with a darker tint, a soft blur (Mac), a thin edge and a shadow. Turn it off to keep the edge-to-edge sidebar.
