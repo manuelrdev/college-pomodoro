@@ -1235,19 +1235,29 @@ impl App {
         ui.set_swatches(model(sw));
         // Scene gallery (only rendered when the Appearance tab is open; thumbnails are cached).
         if ui.get_show_settings() && ui.get_settings_tab() == 4 {
-            let mut thumbs: Vec<SceneThumb> = vec![];
             let bg = self.background_id();
-            for sc in scenes::scenes() {
-                let img = self.image(&sc.id, 280, 160);
-                thumbs.push(SceneThumb { id: ss(&sc.id), name: ss(&sc.name), img, selected: bg == sc.id, custom: false });
+            let mut rows: Vec<SceneRow> = vec![];
+            let all = scenes::scenes();
+            let cats = scenes::categories();
+            // Built-in scenes grouped by category (heading row, then rows of four), then your own backgrounds.
+            for cat in &cats {
+                let mut thumbs: Vec<SceneThumb> = vec![];
+                for sc in all.iter().filter(|s| s.category.as_deref().unwrap_or(&cats[0]) == cat) {
+                    let img = self.image(&sc.id, 280, 160);
+                    thumbs.push(SceneThumb { id: ss(&sc.id), name: ss(&sc.name), img, selected: bg == sc.id, custom: false });
+                }
+                rows.push(SceneRow { title: ss(cat), items: model(vec![]) });
+                rows.extend(thumbs.chunks(4).map(|c| SceneRow { title: ss(""), items: model(c.to_vec()) }));
             }
+            let mut thumbs: Vec<SceneThumb> = vec![];
             let customs: Vec<(String,)> = self.custom.iter().map(|c| (c.id.clone(),)).collect();
             for (id,) in customs {
                 let img = self.image(&id, 280, 160);
                 thumbs.push(SceneThumb { id: ss(&id), name: ss("Custom"), img, selected: bg == id, custom: true });
             }
             thumbs.push(SceneThumb { id: ss("__add"), name: ss(""), img: Image::default(), selected: false, custom: false });
-            let rows: Vec<SceneRow> = thumbs.chunks(4).map(|c| SceneRow { items: model(c.to_vec()) }).collect();
+            rows.push(SceneRow { title: ss("Your Backgrounds"), items: model(vec![]) });
+            rows.extend(thumbs.chunks(4).map(|c| SceneRow { title: ss(""), items: model(c.to_vec()) }));
             ui.set_scene_rows(model(rows));
         }
         // Sync

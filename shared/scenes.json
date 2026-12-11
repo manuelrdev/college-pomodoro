@@ -1,1348 +1,9519 @@
 {
-  "_comment": "Procedural focus backgrounds drawn identically by both apps. Coordinates are 0..1 of the canvas. Ridge y(x) = base - amp*(0.55*sin(2pi*freq*x + phase) + 0.30*sin(2pi*freq*2.7*x + 1.7*phase) + 0.15*sin(2pi*freq*6.3*x + 2.3*phase)). Pine i at x = i*0.012 has height pine*(0.6 + 0.4*hash(i, phase)), hash(i,p) = fract(sin(i*12.9898 + p*78.233)*43758.5453).",
-  "presets": [
+ "_comment": "Procedural focus backgrounds drawn identically by both apps. Coordinates are 0..1 of the canvas. Ridge y(x) = base - amp*(0.55*sin(2pi*freq*x + phase) + 0.30*sin(2pi*freq*2.7*x + 1.7*phase) + 0.15*sin(2pi*freq*6.3*x + 2.3*phase)). Pine i at x = i*0.012 has height pine*(0.6 + 0.4*hash(i, phase)), hash(i,p) = fract(sin(i*12.9898 + p*78.233)*43758.5453).",
+ "presets": [
+  {
+   "id": "misty_teal",
+   "name": "Misty Teal",
+   "seed": "#5B9EA0"
+  },
+  {
+   "id": "warm_coral",
+   "name": "Warm Coral",
+   "seed": "#E07A5F"
+  },
+  {
+   "id": "soft_lavender",
+   "name": "Soft Lavender",
+   "seed": "#9C89D9"
+  },
+  {
+   "id": "sage_forest",
+   "name": "Sage Forest",
+   "seed": "#7FA27A"
+  },
+  {
+   "id": "midnight_slate",
+   "name": "Midnight Slate",
+   "seed": "#5A6B8C"
+  }
+ ],
+ "scenes": [
+  {
+   "id": "misty_lake",
+   "name": "Misty Lake",
+   "seed": "#6E98A3",
+   "sky": [
+    "#9FBCC7",
+    "#DDE7E7"
+   ],
+   "stars": false,
+   "sun": {
+    "x": 0.72,
+    "y": 0.3,
+    "r": 0.045,
+    "color": "#F4F1E6",
+    "glow": 0.35
+   },
+   "ridges": [
     {
-      "id": "misty_teal",
-      "name": "Misty Teal",
-      "seed": "#5B9EA0"
+     "color": "#9DB4BC",
+     "base": 0.52,
+     "amp": 0.1,
+     "freq": 1.3,
+     "phase": 0.4,
+     "pine": 0
     },
     {
-      "id": "warm_coral",
-      "name": "Warm Coral",
-      "seed": "#E07A5F"
+     "color": "#7E99A3",
+     "base": 0.58,
+     "amp": 0.07,
+     "freq": 1.9,
+     "phase": 2.1,
+     "pine": 0
     },
     {
-      "id": "soft_lavender",
-      "name": "Soft Lavender",
-      "seed": "#9C89D9"
-    },
-    {
-      "id": "sage_forest",
-      "name": "Sage Forest",
-      "seed": "#7FA27A"
-    },
-    {
-      "id": "midnight_slate",
-      "name": "Midnight Slate",
-      "seed": "#5A6B8C"
+     "color": "#5D7A85",
+     "base": 0.63,
+     "amp": 0.05,
+     "freq": 2.6,
+     "phase": 4.0,
+     "pine": 0.035
     }
-  ],
-  "scenes": [
+   ],
+   "water": {
+    "y": 0.64,
+    "top": "#A8C2C9",
+    "bottom": "#6F8F99"
+   },
+   "mist": [
     {
-      "id": "misty_lake",
-      "name": "Misty Lake",
-      "seed": "#6E98A3",
-      "sky": [
-        "#9FBCC7",
-        "#DDE7E7"
-      ],
-      "stars": false,
-      "sun": {
-        "x": 0.72,
-        "y": 0.3,
-        "r": 0.045,
-        "color": "#F4F1E6",
-        "glow": 0.35
-      },
-      "ridges": [
-        {
-          "color": "#9DB4BC",
-          "base": 0.52,
-          "amp": 0.1,
-          "freq": 1.3,
-          "phase": 0.4,
-          "pine": 0
-        },
-        {
-          "color": "#7E99A3",
-          "base": 0.58,
-          "amp": 0.07,
-          "freq": 1.9,
-          "phase": 2.1,
-          "pine": 0
-        },
-        {
-          "color": "#5D7A85",
-          "base": 0.63,
-          "amp": 0.05,
-          "freq": 2.6,
-          "phase": 4.0,
-          "pine": 0.035
-        }
-      ],
-      "water": {
-        "y": 0.64,
-        "top": "#A8C2C9",
-        "bottom": "#6F8F99"
-      },
-      "mist": [
-        {
-          "y": 0.55,
-          "h": 0.12,
-          "alpha": 0.55,
-          "color": "#E6EEEE"
-        },
-        {
-          "y": 0.7,
-          "h": 0.1,
-          "alpha": 0.25,
-          "color": "#E6EEEE"
-        }
-      ]
+     "y": 0.55,
+     "h": 0.12,
+     "alpha": 0.55,
+     "color": "#E6EEEE"
     },
     {
-      "id": "morning_pines",
-      "name": "Morning Pines",
-      "seed": "#5E8B6B",
-      "sky": [
-        "#F2C9A0",
-        "#FDF1E2"
-      ],
-      "stars": false,
-      "sun": {
-        "x": 0.3,
-        "y": 0.34,
-        "r": 0.06,
-        "color": "#FFE7C2",
-        "glow": 0.5
-      },
-      "ridges": [
-        {
-          "color": "#B9C9B0",
-          "base": 0.55,
-          "amp": 0.09,
-          "freq": 1.1,
-          "phase": 1.2,
-          "pine": 0
-        },
-        {
-          "color": "#7FA088",
-          "base": 0.66,
-          "amp": 0.08,
-          "freq": 1.7,
-          "phase": 3.3,
-          "pine": 0.05
-        },
-        {
-          "color": "#456B55",
-          "base": 0.8,
-          "amp": 0.06,
-          "freq": 2.3,
-          "phase": 5.1,
-          "pine": 0.09
-        },
-        {
-          "color": "#2B4A3B",
-          "base": 0.93,
-          "amp": 0.04,
-          "freq": 3.1,
-          "phase": 0.7,
-          "pine": 0.14
-        }
-      ],
-      "water": null,
-      "mist": [
-        {
-          "y": 0.62,
-          "h": 0.1,
-          "alpha": 0.45,
-          "color": "#FBEBDD"
-        }
-      ]
-    },
-    {
-      "id": "alpine_dusk",
-      "name": "Alpine Dusk",
-      "seed": "#8E6BA8",
-      "sky": [
-        "#2D2A4A",
-        "#E59A7A"
-      ],
-      "stars": true,
-      "sun": {
-        "x": 0.55,
-        "y": 0.58,
-        "r": 0.05,
-        "color": "#FFC9A3",
-        "glow": 0.6
-      },
-      "ridges": [
-        {
-          "color": "#7A5F8C",
-          "base": 0.56,
-          "amp": 0.2,
-          "freq": 1.4,
-          "phase": 0.9,
-          "pine": 0
-        },
-        {
-          "color": "#55406B",
-          "base": 0.68,
-          "amp": 0.13,
-          "freq": 2.0,
-          "phase": 2.7,
-          "pine": 0
-        },
-        {
-          "color": "#33264A",
-          "base": 0.84,
-          "amp": 0.08,
-          "freq": 2.8,
-          "phase": 4.4,
-          "pine": 0.07
-        }
-      ],
-      "water": null,
-      "mist": [
-        {
-          "y": 0.66,
-          "h": 0.08,
-          "alpha": 0.25,
-          "color": "#E8A892"
-        }
-      ]
-    },
-    {
-      "id": "foggy_valley",
-      "name": "Foggy Valley",
-      "seed": "#7D8C88",
-      "sky": [
-        "#C4CACF",
-        "#E8EAEB"
-      ],
-      "stars": false,
-      "sun": null,
-      "ridges": [
-        {
-          "color": "#B4BDBB",
-          "base": 0.5,
-          "amp": 0.12,
-          "freq": 1.2,
-          "phase": 2.2,
-          "pine": 0.03
-        },
-        {
-          "color": "#96A39F",
-          "base": 0.62,
-          "amp": 0.1,
-          "freq": 1.6,
-          "phase": 0.3,
-          "pine": 0.045
-        },
-        {
-          "color": "#71817C",
-          "base": 0.75,
-          "amp": 0.08,
-          "freq": 2.2,
-          "phase": 3.8,
-          "pine": 0.06
-        },
-        {
-          "color": "#4D5C58",
-          "base": 0.9,
-          "amp": 0.06,
-          "freq": 2.9,
-          "phase": 1.6,
-          "pine": 0.1
-        }
-      ],
-      "water": null,
-      "mist": [
-        {
-          "y": 0.52,
-          "h": 0.14,
-          "alpha": 0.7,
-          "color": "#ECEEEF"
-        },
-        {
-          "y": 0.68,
-          "h": 0.12,
-          "alpha": 0.6,
-          "color": "#ECEEEF"
-        },
-        {
-          "y": 0.82,
-          "h": 0.1,
-          "alpha": 0.45,
-          "color": "#ECEEEF"
-        }
-      ]
-    },
-    {
-      "id": "quiet_river",
-      "name": "Quiet River",
-      "seed": "#4F8FA6",
-      "sky": [
-        "#B7D3E6",
-        "#EAF3F7"
-      ],
-      "stars": false,
-      "sun": {
-        "x": 0.82,
-        "y": 0.22,
-        "r": 0.04,
-        "color": "#FFFFFF",
-        "glow": 0.3
-      },
-      "ridges": [
-        {
-          "color": "#A7C4CB",
-          "base": 0.5,
-          "amp": 0.08,
-          "freq": 1.5,
-          "phase": 3.1,
-          "pine": 0
-        },
-        {
-          "color": "#6E9C93",
-          "base": 0.6,
-          "amp": 0.07,
-          "freq": 2.1,
-          "phase": 1.1,
-          "pine": 0.05
-        },
-        {
-          "color": "#3F6F66",
-          "base": 0.68,
-          "amp": 0.04,
-          "freq": 2.9,
-          "phase": 5.5,
-          "pine": 0.08
-        }
-      ],
-      "water": {
-        "y": 0.69,
-        "top": "#9FC5D3",
-        "bottom": "#3E7488"
-      },
-      "mist": [
-        {
-          "y": 0.6,
-          "h": 0.08,
-          "alpha": 0.35,
-          "color": "#F2F7F9"
-        }
-      ]
-    },
-    {
-      "id": "autumn_ridge",
-      "name": "Autumn Ridge",
-      "seed": "#C0703F",
-      "sky": [
-        "#F0AE85",
-        "#F9E1C8"
-      ],
-      "stars": false,
-      "sun": {
-        "x": 0.64,
-        "y": 0.4,
-        "r": 0.055,
-        "color": "#FFE0B8",
-        "glow": 0.5
-      },
-      "ridges": [
-        {
-          "color": "#D9A07C",
-          "base": 0.55,
-          "amp": 0.1,
-          "freq": 1.2,
-          "phase": 0.2,
-          "pine": 0
-        },
-        {
-          "color": "#B66F45",
-          "base": 0.68,
-          "amp": 0.09,
-          "freq": 1.8,
-          "phase": 2.4,
-          "pine": 0.05
-        },
-        {
-          "color": "#7E4325",
-          "base": 0.82,
-          "amp": 0.06,
-          "freq": 2.5,
-          "phase": 4.9,
-          "pine": 0.09
-        },
-        {
-          "color": "#4A2817",
-          "base": 0.95,
-          "amp": 0.04,
-          "freq": 3.3,
-          "phase": 1.3,
-          "pine": 0.13
-        }
-      ],
-      "water": null,
-      "mist": [
-        {
-          "y": 0.64,
-          "h": 0.08,
-          "alpha": 0.35,
-          "color": "#FBE3CC"
-        }
-      ]
-    },
-    {
-      "id": "northern_night",
-      "name": "Northern Night",
-      "seed": "#3E6FB0",
-      "sky": [
-        "#0C1530",
-        "#2A4A75"
-      ],
-      "stars": true,
-      "sun": {
-        "x": 0.25,
-        "y": 0.22,
-        "r": 0.035,
-        "color": "#EEF2FF",
-        "glow": 0.35
-      },
-      "ridges": [
-        {
-          "color": "#2B4366",
-          "base": 0.6,
-          "amp": 0.14,
-          "freq": 1.3,
-          "phase": 1.9,
-          "pine": 0
-        },
-        {
-          "color": "#1B2D4A",
-          "base": 0.74,
-          "amp": 0.1,
-          "freq": 1.9,
-          "phase": 3.6,
-          "pine": 0.06
-        },
-        {
-          "color": "#0E1A2E",
-          "base": 0.9,
-          "amp": 0.06,
-          "freq": 2.7,
-          "phase": 0.5,
-          "pine": 0.11
-        }
-      ],
-      "water": null,
-      "mist": [
-        {
-          "y": 0.7,
-          "h": 0.08,
-          "alpha": 0.2,
-          "color": "#6E8DB8"
-        }
-      ]
-    },
-    {
-      "id": "desert_dawn",
-      "name": "Desert Dawn",
-      "seed": "#D08C5A",
-      "sky": [
-        "#F5BE97",
-        "#FDE9D2"
-      ],
-      "stars": false,
-      "sun": {
-        "x": 0.5,
-        "y": 0.5,
-        "r": 0.07,
-        "color": "#FFF0D6",
-        "glow": 0.55
-      },
-      "ridges": [
-        {
-          "color": "#E6B98F",
-          "base": 0.62,
-          "amp": 0.06,
-          "freq": 0.9,
-          "phase": 2.6,
-          "pine": 0
-        },
-        {
-          "color": "#C98E62",
-          "base": 0.74,
-          "amp": 0.05,
-          "freq": 1.3,
-          "phase": 0.8,
-          "pine": 0
-        },
-        {
-          "color": "#9A6340",
-          "base": 0.88,
-          "amp": 0.04,
-          "freq": 1.8,
-          "phase": 4.2,
-          "pine": 0
-        }
-      ],
-      "water": null,
-      "mist": [
-        {
-          "y": 0.66,
-          "h": 0.06,
-          "alpha": 0.3,
-          "color": "#FFF1E0"
-        }
-      ]
-    },
-    {
-      "id": "deep_space",
-      "name": "Deep Space",
-      "seed": "#6A5ACD",
-      "sky": [
-        "#04050E",
-        "#0C1030",
-        "#1A1040"
-      ],
-      "stars": true,
-      "star_count": 360,
-      "star_band": 1.0,
-      "sun": null,
-      "nebulae": [
-        {
-          "x": 0.3,
-          "y": 0.35,
-          "r": 0.35,
-          "alpha": 0.35,
-          "color": "#7B3FBF"
-        },
-        {
-          "x": 0.72,
-          "y": 0.62,
-          "r": 0.3,
-          "alpha": 0.3,
-          "color": "#2E6BD6"
-        },
-        {
-          "x": 0.55,
-          "y": 0.2,
-          "r": 0.18,
-          "alpha": 0.22,
-          "color": "#D94FA0"
-        }
-      ],
-      "planets": [
-        {
-          "x": 0.82,
-          "y": 0.24,
-          "r": 0.035,
-          "colors": [
-            "#7FB7E6",
-            "#5A8FD0",
-            "#9AD0F0"
-          ],
-          "shade": 0.6
-        }
-      ],
-      "ridges": [],
-      "water": null,
-      "mist": []
-    },
-    {
-      "id": "the_sun",
-      "name": "The Sun",
-      "seed": "#E8873A",
-      "sky": [
-        "#14060A",
-        "#2A0C0A",
-        "#0B0406"
-      ],
-      "stars": true,
-      "star_count": 220,
-      "star_band": 1.0,
-      "sun": {
-        "x": 0.62,
-        "y": 0.48,
-        "r": 0.12,
-        "color": "#FFB04A",
-        "glow": 0.5
-      },
-      "nebulae": [
-        {
-          "x": 0.62,
-          "y": 0.48,
-          "r": 0.32,
-          "alpha": 0.3,
-          "color": "#FF6A1F"
-        },
-        {
-          "x": 0.62,
-          "y": 0.48,
-          "r": 0.17,
-          "alpha": 0.55,
-          "color": "#FFD27A"
-        }
-      ],
-      "planets": [
-        {
-          "x": 0.18,
-          "y": 0.7,
-          "r": 0.025,
-          "colors": [
-            "#8A7A6A",
-            "#6E6156"
-          ],
-          "shade": 0.75
-        }
-      ],
-      "ridges": [],
-      "water": null,
-      "mist": []
-    },
-    {
-      "id": "full_moon",
-      "name": "Full Moon",
-      "seed": "#5C6F9E",
-      "sky": [
-        "#060A1A",
-        "#15224A",
-        "#2A3B68"
-      ],
-      "stars": true,
-      "star_count": 200,
-      "sun": null,
-      "planets": [
-        {
-          "x": 0.7,
-          "y": 0.28,
-          "r": 0.085,
-          "colors": [
-            "#ECE8DC",
-            "#E2DDCF",
-            "#EFEBE0"
-          ],
-          "shade": 0.32,
-          "craters": [
-            {
-              "dx": -0.35,
-              "dy": -0.25,
-              "r": 0.22
-            },
-            {
-              "dx": 0.3,
-              "dy": 0.1,
-              "r": 0.16
-            },
-            {
-              "dx": -0.05,
-              "dy": 0.45,
-              "r": 0.12
-            },
-            {
-              "dx": 0.4,
-              "dy": -0.45,
-              "r": 0.09
-            },
-            {
-              "dx": -0.5,
-              "dy": 0.3,
-              "r": 0.1
-            }
-          ]
-        }
-      ],
-      "nebulae": [
-        {
-          "x": 0.7,
-          "y": 0.28,
-          "r": 0.3,
-          "alpha": 0.18,
-          "color": "#DDE6FF"
-        }
-      ],
-      "ridges": [
-        {
-          "color": "#22325A",
-          "base": 0.66,
-          "amp": 0.1,
-          "freq": 1.3,
-          "phase": 1.1,
-          "pine": 0
-        },
-        {
-          "color": "#172443",
-          "base": 0.78,
-          "amp": 0.07,
-          "freq": 1.9,
-          "phase": 3.2,
-          "pine": 0.06
-        },
-        {
-          "color": "#0C1428",
-          "base": 0.9,
-          "amp": 0.04,
-          "freq": 2.7,
-          "phase": 0.4,
-          "pine": 0.1
-        }
-      ],
-      "water": {
-        "y": 0.8,
-        "top": "#2A3B68",
-        "bottom": "#0C1428"
-      },
-      "mist": [
-        {
-          "y": 0.72,
-          "h": 0.08,
-          "alpha": 0.18,
-          "color": "#8FA4D6"
-        }
-      ]
-    },
-    {
-      "id": "jupiter",
-      "name": "Jupiter",
-      "seed": "#C98E5A",
-      "sky": [
-        "#05060C",
-        "#0E0F1E",
-        "#1C1626"
-      ],
-      "stars": true,
-      "star_count": 260,
-      "star_band": 1.0,
-      "sun": null,
-      "planets": [
-        {
-          "x": 0.66,
-          "y": 0.56,
-          "r": 0.24,
-          "colors": [
-            "#EAD7B6",
-            "#C98E5A",
-            "#F2E4CA",
-            "#A9683D",
-            "#DDBA90",
-            "#F0DDBF"
-          ],
-          "shade": 0.7,
-          "craters": [
-            {
-              "dx": 0.25,
-              "dy": 0.32,
-              "r": 0.13
-            }
-          ]
-        },
-        {
-          "x": 0.2,
-          "y": 0.26,
-          "r": 0.03,
-          "colors": [
-            "#D9C08A",
-            "#C7A86C"
-          ],
-          "ring": "#CDB98E",
-          "shade": 0.6
-        },
-        {
-          "x": 0.33,
-          "y": 0.7,
-          "r": 0.012,
-          "colors": [
-            "#CFCAC2"
-          ],
-          "shade": 0.6
-        }
-      ],
-      "ridges": [],
-      "water": null,
-      "mist": []
-    },
-    {
-      "id": "meteor_shower",
-      "name": "Meteor Shower",
-      "seed": "#4E6BB0",
-      "sky": [
-        "#070A1E",
-        "#1A2550",
-        "#3A3F70"
-      ],
-      "stars": true,
-      "star_count": 240,
-      "sun": null,
-      "meteors": [
-        {
-          "x": 0.3,
-          "y": 0.22,
-          "len": 0.16,
-          "angle": 32,
-          "width": 0.004,
-          "color": "#BFE3FF"
-        },
-        {
-          "x": 0.55,
-          "y": 0.15,
-          "len": 0.12,
-          "angle": 32,
-          "width": 0.003,
-          "color": "#FFFFFF"
-        },
-        {
-          "x": 0.78,
-          "y": 0.3,
-          "len": 0.2,
-          "angle": 32,
-          "width": 0.005,
-          "color": "#FFD8A8"
-        },
-        {
-          "x": 0.45,
-          "y": 0.4,
-          "len": 0.09,
-          "angle": 32,
-          "width": 0.003,
-          "color": "#CDE8FF"
-        },
-        {
-          "x": 0.9,
-          "y": 0.12,
-          "len": 0.1,
-          "angle": 32,
-          "width": 0.003,
-          "color": "#FFFFFF"
-        },
-        {
-          "x": 0.18,
-          "y": 0.45,
-          "len": 0.07,
-          "angle": 32,
-          "width": 0.0025,
-          "color": "#E6D8FF"
-        }
-      ],
-      "ridges": [
-        {
-          "color": "#2A3360",
-          "base": 0.66,
-          "amp": 0.1,
-          "freq": 1.3,
-          "phase": 1.1,
-          "pine": 0
-        },
-        {
-          "color": "#1A2142",
-          "base": 0.78,
-          "amp": 0.07,
-          "freq": 1.9,
-          "phase": 3.2,
-          "pine": 0.06
-        },
-        {
-          "color": "#0D1126",
-          "base": 0.9,
-          "amp": 0.04,
-          "freq": 2.7,
-          "phase": 0.4,
-          "pine": 0.1
-        }
-      ],
-      "water": null,
-      "mist": [
-        {
-          "y": 0.74,
-          "h": 0.08,
-          "alpha": 0.2,
-          "color": "#7A86C2"
-        }
-      ]
-    },
-    {
-      "id": "alien_visit",
-      "name": "Alien Visit",
-      "seed": "#5FBF7A",
-      "sky": [
-        "#0A0820",
-        "#251A4A",
-        "#3E6A5A"
-      ],
-      "stars": true,
-      "star_count": 180,
-      "sun": null,
-      "planets": [
-        {
-          "x": 0.16,
-          "y": 0.2,
-          "r": 0.04,
-          "colors": [
-            "#C7A2FF",
-            "#9C7BE0"
-          ],
-          "ring": "#E2CCFF",
-          "shade": 0.55
-        }
-      ],
-      "ridges": [
-        {
-          "color": "#2D3A5C",
-          "base": 0.68,
-          "amp": 0.08,
-          "freq": 1.2,
-          "phase": 0.8,
-          "pine": 0
-        },
-        {
-          "color": "#1D2A3A",
-          "base": 0.84,
-          "amp": 0.03,
-          "freq": 1.6,
-          "phase": 2.4,
-          "pine": 0
-        }
-      ],
-      "water": null,
-      "mist": [],
-      "ufos": [
-        {
-          "x": 0.62,
-          "y": 0.3,
-          "w": 0.13,
-          "color": "#9AA6B8",
-          "beam": true
-        }
-      ],
-      "aliens": [
-        {
-          "x": 0.58,
-          "y": 0.8,
-          "s": 0.022,
-          "color": "#7CE08A"
-        },
-        {
-          "x": 0.67,
-          "y": 0.81,
-          "s": 0.017,
-          "color": "#8BEA98"
-        },
-        {
-          "x": 0.3,
-          "y": 0.82,
-          "s": 0.014,
-          "color": "#6FD27E"
-        }
-      ]
-    },
-    {
-      "id": "under_ocean",
-      "name": "Under the Ocean",
-      "seed": "#1F8FA8",
-      "sky": [
-        "#1A93AE",
-        "#0A5470",
-        "#03243A"
-      ],
-      "stars": false,
-      "sun": null,
-      "rays": [
-        {
-          "x": 0.22,
-          "w": 0.05,
-          "alpha": 0.2
-        },
-        {
-          "x": 0.4,
-          "w": 0.03,
-          "alpha": 0.14
-        },
-        {
-          "x": 0.62,
-          "w": 0.06,
-          "alpha": 0.18
-        },
-        {
-          "x": 0.82,
-          "w": 0.035,
-          "alpha": 0.12
-        }
-      ],
-      "ridges": [
-        {
-          "color": "#0D4A5A",
-          "base": 0.82,
-          "amp": 0.06,
-          "freq": 1.4,
-          "phase": 1.3,
-          "pine": 0.08
-        },
-        {
-          "color": "#C9B07A",
-          "base": 0.93,
-          "amp": 0.025,
-          "freq": 2.1,
-          "phase": 3.0,
-          "pine": 0
-        }
-      ],
-      "water": null,
-      "mist": [
-        {
-          "y": 0.6,
-          "h": 0.25,
-          "alpha": 0.12,
-          "color": "#7FD6E8"
-        }
-      ],
-      "bubbles": 46,
-      "fish": [
-        {
-          "x": 0.25,
-          "y": 0.4,
-          "s": 0.022,
-          "color": "#FF9F43",
-          "dir": 1
-        },
-        {
-          "x": 0.31,
-          "y": 0.46,
-          "s": 0.014,
-          "color": "#FFC56E",
-          "dir": 1
-        },
-        {
-          "x": 0.7,
-          "y": 0.3,
-          "s": 0.026,
-          "color": "#5EE0D2",
-          "dir": -1
-        },
-        {
-          "x": 0.78,
-          "y": 0.58,
-          "s": 0.018,
-          "color": "#F16FA0",
-          "dir": -1
-        },
-        {
-          "x": 0.52,
-          "y": 0.66,
-          "s": 0.012,
-          "color": "#FFE066",
-          "dir": 1
-        }
-      ]
-    },
-    {
-      "id": "retro_arcade",
-      "name": "Retro Arcade",
-      "seed": "#D94FC4",
-      "sky": [
-        "#0E0022",
-        "#3A0A5E",
-        "#FF4FA3"
-      ],
-      "stars": true,
-      "star_count": 120,
-      "star_band": 0.45,
-      "sun": {
-        "x": 0.5,
-        "y": 0.52,
-        "r": 0.13,
-        "color": "#FFC64A",
-        "glow": 0.55,
-        "stripes": 7,
-        "stripe_color": "#5A0F5E"
-      },
-      "grid": {
-        "horizon": 0.64,
-        "floor": [
-          "#1C0038",
-          "#07000F"
-        ],
-        "color": "#FF4FD8",
-        "alpha": 0.75
-      },
-      "ridges": [],
-      "water": null,
-      "mist": []
-    },
-    {
-      "id": "pixel_quest",
-      "name": "Pixel Quest",
-      "seed": "#4FA3E0",
-      "sky": [
-        "#5DB8F5",
-        "#A8DCFF"
-      ],
-      "stars": false,
-      "pixel": 8,
-      "sun": {
-        "x": 0.86,
-        "y": 0.16,
-        "r": 0.045,
-        "color": "#FFF1A8",
-        "glow": 0.3
-      },
-      "ridges": [
-        {
-          "color": "#8FD27A",
-          "base": 0.7,
-          "amp": 0.09,
-          "freq": 1.1,
-          "phase": 0.6,
-          "pine": 0
-        },
-        {
-          "color": "#5DBB4A",
-          "base": 0.84,
-          "amp": 0,
-          "freq": 1,
-          "phase": 0,
-          "pine": 0
-        },
-        {
-          "color": "#8B5A2B",
-          "base": 0.87,
-          "amp": 0,
-          "freq": 1,
-          "phase": 0,
-          "pine": 0
-        }
-      ],
-      "water": null,
-      "mist": [],
-      "blocks": [
-        {
-          "x": 0.4,
-          "y": 0.52,
-          "w": 0.035,
-          "h": 0.062,
-          "color": "#C0602C"
-        },
-        {
-          "x": 0.435,
-          "y": 0.52,
-          "w": 0.035,
-          "h": 0.062,
-          "color": "#F2B632"
-        },
-        {
-          "x": 0.47,
-          "y": 0.52,
-          "w": 0.035,
-          "h": 0.062,
-          "color": "#C0602C"
-        },
-        {
-          "x": 0.505,
-          "y": 0.52,
-          "w": 0.035,
-          "h": 0.062,
-          "color": "#F2B632"
-        },
-        {
-          "x": 0.72,
-          "y": 0.4,
-          "w": 0.035,
-          "h": 0.062,
-          "color": "#F2B632"
-        },
-        {
-          "x": 0.18,
-          "y": 0.74,
-          "w": 0.05,
-          "h": 0.1,
-          "color": "#3FA34D"
-        }
-      ],
-      "coins": [
-        {
-          "x": 0.44,
-          "y": 0.44,
-          "r": 0.012,
-          "color": "#FFD23F"
-        },
-        {
-          "x": 0.51,
-          "y": 0.44,
-          "r": 0.012,
-          "color": "#FFD23F"
-        },
-        {
-          "x": 0.737,
-          "y": 0.32,
-          "r": 0.012,
-          "color": "#FFD23F"
-        },
-        {
-          "x": 0.6,
-          "y": 0.7,
-          "r": 0.012,
-          "color": "#FFD23F"
-        }
-      ]
-    },
-    {
-      "id": "pixel_sunset",
-      "name": "Pixel Mountains",
-      "seed": "#E07A5F",
-      "sky": [
-        "#2B1B4A",
-        "#B4476A",
-        "#F6A66A"
-      ],
-      "stars": true,
-      "star_count": 60,
-      "star_band": 0.3,
-      "pixel": 10,
-      "sun": {
-        "x": 0.5,
-        "y": 0.6,
-        "r": 0.07,
-        "color": "#FFD39A",
-        "glow": 0.5
-      },
-      "ridges": [
-        {
-          "color": "#7A3B6A",
-          "base": 0.6,
-          "amp": 0.16,
-          "freq": 1.3,
-          "phase": 0.9,
-          "pine": 0
-        },
-        {
-          "color": "#4A2550",
-          "base": 0.74,
-          "amp": 0.1,
-          "freq": 2.0,
-          "phase": 2.7,
-          "pine": 0.05
-        },
-        {
-          "color": "#24132E",
-          "base": 0.88,
-          "amp": 0.05,
-          "freq": 2.8,
-          "phase": 4.4,
-          "pine": 0.1
-        }
-      ],
-      "water": null,
-      "mist": [
-        {
-          "y": 0.66,
-          "h": 0.06,
-          "alpha": 0.3,
-          "color": "#F2A07A"
-        }
-      ]
-    },
-    {
-      "id": "sunrise",
-      "name": "Sunrise",
-      "seed": "#E8936A",
-      "sky": [
-        "#2E3E72",
-        "#9A7AB0",
-        "#F4A27C",
-        "#FFE0A8"
-      ],
-      "stars": true,
-      "star_count": 40,
-      "star_band": 0.25,
-      "sun": {
-        "x": 0.42,
-        "y": 0.66,
-        "r": 0.06,
-        "color": "#FFE7B8",
-        "glow": 0.8
-      },
-      "ridges": [
-        {
-          "color": "#B88AA6",
-          "base": 0.62,
-          "amp": 0.08,
-          "freq": 1.2,
-          "phase": 2.0,
-          "pine": 0
-        },
-        {
-          "color": "#7A5C82",
-          "base": 0.74,
-          "amp": 0.07,
-          "freq": 1.8,
-          "phase": 0.6,
-          "pine": 0.04
-        },
-        {
-          "color": "#3E2F4E",
-          "base": 0.88,
-          "amp": 0.05,
-          "freq": 2.6,
-          "phase": 3.9,
-          "pine": 0.09
-        }
-      ],
-      "water": null,
-      "mist": [
-        {
-          "y": 0.64,
-          "h": 0.1,
-          "alpha": 0.45,
-          "color": "#FFD9C0"
-        },
-        {
-          "y": 0.8,
-          "h": 0.08,
-          "alpha": 0.25,
-          "color": "#F7C6B0"
-        }
-      ]
-    },
-    {
-      "id": "sunset",
-      "name": "Sunset",
-      "seed": "#D9604A",
-      "sky": [
-        "#2A1640",
-        "#8E2F5A",
-        "#E0604A",
-        "#F8B360"
-      ],
-      "stars": false,
-      "sun": {
-        "x": 0.62,
-        "y": 0.6,
-        "r": 0.075,
-        "color": "#FFD07A",
-        "glow": 0.75
-      },
-      "ridges": [
-        {
-          "color": "#6B2A4A",
-          "base": 0.62,
-          "amp": 0.09,
-          "freq": 1.3,
-          "phase": 1.5,
-          "pine": 0
-        },
-        {
-          "color": "#3E1A36",
-          "base": 0.68,
-          "amp": 0.05,
-          "freq": 2.2,
-          "phase": 4.1,
-          "pine": 0.05
-        }
-      ],
-      "water": {
-        "y": 0.69,
-        "top": "#E07850",
-        "bottom": "#2A1640"
-      },
-      "mist": [
-        {
-          "y": 0.66,
-          "h": 0.05,
-          "alpha": 0.35,
-          "color": "#FFB88A"
-        }
-      ]
+     "y": 0.7,
+     "h": 0.1,
+     "alpha": 0.25,
+     "color": "#E6EEEE"
     }
-  ],
-  "_comment_layers": "Optional layers, drawn in this order after the sky (sky may list 2+ colors top to bottom): nebulae (radial glows), stars (star_count, star_band = fraction of height), sun (optional retro stripes), planets (banded discs, craters, shade, ring), meteors, rays (light shafts), grid (retro floor from horizon), then mist/ridges/water as before, then blocks, coins, fish, bubbles (count), ufos, aliens. Sizes r/w/s/len are fractions of the width; x/y fractions of width/height. pixel = block size at 1600px wide: render small, scale up without smoothing."
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "morning_pines",
+   "name": "Morning Pines",
+   "seed": "#5E8B6B",
+   "sky": [
+    "#F2C9A0",
+    "#FDF1E2"
+   ],
+   "stars": false,
+   "sun": {
+    "x": 0.3,
+    "y": 0.34,
+    "r": 0.06,
+    "color": "#FFE7C2",
+    "glow": 0.5
+   },
+   "ridges": [
+    {
+     "color": "#B9C9B0",
+     "base": 0.55,
+     "amp": 0.09,
+     "freq": 1.1,
+     "phase": 1.2,
+     "pine": 0
+    },
+    {
+     "color": "#7FA088",
+     "base": 0.66,
+     "amp": 0.08,
+     "freq": 1.7,
+     "phase": 3.3,
+     "pine": 0.05
+    },
+    {
+     "color": "#456B55",
+     "base": 0.8,
+     "amp": 0.06,
+     "freq": 2.3,
+     "phase": 5.1,
+     "pine": 0.09
+    },
+    {
+     "color": "#2B4A3B",
+     "base": 0.93,
+     "amp": 0.04,
+     "freq": 3.1,
+     "phase": 0.7,
+     "pine": 0.14
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.62,
+     "h": 0.1,
+     "alpha": 0.45,
+     "color": "#FBEBDD"
+    }
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "alpine_dusk",
+   "name": "Alpine Dusk",
+   "seed": "#8E6BA8",
+   "sky": [
+    "#2D2A4A",
+    "#E59A7A"
+   ],
+   "stars": true,
+   "sun": {
+    "x": 0.55,
+    "y": 0.58,
+    "r": 0.05,
+    "color": "#FFC9A3",
+    "glow": 0.6
+   },
+   "ridges": [
+    {
+     "color": "#7A5F8C",
+     "base": 0.56,
+     "amp": 0.2,
+     "freq": 1.4,
+     "phase": 0.9,
+     "pine": 0
+    },
+    {
+     "color": "#55406B",
+     "base": 0.68,
+     "amp": 0.13,
+     "freq": 2.0,
+     "phase": 2.7,
+     "pine": 0
+    },
+    {
+     "color": "#33264A",
+     "base": 0.84,
+     "amp": 0.08,
+     "freq": 2.8,
+     "phase": 4.4,
+     "pine": 0.07
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.66,
+     "h": 0.08,
+     "alpha": 0.25,
+     "color": "#E8A892"
+    }
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "foggy_valley",
+   "name": "Foggy Valley",
+   "seed": "#7D8C88",
+   "sky": [
+    "#C4CACF",
+    "#E8EAEB"
+   ],
+   "stars": false,
+   "sun": null,
+   "ridges": [
+    {
+     "color": "#B4BDBB",
+     "base": 0.5,
+     "amp": 0.12,
+     "freq": 1.2,
+     "phase": 2.2,
+     "pine": 0.03
+    },
+    {
+     "color": "#96A39F",
+     "base": 0.62,
+     "amp": 0.1,
+     "freq": 1.6,
+     "phase": 0.3,
+     "pine": 0.045
+    },
+    {
+     "color": "#71817C",
+     "base": 0.75,
+     "amp": 0.08,
+     "freq": 2.2,
+     "phase": 3.8,
+     "pine": 0.06
+    },
+    {
+     "color": "#4D5C58",
+     "base": 0.9,
+     "amp": 0.06,
+     "freq": 2.9,
+     "phase": 1.6,
+     "pine": 0.1
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.52,
+     "h": 0.14,
+     "alpha": 0.7,
+     "color": "#ECEEEF"
+    },
+    {
+     "y": 0.68,
+     "h": 0.12,
+     "alpha": 0.6,
+     "color": "#ECEEEF"
+    },
+    {
+     "y": 0.82,
+     "h": 0.1,
+     "alpha": 0.45,
+     "color": "#ECEEEF"
+    }
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "quiet_river",
+   "name": "Quiet River",
+   "seed": "#4F8FA6",
+   "sky": [
+    "#B7D3E6",
+    "#EAF3F7"
+   ],
+   "stars": false,
+   "sun": {
+    "x": 0.82,
+    "y": 0.22,
+    "r": 0.04,
+    "color": "#FFFFFF",
+    "glow": 0.3
+   },
+   "ridges": [
+    {
+     "color": "#A7C4CB",
+     "base": 0.5,
+     "amp": 0.08,
+     "freq": 1.5,
+     "phase": 3.1,
+     "pine": 0
+    },
+    {
+     "color": "#6E9C93",
+     "base": 0.6,
+     "amp": 0.07,
+     "freq": 2.1,
+     "phase": 1.1,
+     "pine": 0.05
+    },
+    {
+     "color": "#3F6F66",
+     "base": 0.68,
+     "amp": 0.04,
+     "freq": 2.9,
+     "phase": 5.5,
+     "pine": 0.08
+    }
+   ],
+   "water": {
+    "y": 0.69,
+    "top": "#9FC5D3",
+    "bottom": "#3E7488"
+   },
+   "mist": [
+    {
+     "y": 0.6,
+     "h": 0.08,
+     "alpha": 0.35,
+     "color": "#F2F7F9"
+    }
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "autumn_ridge",
+   "name": "Autumn Ridge",
+   "seed": "#C0703F",
+   "sky": [
+    "#F0AE85",
+    "#F9E1C8"
+   ],
+   "stars": false,
+   "sun": {
+    "x": 0.64,
+    "y": 0.4,
+    "r": 0.055,
+    "color": "#FFE0B8",
+    "glow": 0.5
+   },
+   "ridges": [
+    {
+     "color": "#D9A07C",
+     "base": 0.55,
+     "amp": 0.1,
+     "freq": 1.2,
+     "phase": 0.2,
+     "pine": 0
+    },
+    {
+     "color": "#B66F45",
+     "base": 0.68,
+     "amp": 0.09,
+     "freq": 1.8,
+     "phase": 2.4,
+     "pine": 0.05
+    },
+    {
+     "color": "#7E4325",
+     "base": 0.82,
+     "amp": 0.06,
+     "freq": 2.5,
+     "phase": 4.9,
+     "pine": 0.09
+    },
+    {
+     "color": "#4A2817",
+     "base": 0.95,
+     "amp": 0.04,
+     "freq": 3.3,
+     "phase": 1.3,
+     "pine": 0.13
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.64,
+     "h": 0.08,
+     "alpha": 0.35,
+     "color": "#FBE3CC"
+    }
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "northern_night",
+   "name": "Northern Night",
+   "seed": "#3E6FB0",
+   "sky": [
+    "#0C1530",
+    "#2A4A75"
+   ],
+   "stars": true,
+   "sun": {
+    "x": 0.25,
+    "y": 0.22,
+    "r": 0.035,
+    "color": "#EEF2FF",
+    "glow": 0.35
+   },
+   "ridges": [
+    {
+     "color": "#2B4366",
+     "base": 0.6,
+     "amp": 0.14,
+     "freq": 1.3,
+     "phase": 1.9,
+     "pine": 0
+    },
+    {
+     "color": "#1B2D4A",
+     "base": 0.74,
+     "amp": 0.1,
+     "freq": 1.9,
+     "phase": 3.6,
+     "pine": 0.06
+    },
+    {
+     "color": "#0E1A2E",
+     "base": 0.9,
+     "amp": 0.06,
+     "freq": 2.7,
+     "phase": 0.5,
+     "pine": 0.11
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.7,
+     "h": 0.08,
+     "alpha": 0.2,
+     "color": "#6E8DB8"
+    }
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "desert_dawn",
+   "name": "Desert Dawn",
+   "seed": "#D08C5A",
+   "sky": [
+    "#F5BE97",
+    "#FDE9D2"
+   ],
+   "stars": false,
+   "sun": {
+    "x": 0.5,
+    "y": 0.5,
+    "r": 0.07,
+    "color": "#FFF0D6",
+    "glow": 0.55
+   },
+   "ridges": [
+    {
+     "color": "#E6B98F",
+     "base": 0.62,
+     "amp": 0.06,
+     "freq": 0.9,
+     "phase": 2.6,
+     "pine": 0
+    },
+    {
+     "color": "#C98E62",
+     "base": 0.74,
+     "amp": 0.05,
+     "freq": 1.3,
+     "phase": 0.8,
+     "pine": 0
+    },
+    {
+     "color": "#9A6340",
+     "base": 0.88,
+     "amp": 0.04,
+     "freq": 1.8,
+     "phase": 4.2,
+     "pine": 0
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.66,
+     "h": 0.06,
+     "alpha": 0.3,
+     "color": "#FFF1E0"
+    }
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "under_ocean",
+   "name": "Under the Ocean",
+   "seed": "#1F8FA8",
+   "sky": [
+    "#1A93AE",
+    "#0A5470",
+    "#03243A"
+   ],
+   "stars": false,
+   "sun": null,
+   "rays": [
+    {
+     "x": 0.22,
+     "w": 0.05,
+     "alpha": 0.2
+    },
+    {
+     "x": 0.4,
+     "w": 0.03,
+     "alpha": 0.14
+    },
+    {
+     "x": 0.62,
+     "w": 0.06,
+     "alpha": 0.18
+    },
+    {
+     "x": 0.82,
+     "w": 0.035,
+     "alpha": 0.12
+    }
+   ],
+   "ridges": [
+    {
+     "color": "#0D4A5A",
+     "base": 0.82,
+     "amp": 0.06,
+     "freq": 1.4,
+     "phase": 1.3,
+     "pine": 0.08
+    },
+    {
+     "color": "#C9B07A",
+     "base": 0.93,
+     "amp": 0.025,
+     "freq": 2.1,
+     "phase": 3.0,
+     "pine": 0
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.6,
+     "h": 0.25,
+     "alpha": 0.12,
+     "color": "#7FD6E8"
+    }
+   ],
+   "bubbles": 46,
+   "fish": [
+    {
+     "x": 0.25,
+     "y": 0.4,
+     "s": 0.022,
+     "color": "#FF9F43",
+     "dir": 1
+    },
+    {
+     "x": 0.31,
+     "y": 0.46,
+     "s": 0.014,
+     "color": "#FFC56E",
+     "dir": 1
+    },
+    {
+     "x": 0.7,
+     "y": 0.3,
+     "s": 0.026,
+     "color": "#5EE0D2",
+     "dir": -1
+    },
+    {
+     "x": 0.78,
+     "y": 0.58,
+     "s": 0.018,
+     "color": "#F16FA0",
+     "dir": -1
+    },
+    {
+     "x": 0.52,
+     "y": 0.66,
+     "s": 0.012,
+     "color": "#FFE066",
+     "dir": 1
+    }
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "sunrise",
+   "name": "Sunrise",
+   "seed": "#E8936A",
+   "sky": [
+    "#2E3E72",
+    "#9A7AB0",
+    "#F4A27C",
+    "#FFE0A8"
+   ],
+   "stars": true,
+   "star_count": 40,
+   "star_band": 0.25,
+   "sun": {
+    "x": 0.42,
+    "y": 0.66,
+    "r": 0.06,
+    "color": "#FFE7B8",
+    "glow": 0.8
+   },
+   "ridges": [
+    {
+     "color": "#B88AA6",
+     "base": 0.62,
+     "amp": 0.08,
+     "freq": 1.2,
+     "phase": 2.0,
+     "pine": 0
+    },
+    {
+     "color": "#7A5C82",
+     "base": 0.74,
+     "amp": 0.07,
+     "freq": 1.8,
+     "phase": 0.6,
+     "pine": 0.04
+    },
+    {
+     "color": "#3E2F4E",
+     "base": 0.88,
+     "amp": 0.05,
+     "freq": 2.6,
+     "phase": 3.9,
+     "pine": 0.09
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.64,
+     "h": 0.1,
+     "alpha": 0.45,
+     "color": "#FFD9C0"
+    },
+    {
+     "y": 0.8,
+     "h": 0.08,
+     "alpha": 0.25,
+     "color": "#F7C6B0"
+    }
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "sunset",
+   "name": "Sunset",
+   "seed": "#D9604A",
+   "sky": [
+    "#2A1640",
+    "#8E2F5A",
+    "#E0604A",
+    "#F8B360"
+   ],
+   "stars": false,
+   "sun": {
+    "x": 0.62,
+    "y": 0.6,
+    "r": 0.075,
+    "color": "#FFD07A",
+    "glow": 0.75
+   },
+   "ridges": [
+    {
+     "color": "#6B2A4A",
+     "base": 0.62,
+     "amp": 0.09,
+     "freq": 1.3,
+     "phase": 1.5,
+     "pine": 0
+    },
+    {
+     "color": "#3E1A36",
+     "base": 0.68,
+     "amp": 0.05,
+     "freq": 2.2,
+     "phase": 4.1,
+     "pine": 0.05
+    }
+   ],
+   "water": {
+    "y": 0.69,
+    "top": "#E07850",
+    "bottom": "#2A1640"
+   },
+   "mist": [
+    {
+     "y": 0.66,
+     "h": 0.05,
+     "alpha": 0.35,
+     "color": "#FFB88A"
+    }
+   ],
+   "category": "Nature & Landscapes"
+  },
+  {
+   "id": "aurora_borealis",
+   "name": "Aurora Borealis",
+   "category": "Cozy & Atmospheric",
+   "seed": "#3FBF9A",
+   "sky": [
+    "#020812",
+    "#071a2e",
+    "#0d2a3a"
+   ],
+   "stars": true,
+   "sun": null,
+   "ridges": [
+    {
+     "color": "#4d6482",
+     "base": 0.68,
+     "amp": 0.12,
+     "freq": 1.1,
+     "phase": 0.9,
+     "pine": 0
+    },
+    {
+     "color": "#8ea3bb",
+     "base": 0.8,
+     "amp": 0.06,
+     "freq": 1.7,
+     "phase": 2.5,
+     "pine": 0
+    },
+    {
+     "color": "#14203a",
+     "base": 0.93,
+     "amp": 0.04,
+     "freq": 2.6,
+     "phase": 4.0,
+     "pine": 0.08
+    }
+   ],
+   "water": null,
+   "mist": [],
+   "star_count": 220,
+   "star_band": 0.6,
+   "ribbons": [
+    {
+     "y": 0.34,
+     "h": 0.24,
+     "amp": 0.05,
+     "freq": 0.8,
+     "phase": 0.3,
+     "alpha": 0.6,
+     "colors": [
+      "#3dffa8",
+      "#8a5cff"
+     ]
+    },
+    {
+     "y": 0.44,
+     "h": 0.16,
+     "amp": 0.04,
+     "freq": 1.2,
+     "phase": 2.1,
+     "alpha": 0.4,
+     "colors": [
+      "#36e0a0",
+      "#5f7dff"
+     ]
+    }
+   ],
+   "dots": [
+    {
+     "count": 140,
+     "x0": 0,
+     "x1": 1,
+     "y0": 0,
+     "y1": 1,
+     "rmin": 0.0008,
+     "rmax": 0.002,
+     "alpha": 0.75,
+     "seed": 11,
+     "color": "#FFFFFF"
+    }
+   ]
+  },
+  {
+   "id": "sakura_twilight",
+   "name": "Sakura Twilight",
+   "category": "Cozy & Atmospheric",
+   "seed": "#D48AA6",
+   "sky": [
+    "#2a2752",
+    "#6b4f7f",
+    "#d49aa8"
+   ],
+   "stars": false,
+   "sun": null,
+   "ridges": [
+    {
+     "color": "#5a4b72",
+     "base": 0.78,
+     "amp": 0.06,
+     "freq": 1,
+     "phase": 1,
+     "pine": 0
+    },
+    {
+     "color": "#3a3050",
+     "base": 0.88,
+     "amp": 0.04,
+     "freq": 1.6,
+     "phase": 3,
+     "pine": 0
+    }
+   ],
+   "water": null,
+   "mist": [],
+   "nebulae": [
+    {
+     "x": 0.5,
+     "y": 0.75,
+     "r": 0.5,
+     "alpha": 0.25,
+     "color": "#f2a7c3"
+    }
+   ],
+   "lines": [
+    {
+     "points": [
+      [
+       0,
+       0.04
+      ],
+      [
+       0.12,
+       0.12
+      ],
+      [
+       0.22,
+       0.1
+      ],
+      [
+       0.31,
+       0.17
+      ]
+     ],
+     "color": "#1e1626",
+     "width": 0.009
+    },
+    {
+     "points": [
+      [
+       0.12,
+       0.12
+      ],
+      [
+       0.17,
+       0.23
+      ]
+     ],
+     "color": "#1e1626",
+     "width": 0.005
+    },
+    {
+     "points": [
+      [
+       0.22,
+       0.1
+      ],
+      [
+       0.26,
+       0.03
+      ]
+     ],
+     "color": "#1e1626",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       1,
+       0.02
+      ],
+      [
+       0.87,
+       0.11
+      ],
+      [
+       0.77,
+       0.08
+      ]
+     ],
+     "color": "#1e1626",
+     "width": 0.009
+    },
+    {
+     "points": [
+      [
+       0.87,
+       0.11
+      ],
+      [
+       0.83,
+       0.22
+      ]
+     ],
+     "color": "#1e1626",
+     "width": 0.005
+    }
+   ],
+   "dots": [
+    {
+     "count": 70,
+     "x0": 0.02,
+     "x1": 0.32,
+     "y0": 0.03,
+     "y1": 0.24,
+     "rmin": 0.004,
+     "rmax": 0.009,
+     "alpha": 0.95,
+     "seed": 3,
+     "color": "#f2a7c3"
+    },
+    {
+     "count": 55,
+     "x0": 0.76,
+     "x1": 1.0,
+     "y0": 0.02,
+     "y1": 0.22,
+     "rmin": 0.004,
+     "rmax": 0.009,
+     "alpha": 0.95,
+     "seed": 5,
+     "color": "#f5b5cc"
+    },
+    {
+     "count": 45,
+     "x0": 0,
+     "x1": 1,
+     "y0": 0.15,
+     "y1": 1,
+     "rmin": 0.002,
+     "rmax": 0.004,
+     "alpha": 0.75,
+     "seed": 9,
+     "color": "#f7b8cf",
+     "shape": "petal"
+    }
+   ]
+  },
+  {
+   "id": "rainy_window",
+   "name": "Rainy Window",
+   "category": "Cozy & Atmospheric",
+   "seed": "#5A6E96",
+   "sky": [
+    "#1c2638",
+    "#2c3a52",
+    "#3a4560"
+   ],
+   "stars": false,
+   "sun": null,
+   "ridges": [],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.72,
+     "h": 0.3,
+     "alpha": 0.45,
+     "color": "#2c3a52"
+    }
+   ],
+   "city": [
+    {
+     "base": 1.0,
+     "hmin": 0.12,
+     "hmax": 0.32,
+     "wmin": 0.03,
+     "wmax": 0.07,
+     "lit": 0.35,
+     "seed": 2,
+     "color": "#18202e",
+     "light": "#ffd28a",
+     "back": true
+    }
+   ],
+   "dots": [
+    {
+     "count": 26,
+     "x0": 0,
+     "x1": 1,
+     "y0": 0.5,
+     "y1": 0.9,
+     "rmin": 0.012,
+     "rmax": 0.03,
+     "alpha": 0.22,
+     "seed": 4,
+     "color": "#ffc27a",
+     "glow": 2.2
+    },
+    {
+     "count": 14,
+     "x0": 0,
+     "x1": 1,
+     "y0": 0.5,
+     "y1": 0.9,
+     "rmin": 0.012,
+     "rmax": 0.026,
+     "alpha": 0.18,
+     "seed": 6,
+     "color": "#7ab8ff",
+     "glow": 2.2
+    }
+   ],
+   "streaks": [
+    {
+     "count": 170,
+     "x0": 0,
+     "x1": 1.05,
+     "y0": -0.05,
+     "y1": 1,
+     "len": 0.05,
+     "angle": 102,
+     "width": 0.0012,
+     "alpha": 0.3,
+     "seed": 8,
+     "color": "#cfe0ff"
+    }
+   ]
+  },
+  {
+   "id": "firefly_meadow",
+   "name": "Firefly Meadow",
+   "category": "Cozy & Atmospheric",
+   "seed": "#2F8A7A",
+   "sky": [
+    "#03141a",
+    "#0a2a2e",
+    "#123a38"
+   ],
+   "stars": true,
+   "sun": {
+    "x": 0.78,
+    "y": 0.2,
+    "r": 0.025,
+    "color": "#e8f3d8",
+    "glow": 0.3
+   },
+   "ridges": [
+    {
+     "color": "#0c2b2a",
+     "base": 0.72,
+     "amp": 0.06,
+     "freq": 1.2,
+     "phase": 0.5,
+     "pine": 0.05
+    },
+    {
+     "color": "#071d1c",
+     "base": 0.86,
+     "amp": 0.04,
+     "freq": 2.2,
+     "phase": 2.2,
+     "pine": 0.03
+    },
+    {
+     "color": "#041312",
+     "base": 0.96,
+     "amp": 0.02,
+     "freq": 5,
+     "phase": 1,
+     "pine": 0.03
+    }
+   ],
+   "water": null,
+   "mist": [],
+   "star_count": 120,
+   "star_band": 0.5,
+   "dots": [
+    {
+     "count": 45,
+     "x0": 0,
+     "x1": 1,
+     "y0": 0.45,
+     "y1": 0.93,
+     "rmin": 0.0015,
+     "rmax": 0.003,
+     "alpha": 0.95,
+     "seed": 7,
+     "color": "#ffd65a",
+     "glow": 7
+    }
+   ]
+  },
+  {
+   "id": "winter_cabin",
+   "name": "Winter Cabin",
+   "category": "Cozy & Atmospheric",
+   "seed": "#5A7AA8",
+   "sky": [
+    "#0b1630",
+    "#1d3358",
+    "#5a7aa8"
+   ],
+   "stars": true,
+   "sun": null,
+   "ridges": [
+    {
+     "color": "#9fb3cf",
+     "base": 0.62,
+     "amp": 0.1,
+     "freq": 1.1,
+     "phase": 2,
+     "pine": 0
+    },
+    {
+     "color": "#d9e4f2",
+     "base": 0.77,
+     "amp": 0.015,
+     "freq": 1.4,
+     "phase": 0.6,
+     "pine": 0
+    },
+    {
+     "color": "#13203a",
+     "base": 0.95,
+     "amp": 0.03,
+     "freq": 2.3,
+     "phase": 4,
+     "pine": 0.13
+    }
+   ],
+   "water": null,
+   "mist": [],
+   "star_count": 200,
+   "star_band": 0.5,
+   "shapes": [
+    {
+     "points": [
+      [
+       0.6,
+       0.775
+      ],
+      [
+       0.66,
+       0.775
+      ],
+      [
+       0.66,
+       0.735
+      ],
+      [
+       0.63,
+       0.71
+      ],
+      [
+       0.6,
+       0.735
+      ]
+     ],
+     "color": "#1a2230"
+    },
+    {
+     "points": [
+      [
+       0.615,
+       0.758
+      ],
+      [
+       0.628,
+       0.758
+      ],
+      [
+       0.628,
+       0.745
+      ],
+      [
+       0.615,
+       0.745
+      ]
+     ],
+     "color": "#ffbe5c"
+    },
+    {
+     "points": [
+      [
+       0.597,
+       0.737
+      ],
+      [
+       0.63,
+       0.707
+      ],
+      [
+       0.663,
+       0.737
+      ],
+      [
+       0.663,
+       0.73
+      ],
+      [
+       0.63,
+       0.7
+      ],
+      [
+       0.597,
+       0.73
+      ]
+     ],
+     "color": "#e9f0fa"
+    }
+   ],
+   "circles": [
+    {
+     "x": 0.6215,
+     "y": 0.751,
+     "r": 0.004,
+     "color": "#ffb14a",
+     "alpha": 0.6,
+     "glow": 6,
+     "fill": false
+    }
+   ],
+   "dots": [
+    {
+     "count": 150,
+     "x0": 0,
+     "x1": 1,
+     "y0": 0,
+     "y1": 1,
+     "rmin": 0.0008,
+     "rmax": 0.002,
+     "alpha": 0.8,
+     "seed": 13,
+     "color": "#FFFFFF"
+    }
+   ]
+  },
+  {
+   "id": "lighthouse_cove",
+   "name": "Lighthouse Cove",
+   "category": "Cozy & Atmospheric",
+   "seed": "#3C5274",
+   "sky": [
+    "#0a1428",
+    "#1a2c4c",
+    "#3c5274"
+   ],
+   "stars": true,
+   "sun": null,
+   "ridges": [],
+   "water": {
+    "y": 0.66,
+    "top": "#1f3456",
+    "bottom": "#0a1428"
+   },
+   "mist": [
+    {
+     "y": 0.6,
+     "h": 0.12,
+     "alpha": 0.35,
+     "color": "#8aa0c0"
+    }
+   ],
+   "star_count": 120,
+   "star_band": 0.45,
+   "shapes": [
+    {
+     "points": [
+      [
+       0.75,
+       0.41
+      ],
+      [
+       0.25,
+       0.28
+      ],
+      [
+       0.25,
+       0.42
+      ]
+     ],
+     "color": "#fff3c4",
+     "alpha": 0.12
+    },
+    {
+     "points": [
+      [
+       0.75,
+       0.41
+      ],
+      [
+       1.0,
+       0.37
+      ],
+      [
+       1.0,
+       0.44
+      ]
+     ],
+     "color": "#fff3c4",
+     "alpha": 0.08
+    },
+    {
+     "points": [
+      [
+       0.6,
+       1
+      ],
+      [
+       0.65,
+       0.64
+      ],
+      [
+       0.7,
+       0.6
+      ],
+      [
+       0.8,
+       0.61
+      ],
+      [
+       0.88,
+       0.57
+      ],
+      [
+       1,
+       0.59
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "color": "#0b1220"
+    },
+    {
+     "points": [
+      [
+       0.735,
+       0.605
+      ],
+      [
+       0.765,
+       0.605
+      ],
+      [
+       0.758,
+       0.43
+      ],
+      [
+       0.742,
+       0.43
+      ]
+     ],
+     "color": "#d8dde6"
+    },
+    {
+     "points": [
+      [
+       0.739,
+       0.43
+      ],
+      [
+       0.761,
+       0.43
+      ],
+      [
+       0.761,
+       0.4
+      ],
+      [
+       0.739,
+       0.4
+      ]
+     ],
+     "color": "#2a3548"
+    },
+    {
+     "points": [
+      [
+       0.735,
+       0.4
+      ],
+      [
+       0.765,
+       0.4
+      ],
+      [
+       0.75,
+       0.375
+      ]
+     ],
+     "color": "#1a2230"
+    },
+    {
+     "points": [
+      [
+       0.742,
+       0.515
+      ],
+      [
+       0.758,
+       0.515
+      ],
+      [
+       0.758,
+       0.5
+      ],
+      [
+       0.742,
+       0.5
+      ]
+     ],
+     "color": "#b33a3a"
+    },
+    {
+     "points": [
+      [
+       0.743,
+       0.565
+      ],
+      [
+       0.757,
+       0.565
+      ],
+      [
+       0.757,
+       0.55
+      ],
+      [
+       0.743,
+       0.55
+      ]
+     ],
+     "color": "#b33a3a"
+    }
+   ],
+   "circles": [
+    {
+     "x": 0.75,
+     "y": 0.415,
+     "r": 0.007,
+     "color": "#fff1b0",
+     "glow": 8
+    }
+   ]
+  },
+  {
+   "id": "kyoto_pagoda",
+   "name": "Kyoto Pagoda",
+   "category": "Japanese & Lo-Fi",
+   "seed": "#9C7A92",
+   "sky": [
+    "#3a2a44",
+    "#8a6a86",
+    "#e2b9a6"
+   ],
+   "stars": false,
+   "sun": {
+    "x": 0.5,
+    "y": 0.33,
+    "r": 0.11,
+    "color": "#f6e7c8",
+    "glow": 0.45
+   },
+   "ridges": [
+    {
+     "color": "#9c7a92",
+     "base": 0.62,
+     "amp": 0.07,
+     "freq": 1.1,
+     "phase": 0.4,
+     "pine": 0
+    },
+    {
+     "color": "#6f5470",
+     "base": 0.74,
+     "amp": 0.06,
+     "freq": 1.6,
+     "phase": 2.2,
+     "pine": 0
+    },
+    {
+     "color": "#2e2236",
+     "base": 0.92,
+     "amp": 0.02,
+     "freq": 2,
+     "phase": 1,
+     "pine": 0.05
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.6,
+     "h": 0.12,
+     "alpha": 0.5,
+     "color": "#e9c9c0"
+    },
+    {
+     "y": 0.75,
+     "h": 0.1,
+     "alpha": 0.35,
+     "color": "#d8b4b8"
+    }
+   ],
+   "shapes": [
+    {
+     "points": [
+      [
+       0.45875,
+       0.885
+      ],
+      [
+       0.54125,
+       0.885
+      ],
+      [
+       0.54125,
+       0.84
+      ],
+      [
+       0.45875,
+       0.84
+      ]
+     ],
+     "color": "#241a2c"
+    },
+    {
+     "points": [
+      [
+       0.413,
+       0.844
+      ],
+      [
+       0.587,
+       0.844
+      ],
+      [
+       0.55625,
+       0.818
+      ],
+      [
+       0.44375,
+       0.818
+      ]
+     ],
+     "color": "#241a2c"
+    },
+    {
+     "points": [
+      [
+       0.4637,
+       0.8180000000000001
+      ],
+      [
+       0.5363,
+       0.8180000000000001
+      ],
+      [
+       0.5363,
+       0.773
+      ],
+      [
+       0.4637,
+       0.773
+      ]
+     ],
+     "color": "#241a2c"
+    },
+    {
+     "points": [
+      [
+       0.422,
+       0.777
+      ],
+      [
+       0.5780000000000001,
+       0.777
+      ],
+      [
+       0.5495,
+       0.751
+      ],
+      [
+       0.4505,
+       0.751
+      ]
+     ],
+     "color": "#241a2c"
+    },
+    {
+     "points": [
+      [
+       0.46865,
+       0.7510000000000001
+      ],
+      [
+       0.53135,
+       0.7510000000000001
+      ],
+      [
+       0.53135,
+       0.7060000000000001
+      ],
+      [
+       0.46865,
+       0.7060000000000001
+      ]
+     ],
+     "color": "#241a2c"
+    },
+    {
+     "points": [
+      [
+       0.431,
+       0.7100000000000001
+      ],
+      [
+       0.569,
+       0.7100000000000001
+      ],
+      [
+       0.54275,
+       0.684
+      ],
+      [
+       0.45725,
+       0.684
+      ]
+     ],
+     "color": "#241a2c"
+    },
+    {
+     "points": [
+      [
+       0.4736,
+       0.6840000000000002
+      ],
+      [
+       0.5264,
+       0.6840000000000002
+      ],
+      [
+       0.5264,
+       0.6390000000000001
+      ],
+      [
+       0.4736,
+       0.6390000000000001
+      ]
+     ],
+     "color": "#241a2c"
+    },
+    {
+     "points": [
+      [
+       0.44,
+       0.6430000000000001
+      ],
+      [
+       0.56,
+       0.6430000000000001
+      ],
+      [
+       0.536,
+       0.6170000000000001
+      ],
+      [
+       0.46399999999999997,
+       0.6170000000000001
+      ]
+     ],
+     "color": "#241a2c"
+    },
+    {
+     "points": [
+      [
+       0.47855,
+       0.6170000000000002
+      ],
+      [
+       0.52145,
+       0.6170000000000002
+      ],
+      [
+       0.52145,
+       0.5720000000000002
+      ],
+      [
+       0.47855,
+       0.5720000000000002
+      ]
+     ],
+     "color": "#241a2c"
+    },
+    {
+     "points": [
+      [
+       0.449,
+       0.5760000000000002
+      ],
+      [
+       0.551,
+       0.5760000000000002
+      ],
+      [
+       0.52925,
+       0.5500000000000002
+      ],
+      [
+       0.47075,
+       0.5500000000000002
+      ]
+     ],
+     "color": "#241a2c"
+    }
+   ],
+   "lines": [
+    {
+     "points": [
+      [
+       0.5,
+       0.5600000000000003
+      ],
+      [
+       0.5,
+       0.49000000000000027
+      ]
+     ],
+     "color": "#241a2c",
+     "width": 0.003
+    }
+   ],
+   "dots": [
+    {
+     "count": 16,
+     "x0": 0.06,
+     "x1": 0.94,
+     "y0": 0.45,
+     "y1": 0.82,
+     "rmin": 0.003,
+     "rmax": 0.005,
+     "alpha": 0.95,
+     "seed": 21,
+     "color": "#ffb46a",
+     "glow": 5
+    }
+   ]
+  },
+  {
+   "id": "torii_dusk",
+   "name": "Torii at Dusk",
+   "category": "Japanese & Lo-Fi",
+   "seed": "#B0566A",
+   "sky": [
+    "#2a1838",
+    "#7a3a5a",
+    "#e08a5a"
+   ],
+   "stars": false,
+   "sun": {
+    "x": 0.5,
+    "y": 0.56,
+    "r": 0.06,
+    "color": "#ffcf8a",
+    "glow": 0.6
+   },
+   "ridges": [
+    {
+     "color": "#4a2a48",
+     "base": 0.6,
+     "amp": 0.05,
+     "freq": 1.2,
+     "phase": 1.5,
+     "pine": 0
+    }
+   ],
+   "water": {
+    "y": 0.62,
+    "top": "#c06a5a",
+    "bottom": "#2a1838"
+   },
+   "mist": [],
+   "shapes": [
+    {
+     "points": [
+      [
+       0.385,
+       0.455
+      ],
+      [
+       0.615,
+       0.455
+      ],
+      [
+       0.63,
+       0.435
+      ],
+      [
+       0.37,
+       0.435
+      ]
+     ],
+     "color": "#1a0f1c"
+    },
+    {
+     "points": [
+      [
+       0.42,
+       0.522
+      ],
+      [
+       0.58,
+       0.522
+      ],
+      [
+       0.58,
+       0.505
+      ],
+      [
+       0.42,
+       0.505
+      ]
+     ],
+     "color": "#1a0f1c"
+    }
+   ],
+   "lines": [
+    {
+     "points": [
+      [
+       0.445,
+       0.8
+      ],
+      [
+       0.448,
+       0.45
+      ]
+     ],
+     "color": "#1a0f1c",
+     "width": 0.013
+    },
+    {
+     "points": [
+      [
+       0.555,
+       0.8
+      ],
+      [
+       0.552,
+       0.45
+      ]
+     ],
+     "color": "#1a0f1c",
+     "width": 0.013
+    }
+   ],
+   "waves": [
+    {
+     "y": 0.7,
+     "amp": 0.002,
+     "freq": 9,
+     "phase": 0.3,
+     "width": 0.0015,
+     "color": "#ffd0a0",
+     "alpha": 0.35
+    },
+    {
+     "y": 0.76,
+     "amp": 0.002,
+     "freq": 7,
+     "phase": 1.2,
+     "width": 0.0015,
+     "color": "#ffd0a0",
+     "alpha": 0.25
+    },
+    {
+     "y": 0.85,
+     "amp": 0.003,
+     "freq": 6,
+     "phase": 2.0,
+     "width": 0.0015,
+     "color": "#ffd0a0",
+     "alpha": 0.18
+    }
+   ]
+  },
+  {
+   "id": "bamboo_mist",
+   "name": "Bamboo Mist",
+   "category": "Japanese & Lo-Fi",
+   "seed": "#7E8F78",
+   "sky": [
+    "#c9d3c4",
+    "#8fa08a",
+    "#3a4438"
+   ],
+   "stars": false,
+   "sun": null,
+   "ridges": [],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.35,
+     "h": 0.3,
+     "alpha": 0.55,
+     "color": "#dfe6d9"
+    },
+    {
+     "y": 0.7,
+     "h": 0.35,
+     "alpha": 0.45,
+     "color": "#c4cebe"
+    }
+   ],
+   "lines": [
+    {
+     "points": [
+      [
+       0.6229016948897019,
+       1.02
+      ],
+      [
+       0.6347094375123298,
+       -0.02
+      ]
+     ],
+     "color": "#6d7d66",
+     "alpha": 0.45,
+     "width": 0.013417869892607294,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.6121673989756161,
+       0.14424502837770503
+      ],
+      [
+       0.6336359908037877,
+       0.14424502837770503
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.6121673989756161,
+       0.2912399571147016
+      ],
+      [
+       0.6336359908037877,
+       0.2912399571147016
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.6121673989756161,
+       0.4473562069479724
+      ],
+      [
+       0.6336359908037877,
+       0.4473562069479724
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.6121673989756161,
+       0.5588064683621532
+      ],
+      [
+       0.6336359908037877,
+       0.5588064683621532
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.6121673989756161,
+       0.6920876010810585
+      ],
+      [
+       0.6336359908037877,
+       0.6920876010810585
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.6121673989756161,
+       0.8492554369309742
+      ],
+      [
+       0.6336359908037877,
+       0.8492554369309742
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.6121673989756161,
+       0.9917041645878204
+      ],
+      [
+       0.6336359908037877,
+       0.9917041645878204
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.11320596465314436,
+       1.02
+      ],
+      [
+       0.10306887795793758,
+       -0.02
+      ]
+     ],
+     "color": "#6d7d66",
+     "alpha": 0.45,
+     "width": 0.010690690477821637,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.10465341227088705,
+       0.10437608592359304
+      ],
+      [
+       0.12175851703540168,
+       0.10437608592359304
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.10465341227088705,
+       0.24307314531999807
+      ],
+      [
+       0.12175851703540168,
+       0.24307314531999807
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.10465341227088705,
+       0.35372885479944316
+      ],
+      [
+       0.12175851703540168,
+       0.35372885479944316
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.10465341227088705,
+       0.47456534482263557
+      ],
+      [
+       0.12175851703540168,
+       0.47456534482263557
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.10465341227088705,
+       0.5985394631231911
+      ],
+      [
+       0.12175851703540168,
+       0.5985394631231911
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.10465341227088705,
+       0.7543567317136186
+      ],
+      [
+       0.12175851703540168,
+       0.7543567317136186
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.10465341227088705,
+       0.9026430042950757
+      ],
+      [
+       0.12175851703540168,
+       0.9026430042950757
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7971469914312045,
+       1.02
+      ],
+      [
+       0.8018450922498491,
+       -0.02
+      ]
+     ],
+     "color": "#6d7d66",
+     "alpha": 0.45,
+     "width": 0.007387674183989032,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7912368520840133,
+       0.06266992325502697
+      ],
+      [
+       0.8030571307783957,
+       0.06266992325502697
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7912368520840133,
+       0.1727586663651537
+      ],
+      [
+       0.8030571307783957,
+       0.1727586663651537
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7912368520840133,
+       0.3263289036013678
+      ],
+      [
+       0.8030571307783957,
+       0.3263289036013678
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7912368520840133,
+       0.4468017227261237
+      ],
+      [
+       0.8030571307783957,
+       0.4468017227261237
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7912368520840133,
+       0.5675757811873603
+      ],
+      [
+       0.8030571307783957,
+       0.5675757811873603
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7912368520840133,
+       0.7266968366286566
+      ],
+      [
+       0.8030571307783957,
+       0.7266968366286566
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7912368520840133,
+       0.8803172249004967
+      ],
+      [
+       0.8030571307783957,
+       0.8803172249004967
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.9614779889500835,
+       1.02
+      ],
+      [
+       0.9685912080401072,
+       -0.02
+      ]
+     ],
+     "color": "#6d7d66",
+     "alpha": 0.45,
+     "width": 0.011392234688708106,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.952364201199117,
+       0.07047795145337929
+      ],
+      [
+       0.97059177670105,
+       0.07047795145337929
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.952364201199117,
+       0.22752675150777926
+      ],
+      [
+       0.97059177670105,
+       0.22752675150777926
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.952364201199117,
+       0.37205884856312466
+      ],
+      [
+       0.97059177670105,
+       0.37205884856312466
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.952364201199117,
+       0.5303870641789844
+      ],
+      [
+       0.97059177670105,
+       0.5303870641789844
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.952364201199117,
+       0.6850741480578083
+      ],
+      [
+       0.97059177670105,
+       0.6850741480578083
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.952364201199117,
+       0.8100135929505017
+      ],
+      [
+       0.97059177670105,
+       0.8100135929505017
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.952364201199117,
+       0.938073089686621
+      ],
+      [
+       0.97059177670105,
+       0.938073089686621
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.14570190954068252,
+       1.02
+      ],
+      [
+       0.13775627357146103,
+       -0.02
+      ]
+     ],
+     "color": "#6d7d66",
+     "alpha": 0.45,
+     "width": 0.0066513971337567625,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.1403807918336771,
+       0.11031099974076544
+      ],
+      [
+       0.15102302724768793,
+       0.11031099974076544
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.1403807918336771,
+       0.22048015570948326
+      ],
+      [
+       0.15102302724768793,
+       0.22048015570948326
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.1403807918336771,
+       0.3643768681868678
+      ],
+      [
+       0.15102302724768793,
+       0.3643768681868678
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.1403807918336771,
+       0.4912717112682611
+      ],
+      [
+       0.15102302724768793,
+       0.4912717112682611
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.1403807918336771,
+       0.6167696078484175
+      ],
+      [
+       0.15102302724768793,
+       0.6167696078484175
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.1403807918336771,
+       0.7676955115807711
+      ],
+      [
+       0.15102302724768793,
+       0.7676955115807711
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.1403807918336771,
+       0.9017327709122731
+      ],
+      [
+       0.15102302724768793,
+       0.9017327709122731
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.48121838623686386,
+       1.02
+      ],
+      [
+       0.46349842341829545,
+       -0.02
+      ]
+     ],
+     "color": "#6d7d66",
+     "alpha": 0.45,
+     "width": 0.013046691341409093,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.4707810331637366,
+       0.14750995631442354
+      ],
+      [
+       0.4916557393099911,
+       0.14750995631442354
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.4707810331637366,
+       0.25865323447705957
+      ],
+      [
+       0.4916557393099911,
+       0.25865323447705957
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.4707810331637366,
+       0.4061429855916232
+      ],
+      [
+       0.4916557393099911,
+       0.4061429855916232
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.4707810331637366,
+       0.5583870300610296
+      ],
+      [
+       0.4916557393099911,
+       0.5583870300610296
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.4707810331637366,
+       0.6692904068299561
+      ],
+      [
+       0.4916557393099911,
+       0.6692904068299561
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.4707810331637366,
+       0.8186773220289778
+      ],
+      [
+       0.4916557393099911,
+       0.8186773220289778
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.4707810331637366,
+       0.9469865458210709
+      ],
+      [
+       0.4916557393099911,
+       0.9469865458210709
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.009078386819528439,
+       1.02
+      ],
+      [
+       -0.003684833662429648,
+       -0.02
+      ]
+     ],
+     "color": "#6d7d66",
+     "alpha": 0.45,
+     "width": 0.006467271186989415,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.0039045698699369065,
+       0.14551798995911663
+      ],
+      [
+       0.01425220376911997,
+       0.14551798995911663
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.0039045698699369065,
+       0.2653440734847671
+      ],
+      [
+       0.01425220376911997,
+       0.2653440734847671
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.0039045698699369065,
+       0.41313089410733295
+      ],
+      [
+       0.01425220376911997,
+       0.41313089410733295
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.0039045698699369065,
+       0.569613660087209
+      ],
+      [
+       0.01425220376911997,
+       0.569613660087209
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.0039045698699369065,
+       0.7267158515585941
+      ],
+      [
+       0.01425220376911997,
+       0.7267158515585941
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.0039045698699369065,
+       0.8539349422112447
+      ],
+      [
+       0.01425220376911997,
+       0.8539349422112447
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.0039045698699369065,
+       0.9816746024641403
+      ],
+      [
+       0.01425220376911997,
+       0.9816746024641403
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7756030146989953,
+       1.02
+      ],
+      [
+       0.7855389369583818,
+       -0.02
+      ]
+     ],
+     "color": "#6d7d66",
+     "alpha": 0.45,
+     "width": 0.007080528690648329,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7699385917464766,
+       0.12972266775913327
+      ],
+      [
+       0.781267437651514,
+       0.12972266775913327
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7699385917464766,
+       0.2827073837185123
+      ],
+      [
+       0.781267437651514,
+       0.2827073837185123
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7699385917464766,
+       0.39453896271565364
+      ],
+      [
+       0.781267437651514,
+       0.39453896271565364
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7699385917464766,
+       0.5518289719677628
+      ],
+      [
+       0.781267437651514,
+       0.5518289719677628
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7699385917464766,
+       0.6663879651763512
+      ],
+      [
+       0.781267437651514,
+       0.6663879651763512
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7699385917464766,
+       0.7934249919515624
+      ],
+      [
+       0.781267437651514,
+       0.7934249919515624
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.7699385917464766,
+       0.9339663688561936
+      ],
+      [
+       0.781267437651514,
+       0.9339663688561936
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.3399595266258446,
+       1.02
+      ],
+      [
+       0.3417652881097742,
+       -0.02
+      ]
+     ],
+     "color": "#6d7d66",
+     "alpha": 0.45,
+     "width": 0.015241976194277907,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.3277659456704223,
+       0.0812450369342907
+      ],
+      [
+       0.35215310758126694,
+       0.0812450369342907
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.3277659456704223,
+       0.20708503621745955
+      ],
+      [
+       0.35215310758126694,
+       0.20708503621745955
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.3277659456704223,
+       0.32595892499270895
+      ],
+      [
+       0.35215310758126694,
+       0.32595892499270895
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.3277659456704223,
+       0.4398687366037376
+      ],
+      [
+       0.35215310758126694,
+       0.4398687366037376
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.3277659456704223,
+       0.5573121388349
+      ],
+      [
+       0.35215310758126694,
+       0.5573121388349
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.3277659456704223,
+       0.7017708682023438
+      ],
+      [
+       0.35215310758126694,
+       0.7017708682023438
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.3277659456704223,
+       0.861607208929179
+      ],
+      [
+       0.35215310758126694,
+       0.861607208929179
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.3277659456704223,
+       0.9796836821504098
+      ],
+      [
+       0.35215310758126694,
+       0.9796836821504098
+      ]
+     ],
+     "color": "#56664f",
+     "alpha": 0.45,
+     "width": 0.002,
+     "back": true
+    },
+    {
+     "points": [
+      [
+       0.9866991087842674,
+       1.02
+      ],
+      [
+       0.9829346296334436,
+       -0.02
+      ]
+     ],
+     "color": "#2a3527",
+     "alpha": 0.95,
+     "width": 0.011335307413608345,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.9776308628533807,
+       0.07373366038542874
+      ],
+      [
+       0.995767354715154,
+       0.07373366038542874
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.9776308628533807,
+       0.21343167142009356
+      ],
+      [
+       0.995767354715154,
+       0.21343167142009356
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.9776308628533807,
+       0.3647464470100249
+      ],
+      [
+       0.995767354715154,
+       0.3647464470100249
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.9776308628533807,
+       0.49752970208455816
+      ],
+      [
+       0.995767354715154,
+       0.49752970208455816
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.9776308628533807,
+       0.6286175661801376
+      ],
+      [
+       0.995767354715154,
+       0.6286175661801376
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.9776308628533807,
+       0.7414029277305323
+      ],
+      [
+       0.995767354715154,
+       0.7414029277305323
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.9776308628533807,
+       0.8972063951526319
+      ],
+      [
+       0.995767354715154,
+       0.8972063951526319
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.4935641984208322,
+       1.02
+      ],
+      [
+       0.478787071506957,
+       -0.02
+      ]
+     ],
+     "color": "#2a3527",
+     "alpha": 0.95,
+     "width": 0.014384292811681323,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.48205676417148713,
+       0.12316644233766764
+      ],
+      [
+       0.5050716326701773,
+       0.12316644233766764
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.48205676417148713,
+       0.2806563704687626
+      ],
+      [
+       0.5050716326701773,
+       0.2806563704687626
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.48205676417148713,
+       0.4221763351400823
+      ],
+      [
+       0.5050716326701773,
+       0.4221763351400823
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.48205676417148713,
+       0.5715768126291001
+      ],
+      [
+       0.5050716326701773,
+       0.5715768126291001
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.48205676417148713,
+       0.6869083431139631
+      ],
+      [
+       0.5050716326701773,
+       0.6869083431139631
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.48205676417148713,
+       0.818636102643985
+      ],
+      [
+       0.5050716326701773,
+       0.818636102643985
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.48205676417148713,
+       0.9360983698709979
+      ],
+      [
+       0.5050716326701773,
+       0.9360983698709979
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.2948129262119711,
+       1.02
+      ],
+      [
+       0.3147849241347498,
+       -0.02
+      ]
+     ],
+     "color": "#2a3527",
+     "alpha": 0.95,
+     "width": 0.010531549134999763,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.28638768690397126,
+       0.13522526708937427
+      ],
+      [
+       0.3032381655199709,
+       0.13522526708937427
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.28638768690397126,
+       0.29402564557670585
+      ],
+      [
+       0.3032381655199709,
+       0.29402564557670585
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.28638768690397126,
+       0.426702645056287
+      ],
+      [
+       0.3032381655199709,
+       0.426702645056287
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.28638768690397126,
+       0.5611105949840488
+      ],
+      [
+       0.3032381655199709,
+       0.5611105949840488
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.28638768690397126,
+       0.7075858459723915
+      ],
+      [
+       0.3032381655199709,
+       0.7075858459723915
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.28638768690397126,
+       0.8415379684796491
+      ],
+      [
+       0.3032381655199709,
+       0.8415379684796491
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.28638768690397126,
+       0.9660890993369979
+      ],
+      [
+       0.3032381655199709,
+       0.9660890993369979
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.14650636250198146,
+       1.02
+      ],
+      [
+       0.1660418705182554,
+       -0.02
+      ]
+     ],
+     "color": "#2a3527",
+     "alpha": 0.95,
+     "width": 0.00977000747785382,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.1386903565196984,
+       0.14598158834829644
+      ],
+      [
+       0.1543223684842645,
+       0.14598158834829644
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.1386903565196984,
+       0.2873298368960384
+      ],
+      [
+       0.1543223684842645,
+       0.2873298368960384
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.1386903565196984,
+       0.4222959594293445
+      ],
+      [
+       0.1543223684842645,
+       0.4222959594293445
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.1386903565196984,
+       0.5492198974430025
+      ],
+      [
+       0.1543223684842645,
+       0.5492198974430025
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.1386903565196984,
+       0.6636767682566188
+      ],
+      [
+       0.1543223684842645,
+       0.6636767682566188
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.1386903565196984,
+       0.7872922749634448
+      ],
+      [
+       0.1543223684842645,
+       0.7872922749634448
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.1386903565196984,
+       0.9363932235162695
+      ],
+      [
+       0.1543223684842645,
+       0.9363932235162695
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.3613262330227255,
+       1.02
+      ],
+      [
+       0.37232215670747115,
+       -0.02
+      ]
+     ],
+     "color": "#2a3527",
+     "alpha": 0.95,
+     "width": 0.013860225796338303,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.35023805238565486,
+       0.11945967494508944
+      ],
+      [
+       0.3724144136597961,
+       0.11945967494508944
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.35023805238565486,
+       0.2626605971937206
+      ],
+      [
+       0.3724144136597961,
+       0.2626605971937206
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.35023805238565486,
+       0.41064253401569506
+      ],
+      [
+       0.3724144136597961,
+       0.41064253401569506
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.35023805238565486,
+       0.5388141221829879
+      ],
+      [
+       0.3724144136597961,
+       0.5388141221829879
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.35023805238565486,
+       0.684037600883323
+      ],
+      [
+       0.3724144136597961,
+       0.684037600883323
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.35023805238565486,
+       0.8080802036739292
+      ],
+      [
+       0.3724144136597961,
+       0.8080802036739292
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.35023805238565486,
+       0.9423644648651403
+      ],
+      [
+       0.3724144136597961,
+       0.9423644648651403
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6908829563557005,
+       1.02
+      ],
+      [
+       0.7087048584937171,
+       -0.02
+      ]
+     ],
+     "color": "#2a3527",
+     "alpha": 0.95,
+     "width": 0.008938520458108591,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6837321399892137,
+       0.11496921493012412
+      ],
+      [
+       0.6980337727221874,
+       0.11496921493012412
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6837321399892137,
+       0.25400225624781875
+      ],
+      [
+       0.6980337727221874,
+       0.25400225624781875
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6837321399892137,
+       0.3645812890989425
+      ],
+      [
+       0.6980337727221874,
+       0.3645812890989425
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6837321399892137,
+       0.5019308337037047
+      ],
+      [
+       0.6980337727221874,
+       0.5019308337037047
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6837321399892137,
+       0.62446544810498
+      ],
+      [
+       0.6980337727221874,
+       0.62446544810498
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6837321399892137,
+       0.7680475943001849
+      ],
+      [
+       0.6980337727221874,
+       0.7680475943001849
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6837321399892137,
+       0.9011945437437139
+      ],
+      [
+       0.6980337727221874,
+       0.9011945437437139
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6474369441988925,
+       1.02
+      ],
+      [
+       0.6413523245200006,
+       -0.02
+      ]
+     ],
+     "color": "#2a3527",
+     "alpha": 0.95,
+     "width": 0.013976259466750221,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6362559366254924,
+       0.11440630729912357
+      ],
+      [
+       0.6586179517722927,
+       0.11440630729912357
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6362559366254924,
+       0.2612976749348189
+      ],
+      [
+       0.6586179517722927,
+       0.2612976749348189
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6362559366254924,
+       0.41270710834754554
+      ],
+      [
+       0.6586179517722927,
+       0.41270710834754554
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6362559366254924,
+       0.5402093659190391
+      ],
+      [
+       0.6586179517722927,
+       0.5402093659190391
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6362559366254924,
+       0.6923533452793785
+      ],
+      [
+       0.6586179517722927,
+       0.6923533452793785
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6362559366254924,
+       0.8458489079024366
+      ],
+      [
+       0.6586179517722927,
+       0.8458489079024366
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    },
+    {
+     "points": [
+      [
+       0.6362559366254924,
+       0.990265755746033
+      ],
+      [
+       0.6586179517722927,
+       0.990265755746033
+      ]
+     ],
+     "color": "#1e261c",
+     "alpha": 0.95,
+     "width": 0.002,
+     "back": false
+    }
+   ]
+  },
+  {
+   "id": "midnight_tokyo",
+   "name": "Midnight Tokyo",
+   "category": "Japanese & Lo-Fi",
+   "seed": "#5A3A9A",
+   "sky": [
+    "#0a0a24",
+    "#1a1640",
+    "#3a1a52"
+   ],
+   "stars": true,
+   "sun": null,
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "star_count": 60,
+   "star_band": 0.3,
+   "nebulae": [
+    {
+     "x": 0.3,
+     "y": 0.74,
+     "r": 0.4,
+     "alpha": 0.28,
+     "color": "#ff3fa4"
+    },
+    {
+     "x": 0.75,
+     "y": 0.76,
+     "r": 0.35,
+     "alpha": 0.24,
+     "color": "#2fd8ff"
+    }
+   ],
+   "city": [
+    {
+     "base": 1.0,
+     "hmin": 0.28,
+     "hmax": 0.48,
+     "wmin": 0.03,
+     "wmax": 0.06,
+     "lit": 0.12,
+     "seed": 3,
+     "color": "#16153a",
+     "light": "#ffcf7a",
+     "back": true
+    },
+    {
+     "base": 1.0,
+     "hmin": 0.12,
+     "hmax": 0.3,
+     "wmin": 0.04,
+     "wmax": 0.09,
+     "lit": 0.22,
+     "seed": 7,
+     "color": "#0b0b22",
+     "light": "#ffd890"
+    }
+   ],
+   "lines": [
+    {
+     "points": [
+      [
+       0.62,
+       0.7
+      ],
+      [
+       0.64,
+       0.4
+      ],
+      [
+       0.66,
+       0.7
+      ]
+     ],
+     "color": "#0b0b22",
+     "width": 0.006
+    }
+   ],
+   "circles": [
+    {
+     "x": 0.64,
+     "y": 0.4,
+     "r": 0.004,
+     "color": "#ff4f7a",
+     "glow": 5
+    }
+   ]
+  },
+  {
+   "id": "deep_space",
+   "name": "Deep Space",
+   "seed": "#6A5ACD",
+   "sky": [
+    "#04050E",
+    "#0C1030",
+    "#1A1040"
+   ],
+   "stars": true,
+   "star_count": 360,
+   "star_band": 1.0,
+   "sun": null,
+   "nebulae": [
+    {
+     "x": 0.3,
+     "y": 0.35,
+     "r": 0.35,
+     "alpha": 0.35,
+     "color": "#7B3FBF"
+    },
+    {
+     "x": 0.72,
+     "y": 0.62,
+     "r": 0.3,
+     "alpha": 0.3,
+     "color": "#2E6BD6"
+    },
+    {
+     "x": 0.55,
+     "y": 0.2,
+     "r": 0.18,
+     "alpha": 0.22,
+     "color": "#D94FA0"
+    }
+   ],
+   "planets": [
+    {
+     "x": 0.82,
+     "y": 0.24,
+     "r": 0.035,
+     "colors": [
+      "#7FB7E6",
+      "#5A8FD0",
+      "#9AD0F0"
+     ],
+     "shade": 0.6
+    }
+   ],
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "category": "Cosmic & Sci-Fi"
+  },
+  {
+   "id": "the_sun",
+   "name": "The Sun",
+   "seed": "#E8873A",
+   "sky": [
+    "#14060A",
+    "#2A0C0A",
+    "#0B0406"
+   ],
+   "stars": true,
+   "star_count": 220,
+   "star_band": 1.0,
+   "sun": {
+    "x": 0.62,
+    "y": 0.48,
+    "r": 0.12,
+    "color": "#FFB04A",
+    "glow": 0.5
+   },
+   "nebulae": [
+    {
+     "x": 0.62,
+     "y": 0.48,
+     "r": 0.32,
+     "alpha": 0.3,
+     "color": "#FF6A1F"
+    },
+    {
+     "x": 0.62,
+     "y": 0.48,
+     "r": 0.17,
+     "alpha": 0.55,
+     "color": "#FFD27A"
+    }
+   ],
+   "planets": [
+    {
+     "x": 0.18,
+     "y": 0.7,
+     "r": 0.025,
+     "colors": [
+      "#8A7A6A",
+      "#6E6156"
+     ],
+     "shade": 0.75
+    }
+   ],
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "category": "Cosmic & Sci-Fi"
+  },
+  {
+   "id": "full_moon",
+   "name": "Full Moon",
+   "seed": "#5C6F9E",
+   "sky": [
+    "#060A1A",
+    "#15224A",
+    "#2A3B68"
+   ],
+   "stars": true,
+   "star_count": 200,
+   "sun": null,
+   "planets": [
+    {
+     "x": 0.7,
+     "y": 0.28,
+     "r": 0.085,
+     "colors": [
+      "#ECE8DC",
+      "#E2DDCF",
+      "#EFEBE0"
+     ],
+     "shade": 0.32,
+     "craters": [
+      {
+       "dx": -0.35,
+       "dy": -0.25,
+       "r": 0.22
+      },
+      {
+       "dx": 0.3,
+       "dy": 0.1,
+       "r": 0.16
+      },
+      {
+       "dx": -0.05,
+       "dy": 0.45,
+       "r": 0.12
+      },
+      {
+       "dx": 0.4,
+       "dy": -0.45,
+       "r": 0.09
+      },
+      {
+       "dx": -0.5,
+       "dy": 0.3,
+       "r": 0.1
+      }
+     ]
+    }
+   ],
+   "nebulae": [
+    {
+     "x": 0.7,
+     "y": 0.28,
+     "r": 0.3,
+     "alpha": 0.18,
+     "color": "#DDE6FF"
+    }
+   ],
+   "ridges": [
+    {
+     "color": "#22325A",
+     "base": 0.66,
+     "amp": 0.1,
+     "freq": 1.3,
+     "phase": 1.1,
+     "pine": 0
+    },
+    {
+     "color": "#172443",
+     "base": 0.78,
+     "amp": 0.07,
+     "freq": 1.9,
+     "phase": 3.2,
+     "pine": 0.06
+    },
+    {
+     "color": "#0C1428",
+     "base": 0.9,
+     "amp": 0.04,
+     "freq": 2.7,
+     "phase": 0.4,
+     "pine": 0.1
+    }
+   ],
+   "water": {
+    "y": 0.8,
+    "top": "#2A3B68",
+    "bottom": "#0C1428"
+   },
+   "mist": [
+    {
+     "y": 0.72,
+     "h": 0.08,
+     "alpha": 0.18,
+     "color": "#8FA4D6"
+    }
+   ],
+   "category": "Cosmic & Sci-Fi"
+  },
+  {
+   "id": "jupiter",
+   "name": "Jupiter",
+   "seed": "#C98E5A",
+   "sky": [
+    "#05060C",
+    "#0E0F1E",
+    "#1C1626"
+   ],
+   "stars": true,
+   "star_count": 260,
+   "star_band": 1.0,
+   "sun": null,
+   "planets": [
+    {
+     "x": 0.66,
+     "y": 0.56,
+     "r": 0.24,
+     "colors": [
+      "#EAD7B6",
+      "#C98E5A",
+      "#F2E4CA",
+      "#A9683D",
+      "#DDBA90",
+      "#F0DDBF"
+     ],
+     "shade": 0.7,
+     "craters": [
+      {
+       "dx": 0.25,
+       "dy": 0.32,
+       "r": 0.13
+      }
+     ]
+    },
+    {
+     "x": 0.2,
+     "y": 0.26,
+     "r": 0.03,
+     "colors": [
+      "#D9C08A",
+      "#C7A86C"
+     ],
+     "ring": "#CDB98E",
+     "shade": 0.6
+    },
+    {
+     "x": 0.33,
+     "y": 0.7,
+     "r": 0.012,
+     "colors": [
+      "#CFCAC2"
+     ],
+     "shade": 0.6
+    }
+   ],
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "category": "Cosmic & Sci-Fi"
+  },
+  {
+   "id": "meteor_shower",
+   "name": "Meteor Shower",
+   "seed": "#4E6BB0",
+   "sky": [
+    "#070A1E",
+    "#1A2550",
+    "#3A3F70"
+   ],
+   "stars": true,
+   "star_count": 240,
+   "sun": null,
+   "meteors": [
+    {
+     "x": 0.3,
+     "y": 0.22,
+     "len": 0.16,
+     "angle": 32,
+     "width": 0.004,
+     "color": "#BFE3FF"
+    },
+    {
+     "x": 0.55,
+     "y": 0.15,
+     "len": 0.12,
+     "angle": 32,
+     "width": 0.003,
+     "color": "#FFFFFF"
+    },
+    {
+     "x": 0.78,
+     "y": 0.3,
+     "len": 0.2,
+     "angle": 32,
+     "width": 0.005,
+     "color": "#FFD8A8"
+    },
+    {
+     "x": 0.45,
+     "y": 0.4,
+     "len": 0.09,
+     "angle": 32,
+     "width": 0.003,
+     "color": "#CDE8FF"
+    },
+    {
+     "x": 0.9,
+     "y": 0.12,
+     "len": 0.1,
+     "angle": 32,
+     "width": 0.003,
+     "color": "#FFFFFF"
+    },
+    {
+     "x": 0.18,
+     "y": 0.45,
+     "len": 0.07,
+     "angle": 32,
+     "width": 0.0025,
+     "color": "#E6D8FF"
+    }
+   ],
+   "ridges": [
+    {
+     "color": "#2A3360",
+     "base": 0.66,
+     "amp": 0.1,
+     "freq": 1.3,
+     "phase": 1.1,
+     "pine": 0
+    },
+    {
+     "color": "#1A2142",
+     "base": 0.78,
+     "amp": 0.07,
+     "freq": 1.9,
+     "phase": 3.2,
+     "pine": 0.06
+    },
+    {
+     "color": "#0D1126",
+     "base": 0.9,
+     "amp": 0.04,
+     "freq": 2.7,
+     "phase": 0.4,
+     "pine": 0.1
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.74,
+     "h": 0.08,
+     "alpha": 0.2,
+     "color": "#7A86C2"
+    }
+   ],
+   "category": "Cosmic & Sci-Fi"
+  },
+  {
+   "id": "alien_visit",
+   "name": "Alien Visit",
+   "seed": "#5FBF7A",
+   "sky": [
+    "#0A0820",
+    "#251A4A",
+    "#3E6A5A"
+   ],
+   "stars": true,
+   "star_count": 180,
+   "sun": null,
+   "planets": [
+    {
+     "x": 0.16,
+     "y": 0.2,
+     "r": 0.04,
+     "colors": [
+      "#C7A2FF",
+      "#9C7BE0"
+     ],
+     "ring": "#E2CCFF",
+     "shade": 0.55
+    }
+   ],
+   "ridges": [
+    {
+     "color": "#2D3A5C",
+     "base": 0.68,
+     "amp": 0.08,
+     "freq": 1.2,
+     "phase": 0.8,
+     "pine": 0
+    },
+    {
+     "color": "#1D2A3A",
+     "base": 0.84,
+     "amp": 0.03,
+     "freq": 1.6,
+     "phase": 2.4,
+     "pine": 0
+    }
+   ],
+   "water": null,
+   "mist": [],
+   "ufos": [
+    {
+     "x": 0.62,
+     "y": 0.3,
+     "w": 0.13,
+     "color": "#9AA6B8",
+     "beam": true
+    }
+   ],
+   "aliens": [
+    {
+     "x": 0.58,
+     "y": 0.8,
+     "s": 0.022,
+     "color": "#7CE08A"
+    },
+    {
+     "x": 0.67,
+     "y": 0.81,
+     "s": 0.017,
+     "color": "#8BEA98"
+    },
+    {
+     "x": 0.3,
+     "y": 0.82,
+     "s": 0.014,
+     "color": "#6FD27E"
+    }
+   ],
+   "category": "Cosmic & Sci-Fi"
+  },
+  {
+   "id": "saturn_rings",
+   "name": "Saturn Rings",
+   "category": "Cosmic & Sci-Fi",
+   "seed": "#C9995A",
+   "sky": [
+    "#07061a",
+    "#141033",
+    "#1f1440"
+   ],
+   "stars": true,
+   "sun": null,
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "star_count": 300,
+   "star_band": 1.0,
+   "nebulae": [
+    {
+     "x": 0.25,
+     "y": 0.6,
+     "r": 0.35,
+     "alpha": 0.18,
+     "color": "#6a4aa8"
+    },
+    {
+     "x": 0.6,
+     "y": 0.85,
+     "r": 0.3,
+     "alpha": 0.12,
+     "color": "#3a6ab0"
+    }
+   ],
+   "planets": [
+    {
+     "x": 0.72,
+     "y": 0.3,
+     "r": 0.12,
+     "colors": [
+      "#e3c08a",
+      "#c9995a",
+      "#edd3a4",
+      "#b88550"
+     ],
+     "ring": "#d8c39a",
+     "shade": 0.6
+    },
+    {
+     "x": 0.42,
+     "y": 0.22,
+     "r": 0.012,
+     "colors": [
+      "#cfc8bb"
+     ],
+     "shade": 0.6
+    },
+    {
+     "x": 0.92,
+     "y": 0.62,
+     "r": 0.009,
+     "colors": [
+      "#b8b0a2"
+     ],
+     "shade": 0.6
+    }
+   ]
+  },
+  {
+   "id": "solar_eclipse",
+   "name": "Solar Eclipse",
+   "category": "Cosmic & Sci-Fi",
+   "seed": "#B08A50",
+   "sky": [
+    "#020208",
+    "#06061a",
+    "#0a0a20"
+   ],
+   "stars": true,
+   "sun": null,
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "star_count": 200,
+   "star_band": 1.0,
+   "nebulae": [
+    {
+     "x": 0.5,
+     "y": 0.42,
+     "r": 0.26,
+     "alpha": 0.35,
+     "color": "#ffcf8a"
+    },
+    {
+     "x": 0.5,
+     "y": 0.42,
+     "r": 0.15,
+     "alpha": 0.45,
+     "color": "#dfe6ff"
+    }
+   ],
+   "circles": [
+    {
+     "x": 0.5,
+     "y": 0.42,
+     "r": 0.092,
+     "color": "#ffe2b0",
+     "alpha": 0.95,
+     "stroke": 0.005,
+     "fill": false,
+     "glow": 1.6
+    },
+    {
+     "x": 0.5,
+     "y": 0.42,
+     "r": 0.09,
+     "color": "#020206"
+    }
+   ]
+  },
+  {
+   "id": "nebula_drift",
+   "name": "Nebula Drift",
+   "category": "Cosmic & Sci-Fi",
+   "seed": "#7A4FB0",
+   "sky": [
+    "#0a0618",
+    "#120a2a",
+    "#0a1428"
+   ],
+   "stars": true,
+   "sun": null,
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "star_count": 380,
+   "star_band": 1.0,
+   "nebulae": [
+    {
+     "x": 0.3,
+     "y": 0.4,
+     "r": 0.42,
+     "alpha": 0.35,
+     "color": "#7b3fbf"
+    },
+    {
+     "x": 0.65,
+     "y": 0.55,
+     "r": 0.38,
+     "alpha": 0.3,
+     "color": "#1fa3a8"
+    },
+    {
+     "x": 0.5,
+     "y": 0.25,
+     "r": 0.25,
+     "alpha": 0.28,
+     "color": "#d9578f"
+    },
+    {
+     "x": 0.82,
+     "y": 0.3,
+     "r": 0.22,
+     "alpha": 0.22,
+     "color": "#5a4ad9"
+    },
+    {
+     "x": 0.2,
+     "y": 0.75,
+     "r": 0.25,
+     "alpha": 0.2,
+     "color": "#2b8fd6"
+    }
+   ]
+  },
+  {
+   "id": "lunar_base",
+   "name": "Lunar Base",
+   "category": "Cosmic & Sci-Fi",
+   "seed": "#5B7AA0",
+   "sky": [
+    "#020308",
+    "#060a18"
+   ],
+   "stars": true,
+   "sun": null,
+   "ridges": [
+    {
+     "color": "#6f7d92",
+     "base": 0.8,
+     "amp": 0.05,
+     "freq": 0.6,
+     "phase": 1,
+     "pine": 0
+    },
+    {
+     "color": "#4f5b6e",
+     "base": 0.92,
+     "amp": 0.02,
+     "freq": 0.9,
+     "phase": 3,
+     "pine": 0
+    }
+   ],
+   "water": null,
+   "mist": [],
+   "star_count": 300,
+   "star_band": 0.7,
+   "planets": [
+    {
+     "x": 0.72,
+     "y": 0.25,
+     "r": 0.06,
+     "colors": [
+      "#2f6fc7",
+      "#3f9a6a",
+      "#2f6fc7"
+     ],
+     "shade": 0.65,
+     "craters": [
+      {
+       "dx": -0.2,
+       "dy": -0.3,
+       "r": 0.35
+      },
+      {
+       "dx": 0.35,
+       "dy": 0.25,
+       "r": 0.25
+      }
+     ]
+    }
+   ],
+   "circles": [
+    {
+     "x": 0.32,
+     "y": 0.8,
+     "r": 0.06,
+     "color": "#9ad0ff",
+     "alpha": 0.3,
+     "glow": 2.2,
+     "fill": false
+    },
+    {
+     "x": 0.62,
+     "y": 0.9,
+     "r": 0.025,
+     "color": "#3f4a5c",
+     "alpha": 0.7
+    },
+    {
+     "x": 0.82,
+     "y": 0.95,
+     "r": 0.03,
+     "color": "#3f4a5c",
+     "alpha": 0.7
+    },
+    {
+     "x": 0.1,
+     "y": 0.93,
+     "r": 0.02,
+     "color": "#3f4a5c",
+     "alpha": 0.7
+    },
+    {
+     "x": 0.3,
+     "y": 0.81,
+     "r": 0.004,
+     "color": "#ffe08a",
+     "glow": 3
+    },
+    {
+     "x": 0.34,
+     "y": 0.81,
+     "r": 0.004,
+     "color": "#ffe08a",
+     "glow": 3
+    }
+   ],
+   "shapes": [
+    {
+     "points": [
+      [
+       0.39,
+       0.84
+      ],
+      [
+       0.38913818384165966,
+       0.8274852427967815
+      ],
+      [
+       0.38657395614066076,
+       0.8152786404500042
+      ],
+      [
+       0.38237045669318576,
+       0.8036807600208362
+      ],
+      [
+       0.3766311896062463,
+       0.7929771798166021
+      ],
+      [
+       0.3694974746830583,
+       0.7834314575050761
+      ],
+      [
+       0.3611449676604731,
+       0.7752786404500042
+      ],
+      [
+       0.3517793349817683,
+       0.7687194780649306
+      ],
+      [
+       0.34163118960624633,
+       0.7639154786963877
+      ],
+      [
+       0.33095041255281615,
+       0.760984932752389
+      ],
+      [
+       0.32,
+       0.76
+      ],
+      [
+       0.30904958744718386,
+       0.760984932752389
+      ],
+      [
+       0.2983688103937537,
+       0.7639154786963877
+      ],
+      [
+       0.28822066501823174,
+       0.7687194780649306
+      ],
+      [
+       0.2788550323395269,
+       0.7752786404500042
+      ],
+      [
+       0.2705025253169417,
+       0.7834314575050761
+      ],
+      [
+       0.2633688103937537,
+       0.7929771798166021
+      ],
+      [
+       0.25762954330681426,
+       0.8036807600208362
+      ],
+      [
+       0.25342604385933926,
+       0.8152786404500042
+      ],
+      [
+       0.25086181615834036,
+       0.8274852427967815
+      ],
+      [
+       0.25,
+       0.84
+      ]
+     ],
+     "color": "#b9d4ff",
+     "alpha": 0.55
+    },
+    {
+     "points": [
+      [
+       0.39,
+       0.84
+      ],
+      [
+       0.47,
+       0.84
+      ],
+      [
+       0.47,
+       0.825
+      ],
+      [
+       0.39,
+       0.825
+      ]
+     ],
+     "color": "#8090a8"
+    }
+   ]
+  },
+  {
+   "id": "retro_arcade",
+   "name": "Retro Arcade",
+   "seed": "#D94FC4",
+   "sky": [
+    "#0E0022",
+    "#3A0A5E",
+    "#FF4FA3"
+   ],
+   "stars": true,
+   "star_count": 120,
+   "star_band": 0.45,
+   "sun": {
+    "x": 0.5,
+    "y": 0.52,
+    "r": 0.13,
+    "color": "#FFC64A",
+    "glow": 0.55,
+    "stripes": 7,
+    "stripe_color": "#5A0F5E"
+   },
+   "grid": {
+    "horizon": 0.64,
+    "floor": [
+     "#1C0038",
+     "#07000F"
+    ],
+    "color": "#FF4FD8",
+    "alpha": 0.75
+   },
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "category": "Engineering & Retro"
+  },
+  {
+   "id": "pixel_quest",
+   "name": "Pixel Quest",
+   "seed": "#4FA3E0",
+   "sky": [
+    "#5DB8F5",
+    "#A8DCFF"
+   ],
+   "stars": false,
+   "pixel": 8,
+   "sun": {
+    "x": 0.86,
+    "y": 0.16,
+    "r": 0.045,
+    "color": "#FFF1A8",
+    "glow": 0.3
+   },
+   "ridges": [
+    {
+     "color": "#8FD27A",
+     "base": 0.7,
+     "amp": 0.09,
+     "freq": 1.1,
+     "phase": 0.6,
+     "pine": 0
+    },
+    {
+     "color": "#5DBB4A",
+     "base": 0.84,
+     "amp": 0,
+     "freq": 1,
+     "phase": 0,
+     "pine": 0
+    },
+    {
+     "color": "#8B5A2B",
+     "base": 0.87,
+     "amp": 0,
+     "freq": 1,
+     "phase": 0,
+     "pine": 0
+    }
+   ],
+   "water": null,
+   "mist": [],
+   "blocks": [
+    {
+     "x": 0.4,
+     "y": 0.52,
+     "w": 0.035,
+     "h": 0.062,
+     "color": "#C0602C"
+    },
+    {
+     "x": 0.435,
+     "y": 0.52,
+     "w": 0.035,
+     "h": 0.062,
+     "color": "#F2B632"
+    },
+    {
+     "x": 0.47,
+     "y": 0.52,
+     "w": 0.035,
+     "h": 0.062,
+     "color": "#C0602C"
+    },
+    {
+     "x": 0.505,
+     "y": 0.52,
+     "w": 0.035,
+     "h": 0.062,
+     "color": "#F2B632"
+    },
+    {
+     "x": 0.72,
+     "y": 0.4,
+     "w": 0.035,
+     "h": 0.062,
+     "color": "#F2B632"
+    },
+    {
+     "x": 0.18,
+     "y": 0.74,
+     "w": 0.05,
+     "h": 0.1,
+     "color": "#3FA34D"
+    }
+   ],
+   "coins": [
+    {
+     "x": 0.44,
+     "y": 0.44,
+     "r": 0.012,
+     "color": "#FFD23F"
+    },
+    {
+     "x": 0.51,
+     "y": 0.44,
+     "r": 0.012,
+     "color": "#FFD23F"
+    },
+    {
+     "x": 0.737,
+     "y": 0.32,
+     "r": 0.012,
+     "color": "#FFD23F"
+    },
+    {
+     "x": 0.6,
+     "y": 0.7,
+     "r": 0.012,
+     "color": "#FFD23F"
+    }
+   ],
+   "category": "Engineering & Retro"
+  },
+  {
+   "id": "pixel_sunset",
+   "name": "Pixel Mountains",
+   "seed": "#E07A5F",
+   "sky": [
+    "#2B1B4A",
+    "#B4476A",
+    "#F6A66A"
+   ],
+   "stars": true,
+   "star_count": 60,
+   "star_band": 0.3,
+   "pixel": 10,
+   "sun": {
+    "x": 0.5,
+    "y": 0.6,
+    "r": 0.07,
+    "color": "#FFD39A",
+    "glow": 0.5
+   },
+   "ridges": [
+    {
+     "color": "#7A3B6A",
+     "base": 0.6,
+     "amp": 0.16,
+     "freq": 1.3,
+     "phase": 0.9,
+     "pine": 0
+    },
+    {
+     "color": "#4A2550",
+     "base": 0.74,
+     "amp": 0.1,
+     "freq": 2.0,
+     "phase": 2.7,
+     "pine": 0.05
+    },
+    {
+     "color": "#24132E",
+     "base": 0.88,
+     "amp": 0.05,
+     "freq": 2.8,
+     "phase": 4.4,
+     "pine": 0.1
+    }
+   ],
+   "water": null,
+   "mist": [
+    {
+     "y": 0.66,
+     "h": 0.06,
+     "alpha": 0.3,
+     "color": "#F2A07A"
+    }
+   ],
+   "category": "Engineering & Retro"
+  },
+  {
+   "id": "pcb_midnight",
+   "name": "PCB Midnight",
+   "category": "Engineering & Retro",
+   "seed": "#1F7A5E",
+   "sky": [
+    "#062019",
+    "#0a2a24",
+    "#061a16"
+   ],
+   "stars": false,
+   "sun": null,
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "flat_grid": {
+    "step": 0.04,
+    "alpha": 0.25,
+    "color": "#1f4a3e"
+   },
+   "lines": [
+    {
+     "points": [
+      [
+       0.44,
+       0.56
+      ],
+      [
+       0.32,
+       0.56
+      ],
+      [
+       0.32,
+       0.68
+      ],
+      [
+       0.44,
+       0.68
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.08,
+       0.8
+      ],
+      [
+       0.08,
+       1
+      ],
+      [
+       0.08,
+       0.92
+      ],
+      [
+       0.08,
+       0.84
+      ],
+      [
+       0,
+       0.84
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.04,
+       0.48
+      ],
+      [
+       0.04,
+       0.36
+      ],
+      [
+       0.04,
+       0.44
+      ],
+      [
+       0.04,
+       0.6
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.4,
+       0.56
+      ],
+      [
+       0.4,
+       0.68
+      ],
+      [
+       0.4,
+       0.6
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.56,
+       0.12
+      ],
+      [
+       0.56,
+       0.2
+      ],
+      [
+       0.56,
+       0.08
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.2,
+       0.92
+      ],
+      [
+       0.4,
+       0.92
+      ],
+      [
+       0.24,
+       0.92
+      ],
+      [
+       0.4,
+       0.92
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.0,
+       0.4
+      ],
+      [
+       0,
+       0.4
+      ],
+      [
+       0.12,
+       0.4
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.68,
+       0.2
+      ],
+      [
+       0.48,
+       0.2
+      ],
+      [
+       0.48,
+       0
+      ],
+      [
+       0.4,
+       0
+      ],
+      [
+       0.48,
+       0
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.2,
+       0.4
+      ],
+      [
+       0.2,
+       0.32
+      ],
+      [
+       0.2,
+       0.12
+      ],
+      [
+       0.36,
+       0.12
+      ],
+      [
+       0.28,
+       0.12
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.2,
+       0.64
+      ],
+      [
+       0.2,
+       0.84
+      ],
+      [
+       0.44,
+       0.84
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.12,
+       0.4
+      ],
+      [
+       0,
+       0.4
+      ],
+      [
+       0,
+       0.4
+      ],
+      [
+       0,
+       0.2
+      ],
+      [
+       0,
+       0
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.04,
+       0.12
+      ],
+      [
+       0.04,
+       0
+      ],
+      [
+       0.2,
+       0
+      ],
+      [
+       0.2,
+       0
+      ],
+      [
+       0.04,
+       0
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.2,
+       0.92
+      ],
+      [
+       0.4,
+       0.92
+      ],
+      [
+       0.32,
+       0.92
+      ],
+      [
+       0.56,
+       0.92
+      ],
+      [
+       0.56,
+       0.84
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.36,
+       0.88
+      ],
+      [
+       0.36,
+       0.8
+      ],
+      [
+       0.36,
+       0.96
+      ],
+      [
+       0.36,
+       0.88
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.6,
+       0.08
+      ],
+      [
+       0.6,
+       0.2
+      ],
+      [
+       0.6,
+       0
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.56,
+       0.72
+      ],
+      [
+       0.56,
+       0.56
+      ],
+      [
+       0.64,
+       0.56
+      ],
+      [
+       0.64,
+       0.64
+      ],
+      [
+       0.64,
+       0.44
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.36,
+       0.0
+      ],
+      [
+       0.2,
+       0.0
+      ],
+      [
+       0.2,
+       0.2
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.92,
+       0.68
+      ],
+      [
+       0.68,
+       0.68
+      ],
+      [
+       0.68,
+       0.52
+      ],
+      [
+       0.68,
+       0.6
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.24,
+       0.68
+      ],
+      [
+       0.24,
+       0.84
+      ],
+      [
+       0.24,
+       1
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.16,
+       0.92
+      ],
+      [
+       0.16,
+       1
+      ],
+      [
+       0.28,
+       1
+      ],
+      [
+       0.28,
+       0.88
+      ],
+      [
+       0.4,
+       0.88
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.12,
+       0.48
+      ],
+      [
+       0.12,
+       0.6
+      ],
+      [
+       0.28,
+       0.6
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    },
+    {
+     "points": [
+      [
+       0.92,
+       0.84
+      ],
+      [
+       0.92,
+       1
+      ],
+      [
+       0.92,
+       1
+      ],
+      [
+       0.76,
+       1
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.5,
+     "width": 0.0025
+    }
+   ],
+   "circles": [
+    {
+     "x": 0.44,
+     "y": 0.56,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.44,
+     "y": 0.68,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.08,
+     "y": 0.8,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0,
+     "y": 0.84,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.04,
+     "y": 0.48,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.04,
+     "y": 0.6,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.4,
+     "y": 0.56,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.4,
+     "y": 0.6,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.56,
+     "y": 0.12,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.56,
+     "y": 0.08,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.2,
+     "y": 0.92,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.4,
+     "y": 0.92,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.0,
+     "y": 0.4,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.12,
+     "y": 0.4,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.68,
+     "y": 0.2,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.48,
+     "y": 0,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.2,
+     "y": 0.4,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.28,
+     "y": 0.12,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.2,
+     "y": 0.64,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.44,
+     "y": 0.84,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.12,
+     "y": 0.4,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0,
+     "y": 0,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.04,
+     "y": 0.12,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.04,
+     "y": 0,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.2,
+     "y": 0.92,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.56,
+     "y": 0.84,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.36,
+     "y": 0.88,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.36,
+     "y": 0.88,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.6,
+     "y": 0.08,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.6,
+     "y": 0,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.56,
+     "y": 0.72,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.64,
+     "y": 0.44,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.36,
+     "y": 0.0,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.2,
+     "y": 0.2,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.92,
+     "y": 0.68,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.68,
+     "y": 0.6,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.24,
+     "y": 0.68,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0,
+     "y": 1,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.16,
+     "y": 0.92,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.4,
+     "y": 0.88,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.12,
+     "y": 0.48,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.28,
+     "y": 0.6,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.92,
+     "y": 0.84,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.76,
+     "y": 1,
+     "r": 0.005,
+     "color": "#e0b060",
+     "alpha": 0.85
+    },
+    {
+     "x": 0.32,
+     "y": 0.68,
+     "r": 0.0025,
+     "color": "#fff0b0",
+     "glow": 7
+    },
+    {
+     "x": 0.56,
+     "y": 0.2,
+     "r": 0.0025,
+     "color": "#fff0b0",
+     "glow": 7
+    },
+    {
+     "x": 0.2,
+     "y": 0.12,
+     "r": 0.0025,
+     "color": "#fff0b0",
+     "glow": 7
+    },
+    {
+     "x": 0.32,
+     "y": 0.92,
+     "r": 0.0025,
+     "color": "#fff0b0",
+     "glow": 7
+    },
+    {
+     "x": 0.2,
+     "y": 0.0,
+     "r": 0.0025,
+     "color": "#fff0b0",
+     "glow": 7
+    },
+    {
+     "x": 0.12,
+     "y": 0.6,
+     "r": 0.0025,
+     "color": "#fff0b0",
+     "glow": 7
+    }
+   ],
+   "shapes": [
+    {
+     "points": [
+      [
+       0.42,
+       0.56
+      ],
+      [
+       0.58,
+       0.56
+      ],
+      [
+       0.58,
+       0.4
+      ],
+      [
+       0.42,
+       0.4
+      ]
+     ],
+     "color": "#0b1512"
+    },
+    {
+     "points": [
+      [
+       0.12,
+       0.76
+      ],
+      [
+       0.22,
+       0.76
+      ],
+      [
+       0.22,
+       0.68
+      ],
+      [
+       0.12,
+       0.68
+      ]
+     ],
+     "color": "#0b1512"
+    },
+    {
+     "points": [
+      [
+       0.43,
+       0.4
+      ],
+      [
+       0.437,
+       0.4
+      ],
+      [
+       0.437,
+       0.385
+      ],
+      [
+       0.43,
+       0.385
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.43,
+       0.575
+      ],
+      [
+       0.437,
+       0.575
+      ],
+      [
+       0.437,
+       0.56
+      ],
+      [
+       0.43,
+       0.56
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.449,
+       0.4
+      ],
+      [
+       0.456,
+       0.4
+      ],
+      [
+       0.456,
+       0.385
+      ],
+      [
+       0.449,
+       0.385
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.449,
+       0.575
+      ],
+      [
+       0.456,
+       0.575
+      ],
+      [
+       0.456,
+       0.56
+      ],
+      [
+       0.449,
+       0.56
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.46799999999999997,
+       0.4
+      ],
+      [
+       0.475,
+       0.4
+      ],
+      [
+       0.475,
+       0.385
+      ],
+      [
+       0.46799999999999997,
+       0.385
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.46799999999999997,
+       0.575
+      ],
+      [
+       0.475,
+       0.575
+      ],
+      [
+       0.475,
+       0.56
+      ],
+      [
+       0.46799999999999997,
+       0.56
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.487,
+       0.4
+      ],
+      [
+       0.494,
+       0.4
+      ],
+      [
+       0.494,
+       0.385
+      ],
+      [
+       0.487,
+       0.385
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.487,
+       0.575
+      ],
+      [
+       0.494,
+       0.575
+      ],
+      [
+       0.494,
+       0.56
+      ],
+      [
+       0.487,
+       0.56
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.506,
+       0.4
+      ],
+      [
+       0.513,
+       0.4
+      ],
+      [
+       0.513,
+       0.385
+      ],
+      [
+       0.506,
+       0.385
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.506,
+       0.575
+      ],
+      [
+       0.513,
+       0.575
+      ],
+      [
+       0.513,
+       0.56
+      ],
+      [
+       0.506,
+       0.56
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.525,
+       0.4
+      ],
+      [
+       0.532,
+       0.4
+      ],
+      [
+       0.532,
+       0.385
+      ],
+      [
+       0.525,
+       0.385
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.525,
+       0.575
+      ],
+      [
+       0.532,
+       0.575
+      ],
+      [
+       0.532,
+       0.56
+      ],
+      [
+       0.525,
+       0.56
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.544,
+       0.4
+      ],
+      [
+       0.5509999999999999,
+       0.4
+      ],
+      [
+       0.5509999999999999,
+       0.385
+      ],
+      [
+       0.544,
+       0.385
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.544,
+       0.575
+      ],
+      [
+       0.5509999999999999,
+       0.575
+      ],
+      [
+       0.5509999999999999,
+       0.56
+      ],
+      [
+       0.544,
+       0.56
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.563,
+       0.4
+      ],
+      [
+       0.5700000000000001,
+       0.4
+      ],
+      [
+       0.5700000000000001,
+       0.385
+      ],
+      [
+       0.563,
+       0.385
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    },
+    {
+     "points": [
+      [
+       0.563,
+       0.575
+      ],
+      [
+       0.5700000000000001,
+       0.575
+      ],
+      [
+       0.5700000000000001,
+       0.56
+      ],
+      [
+       0.563,
+       0.56
+      ]
+     ],
+     "color": "#c9933a",
+     "alpha": 0.8
+    }
+   ]
+  },
+  {
+   "id": "oscilloscope",
+   "name": "Oscilloscope Glow",
+   "category": "Engineering & Retro",
+   "seed": "#2FAF6A",
+   "sky": [
+    "#050807",
+    "#0a0f0c",
+    "#050807"
+   ],
+   "stars": false,
+   "sun": null,
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "flat_grid": {
+    "step": 0.05,
+    "alpha": 0.45,
+    "color": "#1f3b2c"
+   },
+   "nebulae": [
+    {
+     "x": 0.5,
+     "y": 0.5,
+     "r": 0.6,
+     "alpha": 0.12,
+     "color": "#3fff9a"
+    }
+   ],
+   "lines": [
+    {
+     "points": [
+      [
+       0,
+       0.5
+      ],
+      [
+       1,
+       0.5
+      ]
+     ],
+     "color": "#2f5a42",
+     "alpha": 0.8,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.5,
+       0
+      ],
+      [
+       0.5,
+       1
+      ]
+     ],
+     "color": "#2f5a42",
+     "alpha": 0.8,
+     "width": 0.0015
+    }
+   ],
+   "waves": [
+    {
+     "y": 0.45,
+     "amp": 0.12,
+     "freq": 2.2,
+     "phase": 0,
+     "width": 0.003,
+     "color": "#5dff9a",
+     "alpha": 0.95,
+     "glow": true
+    },
+    {
+     "y": 0.56,
+     "amp": 0.07,
+     "freq": 3.5,
+     "phase": 1.3,
+     "width": 0.0025,
+     "color": "#3fe0ff",
+     "alpha": 0.75,
+     "glow": true
+    }
+   ]
+  },
+  {
+   "id": "starlight_train",
+   "name": "Starlight Train",
+   "category": "Engineering & Retro",
+   "seed": "#2A4A8A",
+   "sky": [
+    "#06102a",
+    "#12285a",
+    "#1f3c74"
+   ],
+   "stars": true,
+   "sun": {
+    "x": 0.2,
+    "y": 0.2,
+    "r": 0.03,
+    "color": "#eef2ff",
+    "glow": 0.35
+   },
+   "ridges": [
+    {
+     "color": "#16264a",
+     "base": 0.72,
+     "amp": 0.08,
+     "freq": 1.1,
+     "phase": 0.8,
+     "pine": 0
+    },
+    {
+     "color": "#0d1832",
+     "base": 0.97,
+     "amp": 0.03,
+     "freq": 1.6,
+     "phase": 2.5,
+     "pine": 0.05
+    }
+   ],
+   "water": null,
+   "mist": [],
+   "star_count": 260,
+   "star_band": 0.6,
+   "lines": [
+    {
+     "points": [
+      [
+       0,
+       0.625
+      ],
+      [
+       1,
+       0.625
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.008
+    },
+    {
+     "points": [
+      [
+       0.0,
+       0.625
+      ],
+      [
+       0.01,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.0,
+       0.63
+      ],
+      [
+       0.06,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.06,
+       0.63
+      ],
+      [
+       0.0,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.06,
+       0.625
+      ],
+      [
+       0.06999999999999999,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.06,
+       0.63
+      ],
+      [
+       0.12,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.12,
+       0.63
+      ],
+      [
+       0.06,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.12,
+       0.625
+      ],
+      [
+       0.13,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.12,
+       0.63
+      ],
+      [
+       0.18,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.18,
+       0.63
+      ],
+      [
+       0.12,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.18,
+       0.625
+      ],
+      [
+       0.19,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.18,
+       0.63
+      ],
+      [
+       0.24,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.24,
+       0.63
+      ],
+      [
+       0.18,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.24,
+       0.625
+      ],
+      [
+       0.25,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.24,
+       0.63
+      ],
+      [
+       0.3,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.3,
+       0.63
+      ],
+      [
+       0.24,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.3,
+       0.625
+      ],
+      [
+       0.31,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.3,
+       0.63
+      ],
+      [
+       0.36,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.36,
+       0.63
+      ],
+      [
+       0.3,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.36,
+       0.625
+      ],
+      [
+       0.37,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.36,
+       0.63
+      ],
+      [
+       0.42,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.42,
+       0.63
+      ],
+      [
+       0.36,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.42,
+       0.625
+      ],
+      [
+       0.43,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.42,
+       0.63
+      ],
+      [
+       0.48,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.48,
+       0.63
+      ],
+      [
+       0.42,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.48,
+       0.625
+      ],
+      [
+       0.49,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.48,
+       0.63
+      ],
+      [
+       0.54,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.54,
+       0.63
+      ],
+      [
+       0.48,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.54,
+       0.625
+      ],
+      [
+       0.55,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.54,
+       0.63
+      ],
+      [
+       0.6000000000000001,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.6000000000000001,
+       0.63
+      ],
+      [
+       0.54,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.6,
+       0.625
+      ],
+      [
+       0.61,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.6,
+       0.63
+      ],
+      [
+       0.6599999999999999,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.6599999999999999,
+       0.63
+      ],
+      [
+       0.6,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.6599999999999999,
+       0.625
+      ],
+      [
+       0.6699999999999999,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.6599999999999999,
+       0.63
+      ],
+      [
+       0.72,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.72,
+       0.63
+      ],
+      [
+       0.6599999999999999,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.72,
+       0.625
+      ],
+      [
+       0.73,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.72,
+       0.63
+      ],
+      [
+       0.78,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.78,
+       0.63
+      ],
+      [
+       0.72,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.78,
+       0.625
+      ],
+      [
+       0.79,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.78,
+       0.63
+      ],
+      [
+       0.8400000000000001,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.8400000000000001,
+       0.63
+      ],
+      [
+       0.78,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.84,
+       0.625
+      ],
+      [
+       0.85,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.84,
+       0.63
+      ],
+      [
+       0.8999999999999999,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.8999999999999999,
+       0.63
+      ],
+      [
+       0.84,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.8999999999999999,
+       0.625
+      ],
+      [
+       0.9099999999999999,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.8999999999999999,
+       0.63
+      ],
+      [
+       0.96,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.96,
+       0.63
+      ],
+      [
+       0.8999999999999999,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0.96,
+       0.625
+      ],
+      [
+       0.97,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.96,
+       0.63
+      ],
+      [
+       1.02,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       1.02,
+       0.63
+      ],
+      [
+       0.96,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       1.02,
+       0.625
+      ],
+      [
+       1.03,
+       0.92
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       1.02,
+       0.63
+      ],
+      [
+       1.08,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       1.08,
+       0.63
+      ],
+      [
+       1.02,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.002
+    },
+    {
+     "points": [
+      [
+       0,
+       0.78
+      ],
+      [
+       1,
+       0.78
+      ]
+     ],
+     "color": "#070d22",
+     "width": 0.003
+    }
+   ],
+   "shapes": [
+    {
+     "points": [
+      [
+       0.52,
+       0.621
+      ],
+      [
+       0.585,
+       0.621
+      ],
+      [
+       0.585,
+       0.585
+      ],
+      [
+       0.52,
+       0.585
+      ]
+     ],
+     "color": "#0a1226"
+    },
+    {
+     "points": [
+      [
+       0.5900000000000001,
+       0.621
+      ],
+      [
+       0.655,
+       0.621
+      ],
+      [
+       0.655,
+       0.585
+      ],
+      [
+       0.5900000000000001,
+       0.585
+      ]
+     ],
+     "color": "#0a1226"
+    },
+    {
+     "points": [
+      [
+       0.66,
+       0.621
+      ],
+      [
+       0.7250000000000001,
+       0.621
+      ],
+      [
+       0.7250000000000001,
+       0.585
+      ],
+      [
+       0.66,
+       0.585
+      ]
+     ],
+     "color": "#0a1226"
+    },
+    {
+     "points": [
+      [
+       0.73,
+       0.621
+      ],
+      [
+       0.7949999999999999,
+       0.621
+      ],
+      [
+       0.7949999999999999,
+       0.585
+      ],
+      [
+       0.73,
+       0.585
+      ]
+     ],
+     "color": "#0a1226"
+    },
+    {
+     "points": [
+      [
+       0.8,
+       0.621
+      ],
+      [
+       0.83,
+       0.621
+      ],
+      [
+       0.83,
+       0.595
+      ],
+      [
+       0.815,
+       0.578
+      ],
+      [
+       0.8,
+       0.578
+      ]
+     ],
+     "color": "#0a1226"
+    },
+    {
+     "points": [
+      [
+       0.528,
+       0.603
+      ],
+      [
+       0.536,
+       0.603
+      ],
+      [
+       0.536,
+       0.593
+      ],
+      [
+       0.528,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.542,
+       0.603
+      ],
+      [
+       0.55,
+       0.603
+      ],
+      [
+       0.55,
+       0.593
+      ],
+      [
+       0.542,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.556,
+       0.603
+      ],
+      [
+       0.5640000000000001,
+       0.603
+      ],
+      [
+       0.5640000000000001,
+       0.593
+      ],
+      [
+       0.556,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.5700000000000001,
+       0.603
+      ],
+      [
+       0.5780000000000001,
+       0.603
+      ],
+      [
+       0.5780000000000001,
+       0.593
+      ],
+      [
+       0.5700000000000001,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.5980000000000001,
+       0.603
+      ],
+      [
+       0.6060000000000001,
+       0.603
+      ],
+      [
+       0.6060000000000001,
+       0.593
+      ],
+      [
+       0.5980000000000001,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.6120000000000001,
+       0.603
+      ],
+      [
+       0.6200000000000001,
+       0.603
+      ],
+      [
+       0.6200000000000001,
+       0.593
+      ],
+      [
+       0.6120000000000001,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.6260000000000001,
+       0.603
+      ],
+      [
+       0.6340000000000001,
+       0.603
+      ],
+      [
+       0.6340000000000001,
+       0.593
+      ],
+      [
+       0.6260000000000001,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.6400000000000001,
+       0.603
+      ],
+      [
+       0.6480000000000001,
+       0.603
+      ],
+      [
+       0.6480000000000001,
+       0.593
+      ],
+      [
+       0.6400000000000001,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.668,
+       0.603
+      ],
+      [
+       0.676,
+       0.603
+      ],
+      [
+       0.676,
+       0.593
+      ],
+      [
+       0.668,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.682,
+       0.603
+      ],
+      [
+       0.6900000000000001,
+       0.603
+      ],
+      [
+       0.6900000000000001,
+       0.593
+      ],
+      [
+       0.682,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.6960000000000001,
+       0.603
+      ],
+      [
+       0.7040000000000001,
+       0.603
+      ],
+      [
+       0.7040000000000001,
+       0.593
+      ],
+      [
+       0.6960000000000001,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.7100000000000001,
+       0.603
+      ],
+      [
+       0.7180000000000001,
+       0.603
+      ],
+      [
+       0.7180000000000001,
+       0.593
+      ],
+      [
+       0.7100000000000001,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.738,
+       0.603
+      ],
+      [
+       0.746,
+       0.603
+      ],
+      [
+       0.746,
+       0.593
+      ],
+      [
+       0.738,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.752,
+       0.603
+      ],
+      [
+       0.76,
+       0.603
+      ],
+      [
+       0.76,
+       0.593
+      ],
+      [
+       0.752,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.766,
+       0.603
+      ],
+      [
+       0.774,
+       0.603
+      ],
+      [
+       0.774,
+       0.593
+      ],
+      [
+       0.766,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    },
+    {
+     "points": [
+      [
+       0.78,
+       0.603
+      ],
+      [
+       0.788,
+       0.603
+      ],
+      [
+       0.788,
+       0.593
+      ],
+      [
+       0.78,
+       0.593
+      ]
+     ],
+     "color": "#ffcf7a"
+    }
+   ],
+   "circles": [
+    {
+     "x": 0.66,
+     "y": 0.6,
+     "r": 0.05,
+     "color": "#ffcf7a",
+     "alpha": 0.18,
+     "glow": 2,
+     "fill": false
+    }
+   ]
+  },
+  {
+   "id": "campfire_pines",
+   "name": "Campfire Pines",
+   "category": "Engineering & Retro",
+   "seed": "#C0602C",
+   "sky": [
+    "#050a14",
+    "#0c1626",
+    "#1a1a20"
+   ],
+   "stars": true,
+   "sun": null,
+   "ridges": [
+    {
+     "color": "#0b1420",
+     "base": 0.62,
+     "amp": 0.06,
+     "freq": 1.3,
+     "phase": 0.4,
+     "pine": 0.09
+    },
+    {
+     "color": "#070c14",
+     "base": 0.8,
+     "amp": 0.05,
+     "freq": 2,
+     "phase": 2.6,
+     "pine": 0.16
+    },
+    {
+     "color": "#120c08",
+     "base": 0.95,
+     "amp": 0.01,
+     "freq": 1,
+     "phase": 0,
+     "pine": 0
+    }
+   ],
+   "water": null,
+   "mist": [],
+   "star_count": 200,
+   "star_band": 0.5,
+   "lines": [
+    {
+     "points": [
+      [
+       0.47,
+       0.95
+      ],
+      [
+       0.53,
+       0.92
+      ]
+     ],
+     "color": "#3a2416",
+     "width": 0.008
+    },
+    {
+     "points": [
+      [
+       0.53,
+       0.95
+      ],
+      [
+       0.47,
+       0.92
+      ]
+     ],
+     "color": "#3a2416",
+     "width": 0.008
+    }
+   ],
+   "shapes": [
+    {
+     "points": [
+      [
+       0.475,
+       0.93
+      ],
+      [
+       0.525,
+       0.93
+      ],
+      [
+       0.5,
+       0.84
+      ]
+     ],
+     "color": "#ff8a2a"
+    },
+    {
+     "points": [
+      [
+       0.485,
+       0.93
+      ],
+      [
+       0.515,
+       0.93
+      ],
+      [
+       0.5,
+       0.87
+      ]
+     ],
+     "color": "#ffd25a"
+    }
+   ],
+   "circles": [
+    {
+     "x": 0.5,
+     "y": 0.9,
+     "r": 0.06,
+     "color": "#ff8a2a",
+     "alpha": 0.55,
+     "glow": 3.5,
+     "fill": false
+    }
+   ],
+   "dots": [
+    {
+     "count": 40,
+     "x0": 0.44,
+     "x1": 0.56,
+     "y0": 0.55,
+     "y1": 0.88,
+     "rmin": 0.0008,
+     "rmax": 0.0018,
+     "alpha": 0.95,
+     "seed": 17,
+     "color": "#ffb050",
+     "glow": 4
+    }
+   ]
+  },
+  {
+   "id": "coral_reef_night",
+   "name": "Coral Reef Night",
+   "category": "Engineering & Retro",
+   "seed": "#2A4FB0",
+   "sky": [
+    "#04102a",
+    "#06183a",
+    "#020814"
+   ],
+   "stars": false,
+   "sun": null,
+   "ridges": [
+    {
+     "color": "#0a1a3a",
+     "base": 0.9,
+     "amp": 0.03,
+     "freq": 1.5,
+     "phase": 1,
+     "pine": 0
+    }
+   ],
+   "water": null,
+   "mist": [],
+   "rays": [
+    {
+     "x": 0.3,
+     "w": 0.05,
+     "alpha": 0.05
+    },
+    {
+     "x": 0.65,
+     "w": 0.04,
+     "alpha": 0.04
+    }
+   ],
+   "lines": [
+    {
+     "points": [
+      [
+       0.24844604200821568,
+       0.92
+      ],
+      [
+       0.2650838344774549,
+       0.7746924929644858
+      ]
+     ],
+     "color": "#241650",
+     "width": 0.007
+    },
+    {
+     "points": [
+      [
+       0.24844604200821568,
+       0.8350776253311265
+      ],
+      [
+       0.2565312504432213,
+       0.7808536441255535
+      ]
+     ],
+     "color": "#241650",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.24844604200821568,
+       0.7971728662419855
+      ],
+      [
+       0.24536927577011786,
+       0.7451414805715826
+      ]
+     ],
+     "color": "#241650",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.24844604200821568,
+       0.8596906332451566
+      ],
+      [
+       0.27016084593505874,
+       0.8080516778199951
+      ]
+     ],
+     "color": "#241650",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.5476459203459253,
+       0.92
+      ],
+      [
+       0.5369228005609922,
+       0.7923438507565247
+      ]
+     ],
+     "color": "#1a1240",
+     "width": 0.007
+    },
+    {
+     "points": [
+      [
+       0.5476459203459253,
+       0.8700898380043448
+      ],
+      [
+       0.590229467523226,
+       0.8244923691688563
+      ]
+     ],
+     "color": "#1a1240",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.5476459203459253,
+       0.8805430107300585
+      ],
+      [
+       0.5753693884886966,
+       0.8441670131395672
+      ]
+     ],
+     "color": "#1a1240",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.5476459203459253,
+       0.808364921741144
+      ],
+      [
+       0.5019248232798713,
+       0.7471618621778018
+      ]
+     ],
+     "color": "#1a1240",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.8106276907839338,
+       0.92
+      ],
+      [
+       0.8193806477465659,
+       0.8076681997125604
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.007
+    },
+    {
+     "points": [
+      [
+       0.8106276907839338,
+       0.8270692855327615
+      ],
+      [
+       0.8320406391450541,
+       0.7602253388294065
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.8106276907839338,
+       0.8596802897823328
+      ],
+      [
+       0.8407185678824567,
+       0.8118954475403024
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.8106276907839338,
+       0.8232427754493126
+      ],
+      [
+       0.848514356817738,
+       0.7893446030600775
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.15053010579264212,
+       0.92
+      ],
+      [
+       0.1479765804577393,
+       0.8139615670520235
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.007
+    },
+    {
+     "points": [
+      [
+       0.15053010579264212,
+       0.8483191884517809
+      ],
+      [
+       0.13063272563519265,
+       0.7980294690986185
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.15053010579264212,
+       0.8636384780663601
+      ],
+      [
+       0.13562115466966013,
+       0.8102355137701456
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.15053010579264212,
+       0.8510165833714438
+      ],
+      [
+       0.1909502828774196,
+       0.7937372979060452
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.9117877771520163,
+       0.92
+      ],
+      [
+       0.918638718838517,
+       0.7372319320323893
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.007
+    },
+    {
+     "points": [
+      [
+       0.9117877771520163,
+       0.8472839379333768
+      ],
+      [
+       0.9478515304636431,
+       0.7786986200410143
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.9117877771520163,
+       0.7659598572973026
+      ],
+      [
+       0.9186985274994487,
+       0.7074071764903347
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.9117877771520163,
+       0.8420174363900673
+      ],
+      [
+       0.9449485701793517,
+       0.789076142296016
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.293559163506757,
+       0.92
+      ],
+      [
+       0.31315140410362025,
+       0.8323847307425725
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.007
+    },
+    {
+     "points": [
+      [
+       0.293559163506757,
+       0.889062097285594
+      ],
+      [
+       0.32361869563250717,
+       0.8426436241917576
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.293559163506757,
+       0.8857898098963439
+      ],
+      [
+       0.2729482881886632,
+       0.8250381344052501
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.293559163506757,
+       0.8478347885056896
+      ],
+      [
+       0.2479781696197113,
+       0.7932534873644173
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.06314263375619475,
+       0.92
+      ],
+      [
+       0.06517669139749391,
+       0.7537871427061781
+      ]
+     ],
+     "color": "#241650",
+     "width": 0.007
+    },
+    {
+     "points": [
+      [
+       0.06314263375619475,
+       0.7781989242516633
+      ],
+      [
+       0.04104998330201658,
+       0.7387608619418888
+      ]
+     ],
+     "color": "#241650",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.06314263375619475,
+       0.8665446647791522
+      ],
+      [
+       0.013865907120627421,
+       0.8322198925404914
+      ]
+     ],
+     "color": "#241650",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.06314263375619475,
+       0.816724156131447
+      ],
+      [
+       0.10803218306922205,
+       0.7478670098063547
+      ]
+     ],
+     "color": "#241650",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.29994790275431005,
+       0.92
+      ],
+      [
+       0.2816453357431582,
+       0.8083952154312739
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.007
+    },
+    {
+     "points": [
+      [
+       0.29994790275431005,
+       0.8284095893485257
+      ],
+      [
+       0.28133095474591924,
+       0.7600632122921875
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.29994790275431005,
+       0.826475660961583
+      ],
+      [
+       0.2877268266955283,
+       0.7780592756477468
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.29994790275431005,
+       0.8516929845861017
+      ],
+      [
+       0.31433677459308274,
+       0.7978669750500228
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.5568906195347749,
+       0.92
+      ],
+      [
+       0.5477426448145327,
+       0.7655848637465685
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.007
+    },
+    {
+     "points": [
+      [
+       0.5568906195347749,
+       0.8149090350747675
+      ],
+      [
+       0.5784527579116334,
+       0.747451598959894
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.5568906195347749,
+       0.8331465111799732
+      ],
+      [
+       0.5327139068438309,
+       0.7910267856699629
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.5568906195347749,
+       0.8422759384303566
+      ],
+      [
+       0.5857302661239426,
+       0.7727777011840921
+      ]
+     ],
+     "color": "#14103a",
+     "width": 0.004
+    },
+    {
+     "points": [
+      [
+       0.18200000000000002,
+       0.35
+      ],
+      [
+       0.18600000000000003,
+       0.38599999999999995
+      ],
+      [
+       0.17900000000000002,
+       0.416
+      ],
+      [
+       0.18500000000000003,
+       0.43999999999999995
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.19400000000000003,
+       0.35
+      ],
+      [
+       0.19800000000000004,
+       0.38599999999999995
+      ],
+      [
+       0.19100000000000003,
+       0.416
+      ],
+      [
+       0.19700000000000004,
+       0.43999999999999995
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.20600000000000002,
+       0.35
+      ],
+      [
+       0.21000000000000002,
+       0.38599999999999995
+      ],
+      [
+       0.203,
+       0.416
+      ],
+      [
+       0.20900000000000002,
+       0.43999999999999995
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.21800000000000003,
+       0.35
+      ],
+      [
+       0.22200000000000003,
+       0.38599999999999995
+      ],
+      [
+       0.21500000000000002,
+       0.416
+      ],
+      [
+       0.22100000000000003,
+       0.43999999999999995
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.4068,
+       0.22
+      ],
+      [
+       0.4108,
+       0.2464
+      ],
+      [
+       0.4038,
+       0.26839999999999997
+      ],
+      [
+       0.4098,
+       0.28600000000000003
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.41559999999999997,
+       0.22
+      ],
+      [
+       0.4196,
+       0.2464
+      ],
+      [
+       0.41259999999999997,
+       0.26839999999999997
+      ],
+      [
+       0.41859999999999997,
+       0.28600000000000003
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.4244,
+       0.22
+      ],
+      [
+       0.4284,
+       0.2464
+      ],
+      [
+       0.4214,
+       0.26839999999999997
+      ],
+      [
+       0.4274,
+       0.28600000000000003
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.4332,
+       0.22
+      ],
+      [
+       0.4372,
+       0.2464
+      ],
+      [
+       0.43019999999999997,
+       0.26839999999999997
+      ],
+      [
+       0.4362,
+       0.28600000000000003
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.6789999999999999,
+       0.4
+      ],
+      [
+       0.6829999999999999,
+       0.442
+      ],
+      [
+       0.6759999999999999,
+       0.47700000000000004
+      ],
+      [
+       0.6819999999999999,
+       0.505
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.693,
+       0.4
+      ],
+      [
+       0.697,
+       0.442
+      ],
+      [
+       0.69,
+       0.47700000000000004
+      ],
+      [
+       0.696,
+       0.505
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.707,
+       0.4
+      ],
+      [
+       0.711,
+       0.442
+      ],
+      [
+       0.704,
+       0.47700000000000004
+      ],
+      [
+       0.71,
+       0.505
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.721,
+       0.4
+      ],
+      [
+       0.725,
+       0.442
+      ],
+      [
+       0.718,
+       0.47700000000000004
+      ],
+      [
+       0.724,
+       0.505
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.838,
+       0.18
+      ],
+      [
+       0.842,
+       0.204
+      ],
+      [
+       0.835,
+       0.224
+      ],
+      [
+       0.841,
+       0.24
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.846,
+       0.18
+      ],
+      [
+       0.85,
+       0.204
+      ],
+      [
+       0.843,
+       0.224
+      ],
+      [
+       0.849,
+       0.24
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.854,
+       0.18
+      ],
+      [
+       0.858,
+       0.204
+      ],
+      [
+       0.851,
+       0.224
+      ],
+      [
+       0.857,
+       0.24
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.862,
+       0.18
+      ],
+      [
+       0.866,
+       0.204
+      ],
+      [
+       0.859,
+       0.224
+      ],
+      [
+       0.865,
+       0.24
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.5691999999999999,
+       0.6
+      ],
+      [
+       0.5731999999999999,
+       0.6215999999999999
+      ],
+      [
+       0.5661999999999999,
+       0.6396
+      ],
+      [
+       0.5721999999999999,
+       0.6539999999999999
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.5763999999999999,
+       0.6
+      ],
+      [
+       0.5803999999999999,
+       0.6215999999999999
+      ],
+      [
+       0.5733999999999999,
+       0.6396
+      ],
+      [
+       0.5793999999999999,
+       0.6539999999999999
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.5835999999999999,
+       0.6
+      ],
+      [
+       0.5875999999999999,
+       0.6215999999999999
+      ],
+      [
+       0.5805999999999999,
+       0.6396
+      ],
+      [
+       0.5865999999999999,
+       0.6539999999999999
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.5907999999999999,
+       0.6
+      ],
+      [
+       0.5947999999999999,
+       0.6215999999999999
+      ],
+      [
+       0.5877999999999999,
+       0.6396
+      ],
+      [
+       0.5937999999999999,
+       0.6539999999999999
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.2904,
+       0.62
+      ],
+      [
+       0.2944,
+       0.6392
+      ],
+      [
+       0.2874,
+       0.6552
+      ],
+      [
+       0.2934,
+       0.668
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.2968,
+       0.62
+      ],
+      [
+       0.3008,
+       0.6392
+      ],
+      [
+       0.2938,
+       0.6552
+      ],
+      [
+       0.2998,
+       0.668
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.30319999999999997,
+       0.62
+      ],
+      [
+       0.3072,
+       0.6392
+      ],
+      [
+       0.30019999999999997,
+       0.6552
+      ],
+      [
+       0.30619999999999997,
+       0.668
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    },
+    {
+     "points": [
+      [
+       0.3096,
+       0.62
+      ],
+      [
+       0.3136,
+       0.6392
+      ],
+      [
+       0.3066,
+       0.6552
+      ],
+      [
+       0.3126,
+       0.668
+      ]
+     ],
+     "color": "#7ff6ff",
+     "alpha": 0.35,
+     "width": 0.0015
+    }
+   ],
+   "shapes": [
+    {
+     "points": [
+      [
+       0.23,
+       0.35
+      ],
+      [
+       0.22897777478867207,
+       0.34378834291753946
+      ],
+      [
+       0.22598076211353318,
+       0.33799999999999997
+      ],
+      [
+       0.22121320343559644,
+       0.33302943725152284
+      ],
+      [
+       0.21500000000000002,
+       0.32921539030917346
+      ],
+      [
+       0.20776457135307563,
+       0.3268177801690623
+      ],
+      [
+       0.2,
+       0.32599999999999996
+      ],
+      [
+       0.1922354286469244,
+       0.3268177801690623
+      ],
+      [
+       0.18500000000000003,
+       0.32921539030917346
+      ],
+      [
+       0.17878679656440358,
+       0.33302943725152284
+      ],
+      [
+       0.17401923788646684,
+       0.33799999999999997
+      ],
+      [
+       0.17102222521132796,
+       0.34378834291753946
+      ],
+      [
+       0.17,
+       0.35
+      ]
+     ],
+     "color": "#5ff3ff",
+     "alpha": 0.55
+    },
+    {
+     "points": [
+      [
+       0.442,
+       0.22
+      ],
+      [
+       0.4412503681783595,
+       0.21544478480619564
+      ],
+      [
+       0.4390525588832576,
+       0.2112
+      ],
+      [
+       0.43555634918610403,
+       0.20755492065111678
+      ],
+      [
+       0.431,
+       0.20475795289339388
+      ],
+      [
+       0.42569401899225545,
+       0.20299970545731238
+      ],
+      [
+       0.42,
+       0.2024
+      ],
+      [
+       0.4143059810077445,
+       0.20299970545731238
+      ],
+      [
+       0.409,
+       0.20475795289339388
+      ],
+      [
+       0.40444365081389594,
+       0.20755492065111678
+      ],
+      [
+       0.40094744111674235,
+       0.2112
+      ],
+      [
+       0.39874963182164047,
+       0.21544478480619564
+      ],
+      [
+       0.39799999999999996,
+       0.22
+      ]
+     ],
+     "color": "#5ff3ff",
+     "alpha": 0.55
+    },
+    {
+     "points": [
+      [
+       0.735,
+       0.4
+      ],
+      [
+       0.7338074039201173,
+       0.39275306673712945
+      ],
+      [
+       0.7303108891324553,
+       0.386
+      ],
+      [
+       0.7247487373415291,
+       0.3802010101267767
+      ],
+      [
+       0.7174999999999999,
+       0.37575128869403573
+      ],
+      [
+       0.7090586665785882,
+       0.3729540768639061
+      ],
+      [
+       0.7,
+       0.372
+      ],
+      [
+       0.6909413334214117,
+       0.3729540768639061
+      ],
+      [
+       0.6825,
+       0.37575128869403573
+      ],
+      [
+       0.6752512626584708,
+       0.3802010101267767
+      ],
+      [
+       0.6696891108675446,
+       0.386
+      ],
+      [
+       0.6661925960798826,
+       0.39275306673712945
+      ],
+      [
+       0.6649999999999999,
+       0.4
+      ]
+     ],
+     "color": "#5ff3ff",
+     "alpha": 0.55
+    },
+    {
+     "points": [
+      [
+       0.87,
+       0.18
+      ],
+      [
+       0.8693185165257813,
+       0.17585889527835966
+      ],
+      [
+       0.8673205080756887,
+       0.172
+      ],
+      [
+       0.8641421356237309,
+       0.16868629150101525
+      ],
+      [
+       0.86,
+       0.16614359353944896
+      ],
+      [
+       0.8551763809020504,
+       0.1645451867793749
+      ],
+      [
+       0.85,
+       0.16399999999999998
+      ],
+      [
+       0.8448236190979496,
+       0.1645451867793749
+      ],
+      [
+       0.84,
+       0.16614359353944896
+      ],
+      [
+       0.8358578643762691,
+       0.16868629150101522
+      ],
+      [
+       0.8326794919243112,
+       0.172
+      ],
+      [
+       0.8306814834742187,
+       0.17585889527835966
+      ],
+      [
+       0.83,
+       0.18
+      ]
+     ],
+     "color": "#5ff3ff",
+     "alpha": 0.55
+    },
+    {
+     "points": [
+      [
+       0.598,
+       0.6
+      ],
+      [
+       0.5973866648732031,
+       0.5962730057505237
+      ],
+      [
+       0.5955884572681198,
+       0.5928
+      ],
+      [
+       0.5927279220613578,
+       0.5898176623509137
+      ],
+      [
+       0.589,
+       0.5875292341855041
+      ],
+      [
+       0.5846587428118454,
+       0.5860906681014374
+      ],
+      [
+       0.58,
+       0.5856
+      ],
+      [
+       0.5753412571881545,
+       0.5860906681014374
+      ],
+      [
+       0.571,
+       0.5875292341855041
+      ],
+      [
+       0.5672720779386421,
+       0.5898176623509137
+      ],
+      [
+       0.5644115427318801,
+       0.5928
+      ],
+      [
+       0.5626133351267968,
+       0.5962730057505237
+      ],
+      [
+       0.5619999999999999,
+       0.6
+      ]
+     ],
+     "color": "#5ff3ff",
+     "alpha": 0.55
+    },
+    {
+     "points": [
+      [
+       0.316,
+       0.62
+      ],
+      [
+       0.3154548132206251,
+       0.6166871162226877
+      ],
+      [
+       0.313856406460551,
+       0.6136
+      ],
+      [
+       0.31131370849898476,
+       0.6109490332008122
+      ],
+      [
+       0.308,
+       0.6089148748315591
+      ],
+      [
+       0.3041411047216403,
+       0.6076361494235
+      ],
+      [
+       0.3,
+       0.6072
+      ],
+      [
+       0.2958588952783597,
+       0.6076361494235
+      ],
+      [
+       0.292,
+       0.6089148748315591
+      ],
+      [
+       0.2886862915010152,
+       0.6109490332008122
+      ],
+      [
+       0.28614359353944896,
+       0.6136
+      ],
+      [
+       0.2845451867793749,
+       0.6166871162226877
+      ],
+      [
+       0.284,
+       0.62
+      ]
+     ],
+     "color": "#5ff3ff",
+     "alpha": 0.55
+    }
+   ],
+   "circles": [
+    {
+     "x": 0.2,
+     "y": 0.34099999999999997,
+     "r": 0.03,
+     "color": "#5ff3ff",
+     "alpha": 0.35,
+     "glow": 2.5,
+     "fill": false
+    },
+    {
+     "x": 0.42,
+     "y": 0.2134,
+     "r": 0.022,
+     "color": "#5ff3ff",
+     "alpha": 0.35,
+     "glow": 2.5,
+     "fill": false
+    },
+    {
+     "x": 0.7,
+     "y": 0.3895,
+     "r": 0.035,
+     "color": "#5ff3ff",
+     "alpha": 0.35,
+     "glow": 2.5,
+     "fill": false
+    },
+    {
+     "x": 0.85,
+     "y": 0.174,
+     "r": 0.02,
+     "color": "#5ff3ff",
+     "alpha": 0.35,
+     "glow": 2.5,
+     "fill": false
+    },
+    {
+     "x": 0.58,
+     "y": 0.5946,
+     "r": 0.018,
+     "color": "#5ff3ff",
+     "alpha": 0.35,
+     "glow": 2.5,
+     "fill": false
+    },
+    {
+     "x": 0.3,
+     "y": 0.6152,
+     "r": 0.016,
+     "color": "#5ff3ff",
+     "alpha": 0.35,
+     "glow": 2.5,
+     "fill": false
+    },
+    {
+     "x": 0.15,
+     "y": 0.8,
+     "r": 0.003,
+     "color": "#ff5fd0",
+     "glow": 5
+    },
+    {
+     "x": 0.62,
+     "y": 0.76,
+     "r": 0.003,
+     "color": "#ff5fd0",
+     "glow": 5
+    },
+    {
+     "x": 0.9,
+     "y": 0.79,
+     "r": 0.003,
+     "color": "#5fffb0",
+     "glow": 5
+    }
+   ],
+   "bubbles": 25
+  },
+  {
+   "id": "pixel_rain",
+   "name": "Pixel Rain",
+   "category": "Engineering & Retro",
+   "seed": "#6A4AB0",
+   "sky": [
+    "#0d0a24",
+    "#2a1a4a",
+    "#4a2a6a"
+   ],
+   "stars": false,
+   "sun": null,
+   "ridges": [],
+   "water": null,
+   "mist": [],
+   "pixel": 6,
+   "nebulae": [
+    {
+     "x": 0.3,
+     "y": 0.22,
+     "r": 0.25,
+     "alpha": 0.35,
+     "color": "#8a5ac8"
+    },
+    {
+     "x": 0.75,
+     "y": 0.3,
+     "r": 0.22,
+     "alpha": 0.3,
+     "color": "#a06ad8"
+    }
+   ],
+   "city": [
+    {
+     "base": 1.0,
+     "hmin": 0.3,
+     "hmax": 0.5,
+     "wmin": 0.04,
+     "wmax": 0.07,
+     "lit": 0.12,
+     "seed": 5,
+     "color": "#1e1640",
+     "light": "#c8a8ff",
+     "back": true
+    },
+    {
+     "base": 1.0,
+     "hmin": 0.18,
+     "hmax": 0.42,
+     "wmin": 0.04,
+     "wmax": 0.08,
+     "lit": 0.25,
+     "seed": 9,
+     "color": "#120e26",
+     "light": "#ffe08a"
+    }
+   ],
+   "streaks": [
+    {
+     "count": 130,
+     "x0": 0,
+     "x1": 1.05,
+     "y0": -0.05,
+     "y1": 1,
+     "len": 0.035,
+     "angle": 100,
+     "width": 0.002,
+     "alpha": 0.5,
+     "seed": 12,
+     "color": "#9ab8ff"
+    }
+   ]
+  }
+ ],
+ "_comment_layers": "Optional layers, drawn in this order after the sky (sky may list 2+ colors top to bottom): nebulae (radial glows), stars (star_count, star_band = fraction of height), sun (optional retro stripes), planets (banded discs, craters, shade, ring), meteors, rays (light shafts), grid (retro floor from horizon), then mist/ridges/water as before, then blocks, coins, fish, bubbles (count), ufos, aliens. Sizes r/w/s/len are fractions of the width; x/y fractions of width/height. pixel = block size at 1600px wide: render small, scale up without smoothing. Also: flat_grid, ribbons (aurora curtains), then the 'back' group (city, shapes, lines, circles with back: true) before mist/ridges/water; after the aliens the front group (city, shapes, lines, circles), then waves, dots (seeded particles: snow, petals, fireflies, embers, bokeh) and streaks (rain). category groups the picker (order in 'categories').",
+ "categories": [
+  "Nature & Landscapes",
+  "Cozy & Atmospheric",
+  "Japanese & Lo-Fi",
+  "Cosmic & Sci-Fi",
+  "Engineering & Retro"
+ ]
 }

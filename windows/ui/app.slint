@@ -20,7 +20,7 @@ export struct RankData { name: string, value: string, frac: float, tint: color }
 export struct PeerData { id: string, name: string, detail: string }
 export struct FoundData { id: string, name: string, selected: bool }
 export struct SceneThumb { id: string, name: string, img: image, selected: bool, custom: bool }
-export struct SceneRow { items: [SceneThumb] }
+export struct SceneRow { title: string, items: [SceneThumb] }
 export struct Swatch { id: string, name: string, tint: color, selected: bool }
 export struct ToggleData { key: string, title: string, on: bool }
 export struct ProjectRow { kind: int, id: string, name: string, tint: color, visible: bool }
@@ -1694,12 +1694,15 @@ export component AppWindow inherits Window {
                                 ToggleRow { title: "Change background every new session"; checked: st.rotate-background; toggled(v) => { root.set-bool("rotate_background_every_session", v); } }
                                 Divider { }
                                 VerticalLayout { spacing: 10px; padding-top: 10px; padding-bottom: 10px;
-                                    for row in scene-rows: HorizontalLayout { spacing: 10px; alignment: start;
+                                    for row in scene-rows: VerticalLayout { spacing: 6px;
+                                      if row.title != "": Text { text: row.title; font-size: 12px; font-weight: 600; color: Theme.md.on-surface-variant; height: 26px; vertical-alignment: bottom; }
+                                      if row.items.length > 0: HorizontalLayout { spacing: 10px; alignment: start;
                                         for s in row.items: Rectangle {
                                             width: 140px; height: 80px; border-radius: Theme.r-row; clip: true;
                                             background: Theme.md.surface-highest;
                                             border-width: s.selected ? 3px : 0; border-color: Theme.md.primary;
                                             if s.id != "__add": Image { source: s.img; width: parent.width; height: parent.height; image-fit: cover; }
+                                            if s.id != "__add": Rectangle { y: parent.height - 30px; height: 30px; background: @linear-gradient(180deg, #00000000 0%, #0000008c 100%); }
                                             if s.id != "__add": Text { x: 8px; y: parent.height - 20px; text: s.name; color: white; font-size: 10px; font-weight: 600; }
                                             if s.id == "__add": VerticalLayout { alignment: center; spacing: 4px;
                                                 Icon { source: Icons.plus; x: (parent.width - self.width) / 2; }
@@ -1708,7 +1711,7 @@ export component AppWindow inherits Window {
                                                 if (s.id == "__add") { root.add-background(); } else { root.set-string("selected_background_id", s.id); } } }
                                             if s.custom: IconButton { x: parent.width - 28px; y: 4px; size: 24px; icon: Icons.close; tint: white; tooltip: "Remove"; clicked => { root.remove-background(s.id); } }
                                         }
-                                    }
+                                    } }
                                 }
                                 Text { text: "Custom backgrounds stay on this PC; built-in scenes sync by name."; font-size: 11px; color: Theme.md.on-surface-variant; height: 28px; }
                             }

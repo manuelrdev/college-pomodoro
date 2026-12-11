@@ -382,8 +382,17 @@ struct AppearanceTab: View {
         Section2(title: "Timer Background") {
             ToggleRow(title: "Change background every new session", isOn: settingBinding(model, \.rotateBackgroundEverySession))
             Divider()
+            // Built-in scenes grouped by category, then your own backgrounds.
+            ForEach(SceneLibrary.categories, id: \.self) { cat in
+                Text(cat).font(.system(size: 12, weight: .semibold)).foregroundStyle(md.onSurfaceVariant)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
+                    ForEach(SceneLibrary.scenes.filter { ($0.category ?? SceneLibrary.categories[0]) == cat }) { s in thumb(s.id, s.name) }
+                }.padding(.top, 2)
+            }
+            Text("Your Backgrounds").font(.system(size: 12, weight: .semibold)).foregroundStyle(md.onSurfaceVariant)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
-                ForEach(SceneLibrary.scenes) { s in thumb(s.id, s.name) }
                 ForEach(model.customBackgrounds) { c in
                     thumb(c.id, "Custom").contextMenu { Button("Remove", role: .destructive) { model.removeCustomBackground(c) } }
                 }
@@ -419,6 +428,8 @@ struct AppearanceTab: View {
                 if let img = model.backgroundImage(id, width: 320, height: 200) {
                     Image(decorative: img, scale: 1).resizable().scaledToFill().frame(height: 78).clipped()
                 }
+                // Soft dark shade under the name so it reads on light scenes too.
+                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom).frame(height: 30)
                 Text(name).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white).shadow(radius: 2).padding(6)
             }
             .frame(maxWidth: .infinity).frame(height: 78)

@@ -45,6 +45,24 @@ pub struct Ufo { pub x: f64, pub y: f64, pub w: f64, pub color: String, pub beam
 #[derive(Deserialize, Clone, Debug)]
 pub struct Alien { pub x: f64, pub y: f64, pub s: f64, pub color: String }
 #[derive(Deserialize, Clone, Debug)]
+pub struct Ribbon { pub y: f64, pub h: f64, pub amp: f64, pub freq: f64, pub phase: f64, pub alpha: f64, pub colors: Vec<String> }
+#[derive(Deserialize, Clone, Debug)]
+pub struct Shape { pub points: Vec<[f64; 2]>, pub color: String, pub alpha: Option<f64>, pub back: Option<bool> }
+#[derive(Deserialize, Clone, Debug)]
+pub struct Disc { pub x: f64, pub y: f64, pub r: f64, pub color: String, pub alpha: Option<f64>, pub stroke: Option<f64>, pub glow: Option<f64>, pub fill: Option<bool>, pub back: Option<bool> }
+#[derive(Deserialize, Clone, Debug)]
+pub struct Line { pub points: Vec<[f64; 2]>, pub color: String, pub alpha: Option<f64>, pub width: f64, pub back: Option<bool> }
+#[derive(Deserialize, Clone, Debug)]
+pub struct Wave { pub y: f64, pub amp: f64, pub freq: f64, pub phase: f64, pub width: f64, pub color: String, pub alpha: Option<f64>, pub glow: Option<bool> }
+#[derive(Deserialize, Clone, Debug)]
+pub struct FlatGrid { pub step: f64, pub alpha: f64, pub color: String }
+#[derive(Deserialize, Clone, Debug)]
+pub struct City { pub base: f64, pub hmin: f64, pub hmax: f64, pub wmin: f64, pub wmax: f64, pub lit: f64, pub seed: f64, pub color: String, pub light: String, pub back: Option<bool> }
+#[derive(Deserialize, Clone, Debug)]
+pub struct Dots { pub count: u32, pub x0: f64, pub x1: f64, pub y0: f64, pub y1: f64, pub rmin: f64, pub rmax: f64, pub alpha: f64, pub seed: f64, pub color: String, pub glow: Option<f64>, pub shape: Option<String> }
+#[derive(Deserialize, Clone, Debug)]
+pub struct Streaks { pub count: u32, pub x0: f64, pub x1: f64, pub y0: f64, pub y1: f64, pub len: f64, pub angle: f64, pub width: f64, pub alpha: f64, pub seed: f64, pub color: String }
+#[derive(Deserialize, Clone, Debug)]
 pub struct Ridge {
     pub color: String,
     pub base: f64,
@@ -93,11 +111,29 @@ pub struct Scene {
     #[serde(default)] pub aliens: Vec<Alien>,
     /// Pixel-art: drawn at 1/pixel of the width (pixel = block size at 1600 px wide), scaled up without smoothing.
     #[serde(default)] pub pixel: Option<u32>,
+    /// Group shown in the background picker.
+    #[serde(default)] pub category: Option<String>,
+    #[serde(default)] pub ribbons: Vec<Ribbon>,
+    #[serde(default)] pub shapes: Vec<Shape>,
+    #[serde(default)] pub circles: Vec<Disc>,
+    #[serde(default)] pub lines: Vec<Line>,
+    #[serde(default)] pub waves: Vec<Wave>,
+    #[serde(default)] pub flat_grid: Option<FlatGrid>,
+    #[serde(default)] pub city: Vec<City>,
+    #[serde(default)] pub dots: Vec<Dots>,
+    #[serde(default)] pub streaks: Vec<Streaks>,
 }
 #[derive(Deserialize)]
 struct File {
     presets: Vec<Preset>,
     scenes: Vec<Scene>,
+    #[serde(default)]
+    categories: Vec<String>,
+}
+
+/// Picker groups, in display order.
+pub fn categories() -> Vec<String> {
+    serde_json::from_str::<File>(SCENES_JSON).unwrap().categories
 }
 
 pub fn presets() -> Vec<Preset> {
@@ -247,6 +283,17 @@ fn render_full(scene: &Scene, w: u32, h: u32) -> Pixmap {
         }
     }
     if let Some(g) = &scene.grid { draw_grid(&mut pm, g, wf, hf); }
+    if let Some(g) = &scene.flat_grid {
+        let step = g.step as f32 * wf;
+        let mut pb = PathBuilder::new();
+        let mut x = 0.0;
+        while x <= wf { pb.move_to(x, 0.0); pb.line_to(x, hf); x += step; }
+        let mut y = 0.0;
+        while y <= hf { pb.move_to(0.0, y); pb.line_to(wf, y); y += step; }
+        stroke(&mut pm, pb.finish(), col(&g.color, g.alpha), (wf / 1200.0).max(1.0));
+    }
+    for r in &scene.ribbons { draw_ribbon(&mut pm, r, wf, hf); }
+    draw_layer(&mut pm, scene, true, wf, hf);
 
     // Layering rule (same in the Swift app): mist with y < first ridge base goes
     // behind all ridges; after ridge i, draw mist with base_i <= y < base_{i+1};
@@ -292,7 +339,153 @@ fn render_full(scene: &Scene, w: u32, h: u32) -> Pixmap {
     }
     for u in &scene.ufos { draw_ufo(&mut pm, u, wf, hf); }
     for a in &scene.aliens { draw_alien(&mut pm, a, wf, hf); }
+    draw_layer(&mut pm, scene, false, wf, hf);
+    for w in &scene.waves { draw_wave(&mut pm, w, wf, hf); }
+    for d in &scene.dots { draw_dots(&mut pm, d, wf, hf); }
+    for st in &scene.streaks { draw_streaks(&mut pm, st, wf, hf); }
     pm
+}
+
+fn round_stroke(pm: &mut Pixmap, path: Option<Path>, color: Color, width: f32) {
+    if let Some(p) = path {
+        let paint = Paint { shader: Shader::SolidColor(color), anti_alias: true, ..Default::default() };
+        let st = Stroke { width, line_cap: LineCap::Round, line_join: LineJoin::Round, ..Default::default() };
+        pm.stroke_path(&p, &paint, &st, Transform::identity(), None);
+    }
+}
+
+/// City, shapes, lines and circles, either the ones behind the ridges (`back`) or in front.
+fn draw_layer(pm: &mut Pixmap, s: &Scene, back: bool, wf: f32, hf: f32) {
+    for c in s.city.iter().filter(|c| c.back.unwrap_or(false) == back) { draw_city(pm, c, wf, hf); }
+    for sh in s.shapes.iter().filter(|c| c.back.unwrap_or(false) == back) {
+        if sh.points.len() < 3 { continue; }
+        let pts: Vec<(f32, f32)> = sh.points.iter().map(|p| (p[0] as f32 * wf, p[1] as f32 * hf)).collect();
+        fill(pm, poly(&pts), col(&sh.color, sh.alpha.unwrap_or(1.0)));
+    }
+    for l in s.lines.iter().filter(|c| c.back.unwrap_or(false) == back) {
+        if l.points.len() < 2 { continue; }
+        let mut pb = PathBuilder::new();
+        pb.move_to(l.points[0][0] as f32 * wf, l.points[0][1] as f32 * hf);
+        for p in &l.points[1..] { pb.line_to(p[0] as f32 * wf, p[1] as f32 * hf); }
+        round_stroke(pm, pb.finish(), col(&l.color, l.alpha.unwrap_or(1.0)), (l.width as f32 * wf).max(1.0));
+    }
+    for c in s.circles.iter().filter(|c| c.back.unwrap_or(false) == back) {
+        let (x, y, r, a) = (c.x as f32 * wf, c.y as f32 * hf, c.r as f32 * wf, c.alpha.unwrap_or(1.0));
+        if let Some(g) = c.glow.filter(|g| *g > 0.0) {
+            radial(pm, x, y, r * g as f32, vec![GradientStop::new(0.0, col(&c.color, a * 0.5)), GradientStop::new(1.0, col(&c.color, 0.0))], None);
+        }
+        if c.fill.unwrap_or(true) { fill(pm, PathBuilder::from_circle(x, y, r.max(0.1)), col(&c.color, a)); }
+        if let Some(st) = c.stroke.filter(|w| *w > 0.0) { stroke(pm, PathBuilder::from_circle(x, y, r.max(0.1)), col(&c.color, a), (st as f32 * wf).max(1.0)); }
+    }
+}
+
+fn ribbon_wave(r: &Ribbon, x: f64) -> f64 {
+    ((2.0 * PI * r.freq * x + r.phase).sin() + 0.4 * (2.0 * PI * r.freq * 2.3 * x + 1.7 * r.phase).sin()) / 1.4 * r.amp
+}
+
+/// Aurora curtain: a wavy band, brightest along its lower edge, fading upwards.
+fn draw_ribbon(pm: &mut Pixmap, r: &Ribbon, wf: f32, hf: f32) {
+    let mut pb = PathBuilder::new();
+    for i in 0..=200 {
+        let x = i as f64 / 200.0;
+        let (px, py) = (x as f32 * wf, (r.y + ribbon_wave(r, x)) as f32 * hf);
+        if i == 0 { pb.move_to(px, py) } else { pb.line_to(px, py) }
+    }
+    for i in (0..=200).rev() {
+        let x = i as f64 / 200.0;
+        pb.line_to(x as f32 * wf, (r.y - r.h + ribbon_wave(r, x) * 1.3) as f32 * hf);
+    }
+    pb.close();
+    let c0 = r.colors.first().cloned().unwrap_or("#FFFFFF".into());
+    let c1 = r.colors.last().cloned().unwrap_or(c0.clone());
+    if let Some(p) = pb.finish() {
+        let paint = Paint {
+            shader: vgrad((r.y - r.h - r.amp) as f32 * hf, (r.y + r.amp) as f32 * hf, vec![
+                GradientStop::new(0.0, col(&c1, 0.0)), GradientStop::new(0.55, col(&c1, r.alpha * 0.6)), GradientStop::new(1.0, col(&c0, r.alpha))]),
+            anti_alias: true, ..Default::default()
+        };
+        pm.fill_path(&p, &paint, FillRule::Winding, Transform::identity(), None);
+    }
+}
+
+fn draw_wave(pm: &mut Pixmap, w: &Wave, wf: f32, hf: f32) {
+    let mut pb = PathBuilder::new();
+    for i in 0..=320 {
+        let x = i as f64 / 320.0;
+        let (px, py) = (x as f32 * wf, (w.y + w.amp * (2.0 * PI * w.freq * x + w.phase).sin()) as f32 * hf);
+        if i == 0 { pb.move_to(px, py) } else { pb.line_to(px, py) }
+    }
+    let Some(p) = pb.finish() else { return };
+    let a = w.alpha.unwrap_or(1.0);
+    let width = w.width as f32 * wf;
+    if w.glow.unwrap_or(false) {
+        round_stroke(pm, Some(p.clone()), col(&w.color, a * 0.15), width * 6.0);
+        round_stroke(pm, Some(p.clone()), col(&w.color, a * 0.3), width * 2.5);
+    }
+    round_stroke(pm, Some(p), col(&w.color, a), width.max(1.0));
+}
+
+/// Buildings left to right with random widths/heights; a share (`lit`) of their windows glow.
+fn draw_city(pm: &mut Pixmap, c: &City, wf: f32, hf: f32) {
+    let (mut x, mut k) = (0.0f64, 0u32);
+    while x < 1.0 && k < 300 {
+        let d = k as f64;
+        let w = c.wmin + (c.wmax - c.wmin) * hash(d, c.seed + 1.0);
+        let h = c.hmin + (c.hmax - c.hmin) * hash(d, c.seed + 2.0);
+        let top = c.base - h;
+        if let Some(r) = Rect::from_xywh(x as f32 * wf, top as f32 * hf, w as f32 * wf + 1.0, hf - top as f32 * hf) {
+            fill(pm, Some(PathBuilder::from_rect(r)), col(&c.color, 1.0));
+        }
+        let (mut j, mut row) = (0u32, top + 0.02);
+        while row < c.base.min(1.0) - 0.015 {
+            let mut colx = x + 0.006;
+            while colx < x + w - 0.008 {
+                if hash(d * 97.0 + j as f64, c.seed + 5.0) < c.lit {
+                    if let Some(r) = Rect::from_xywh(colx as f32 * wf, row as f32 * hf, 0.005 * wf, 0.009 * hf) {
+                        fill(pm, Some(PathBuilder::from_rect(r)), col(&c.light, 1.0));
+                    }
+                }
+                j += 1;
+                colx += 0.012;
+            }
+            row += 0.022;
+        }
+        x += w;
+        k += 1;
+    }
+}
+
+fn draw_dots(pm: &mut Pixmap, d: &Dots, wf: f32, hf: f32) {
+    for i in 0..d.count {
+        let n = i as f64;
+        let x = (d.x0 + (d.x1 - d.x0) * hash(n, d.seed + 1.0)) as f32 * wf;
+        let y = (d.y0 + (d.y1 - d.y0) * hash(n, d.seed + 2.0)) as f32 * hf;
+        let r = (d.rmin + (d.rmax - d.rmin) * hash(n, d.seed + 3.0)) as f32 * wf;
+        let a = d.alpha * (0.5 + 0.5 * hash(n, d.seed + 4.0));
+        if let Some(g) = d.glow.filter(|g| *g > 0.0) {
+            radial(pm, x, y, r * g as f32, vec![GradientStop::new(0.0, col(&d.color, a * 0.55)), GradientStop::new(1.0, col(&d.color, 0.0))], None);
+        }
+        let path = match d.shape.as_deref() {
+            Some("petal") => oval(x - r, y - r * 0.6, 2.0 * r, 1.2 * r),
+            Some("square") => Rect::from_xywh(x - r, y - r, 2.0 * r, 2.0 * r).map(PathBuilder::from_rect),
+            _ => PathBuilder::from_circle(x, y, r.max(0.1)),
+        };
+        fill(pm, path, col(&d.color, a));
+    }
+}
+
+fn draw_streaks(pm: &mut Pixmap, s: &Streaks, wf: f32, hf: f32) {
+    let a = s.angle.to_radians();
+    for i in 0..s.count {
+        let n = i as f64;
+        let x = (s.x0 + (s.x1 - s.x0) * hash(n, s.seed + 1.0)) * wf as f64;
+        let y = (s.y0 + (s.y1 - s.y0) * hash(n, s.seed + 2.0)) * hf as f64;
+        let l = s.len * wf as f64 * (0.6 + 0.4 * hash(n, s.seed + 3.0));
+        let mut pb = PathBuilder::new();
+        pb.move_to(x as f32, y as f32);
+        pb.line_to((x + a.cos() * l) as f32, (y + a.sin() * l) as f32);
+        round_stroke(pm, pb.finish(), col(&s.color, s.alpha * (0.5 + 0.5 * hash(n, s.seed + 4.0))), (s.width as f32 * wf).max(1.0));
+    }
 }
 
 /// Bands (colors top to bottom, repeated twice), optional craters, a soft shadow on the lower right, optional ring.

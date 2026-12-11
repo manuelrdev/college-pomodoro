@@ -24,6 +24,23 @@ public struct FocusScene: Decodable, Identifiable, Hashable {
     public struct Coin: Decodable, Hashable { let x, y, r: Double; let color: String }
     public struct Ufo: Decodable, Hashable { let x, y, w: Double; let color: String; let beam: Bool }
     public struct Alien: Decodable, Hashable { let x, y, s: Double; let color: String }
+    public struct Ribbon: Decodable, Hashable { let y, h, amp, freq, phase, alpha: Double; let colors: [String] }
+    public struct Shape: Decodable, Hashable { let points: [[Double]]; let color: String; let alpha: Double?; let back: Bool? }
+    public struct Disc: Decodable, Hashable {
+        let x, y, r: Double; let color: String; let alpha: Double?; let stroke: Double?; let glow: Double?; let fill: Bool?; let back: Bool?
+    }
+    public struct Line: Decodable, Hashable { let points: [[Double]]; let color: String; let alpha: Double?; let width: Double; let back: Bool? }
+    public struct Wave: Decodable, Hashable { let y, amp, freq, phase, width: Double; let color: String; let alpha: Double?; let glow: Bool? }
+    public struct FlatGrid: Decodable, Hashable { let step, alpha: Double; let color: String }
+    public struct City: Decodable, Hashable {
+        let base, hmin, hmax, wmin, wmax, lit, seed: Double; let color, light: String; let back: Bool?
+    }
+    public struct Dots: Decodable, Hashable {
+        let count: Int; let x0, x1, y0, y1, rmin, rmax, alpha, seed: Double; let color: String; let glow: Double?; let shape: String?
+    }
+    public struct Streaks: Decodable, Hashable {
+        let count: Int; let x0, x1, y0, y1, len, angle, width, alpha, seed: Double; let color: String
+    }
     public struct Ridge: Decodable, Hashable { let color: String; let base, amp, freq, phase, pine: Double }
     public struct Water: Decodable, Hashable { let y: Double; let top, bottom: String }
     public struct Mist: Decodable, Hashable { let y, h, alpha: Double; let color: String }
@@ -44,13 +61,19 @@ public struct FocusScene: Decodable, Identifiable, Hashable {
     let ufos: [Ufo]?; let aliens: [Alien]?
     /// Pixel-art: drawn at 1/pixel of the width (pixel = block size at 1600 px wide) and scaled up without smoothing.
     let pixel: Int?
+    /// Group shown in the background picker.
+    public let category: String?
+    let ribbons: [Ribbon]?; let shapes: [Shape]?; let circles: [Disc]?; let lines: [Line]?
+    let waves: [Wave]?; let flat_grid: FlatGrid?; let city: [City]?; let dots: [Dots]?; let streaks: [Streaks]?
 }
 
 public enum SceneLibrary {
-    struct File: Decodable { let presets: [ScenePreset]; let scenes: [FocusScene] }
+    struct File: Decodable { let presets: [ScenePreset]; let scenes: [FocusScene]; let categories: [String]? }
     static let file: File = try! JSONDecoder().decode(File.self, from: Data(SharedData.scenes.utf8))
     public static var presets: [ScenePreset] { file.presets }
     public static var scenes: [FocusScene] { file.scenes }
+    /// Picker groups, in display order.
+    public static var categories: [String] { file.categories ?? ["Backgrounds"] }
     public static func scene(_ id: String) -> FocusScene? { scenes.first { $0.id == id } }
 
     static func ridgeY(_ r: FocusScene.Ridge, _ x: Double) -> Double {
@@ -141,6 +164,15 @@ public enum SceneLibrary {
             ctx.restoreGState()
         }
         if let g = s.grid { drawGrid(ctx, g, W, H) }
+        if let g = s.flat_grid {
+            ctx.setStrokeColor(color(g.color, g.alpha)); ctx.setLineWidth(max(1, W / 1200))
+            let step = CGFloat(g.step) * W
+            var x: CGFloat = 0; while x <= W { ctx.move(to: CGPoint(x: x, y: 0)); ctx.addLine(to: CGPoint(x: x, y: H)); x += step }
+            var y: CGFloat = 0; while y <= H { ctx.move(to: CGPoint(x: 0, y: y)); ctx.addLine(to: CGPoint(x: W, y: y)); y += step }
+            ctx.strokePath()
+        }
+        for r in s.ribbons ?? [] { drawRibbon(ctx, r, W, H) }
+        drawLayer(ctx, s, back: true, W, H)
         let waterY = s.water?.y ?? 2
         var waterDrawn = false
         let firstBase = s.ridges.first?.base ?? 1
@@ -176,7 +208,123 @@ public enum SceneLibrary {
         }
         for u in s.ufos ?? [] { drawUfo(ctx, u, W, H) }
         for a in s.aliens ?? [] { drawAlien(ctx, a, W, H) }
+        drawLayer(ctx, s, back: false, W, H)
+        for w in s.waves ?? [] { drawWave(ctx, w, W, H) }
+        for d in s.dots ?? [] { drawDots(ctx, d, W, H) }
+        for st in s.streaks ?? [] { drawStreaks(ctx, st, W, H) }
         return ctx.makeImage()
+    }
+
+    /// City, shapes, lines and circles, either the ones behind the ridges (`back`) or in front.
+    static func drawLayer(_ ctx: CGContext, _ s: FocusScene, back: Bool, _ W: CGFloat, _ H: CGFloat) {
+        for c in s.city ?? [] where (c.back ?? false) == back { drawCity(ctx, c, W, H) }
+        for sh in s.shapes ?? [] where (sh.back ?? false) == back {
+            guard sh.points.count > 2 else { continue }
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: sh.points[0][0] * W, y: sh.points[0][1] * H))
+            for q in sh.points.dropFirst() { p.addLine(to: CGPoint(x: q[0] * W, y: q[1] * H)) }
+            p.closeSubpath()
+            ctx.addPath(p); ctx.setFillColor(color(sh.color, sh.alpha ?? 1)); ctx.fillPath()
+        }
+        for l in s.lines ?? [] where (l.back ?? false) == back {
+            guard l.points.count > 1 else { continue }
+            ctx.setStrokeColor(color(l.color, l.alpha ?? 1)); ctx.setLineWidth(max(1, CGFloat(l.width) * W)); ctx.setLineCap(.round); ctx.setLineJoin(.round)
+            ctx.move(to: CGPoint(x: l.points[0][0] * W, y: l.points[0][1] * H))
+            for q in l.points.dropFirst() { ctx.addLine(to: CGPoint(x: q[0] * W, y: q[1] * H)) }
+            ctx.strokePath()
+        }
+        for c in s.circles ?? [] where (c.back ?? false) == back {
+            let p = CGPoint(x: c.x * W, y: c.y * H), r = CGFloat(c.r) * W, a = c.alpha ?? 1
+            if let g = c.glow, g > 0 { radial(ctx, p, r * CGFloat(g), [(0, color(c.color, a * 0.5)), (1, color(c.color, 0))]) }
+            let rect = CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
+            if c.fill ?? true { ctx.setFillColor(color(c.color, a)); ctx.fillEllipse(in: rect) }
+            if let st = c.stroke, st > 0 { ctx.setStrokeColor(color(c.color, a)); ctx.setLineWidth(max(1, CGFloat(st) * W)); ctx.strokeEllipse(in: rect) }
+        }
+    }
+
+    static func wave(_ r: FocusScene.Ribbon, _ x: Double) -> Double {
+        (sin(2 * .pi * r.freq * x + r.phase) + 0.4 * sin(2 * .pi * r.freq * 2.3 * x + 1.7 * r.phase)) / 1.4 * r.amp
+    }
+
+    /// Aurora curtain: a wavy band, brightest along its lower edge, fading upwards.
+    static func drawRibbon(_ ctx: CGContext, _ r: FocusScene.Ribbon, _ W: CGFloat, _ H: CGFloat) {
+        let p = CGMutablePath()
+        for i in 0...200 { let x = Double(i) / 200; let pt = CGPoint(x: CGFloat(x) * W, y: CGFloat(r.y + wave(r, x)) * H); i == 0 ? p.move(to: pt) : p.addLine(to: pt) }
+        for i in stride(from: 200, through: 0, by: -1) { let x = Double(i) / 200; p.addLine(to: CGPoint(x: CGFloat(x) * W, y: CGFloat(r.y - r.h + wave(r, x) * 1.3) * H)) }
+        p.closeSubpath()
+        let c0 = r.colors.first ?? "#FFFFFF", c1 = r.colors.last ?? c0
+        ctx.saveGState(); ctx.addPath(p); ctx.clip()
+        vgrad(ctx, CGFloat(r.y - r.h - r.amp) * H, CGFloat(r.y + r.amp) * H,
+              [(0, color(c1, 0)), (0.55, color(c1, r.alpha * 0.6)), (1, color(c0, r.alpha))], clip: CGRect(x: 0, y: 0, width: W, height: H))
+        ctx.restoreGState()
+    }
+
+    static func drawWave(_ ctx: CGContext, _ w: FocusScene.Wave, _ W: CGFloat, _ H: CGFloat) {
+        let p = CGMutablePath()
+        for i in 0...320 {
+            let x = Double(i) / 320
+            let pt = CGPoint(x: CGFloat(x) * W, y: CGFloat(w.y + w.amp * sin(2 * .pi * w.freq * x + w.phase)) * H)
+            i == 0 ? p.move(to: pt) : p.addLine(to: pt)
+        }
+        let a = w.alpha ?? 1
+        ctx.setLineCap(.round); ctx.setLineJoin(.round)
+        if w.glow ?? false {
+            ctx.addPath(p); ctx.setStrokeColor(color(w.color, a * 0.15)); ctx.setLineWidth(CGFloat(w.width) * W * 6); ctx.strokePath()
+            ctx.addPath(p); ctx.setStrokeColor(color(w.color, a * 0.3)); ctx.setLineWidth(CGFloat(w.width) * W * 2.5); ctx.strokePath()
+        }
+        ctx.addPath(p); ctx.setStrokeColor(color(w.color, a)); ctx.setLineWidth(max(1, CGFloat(w.width) * W)); ctx.strokePath()
+    }
+
+    /// Buildings left to right with random widths/heights; a share (`lit`) of their windows glow.
+    static func drawCity(_ ctx: CGContext, _ c: FocusScene.City, _ W: CGFloat, _ H: CGFloat) {
+        var x = 0.0, k = 0
+        while x < 1 && k < 300 {
+            let d = Double(k)
+            let w = c.wmin + (c.wmax - c.wmin) * hash(d, c.seed + 1), h = c.hmin + (c.hmax - c.hmin) * hash(d, c.seed + 2)
+            let top = c.base - h
+            ctx.setFillColor(color(c.color)); ctx.fill(CGRect(x: x * W, y: top * H, width: w * W + 1, height: H - top * H))
+            ctx.setFillColor(color(c.light))
+            var j = 0, row = top + 0.02
+            while row < min(1, c.base) - 0.015 {
+                var col = x + 0.006
+                while col < x + w - 0.008 {
+                    if hash(d * 97 + Double(j), c.seed + 5) < c.lit {
+                        ctx.fill(CGRect(x: col * W, y: row * H, width: 0.005 * W, height: 0.009 * H))
+                    }
+                    j += 1; col += 0.012
+                }
+                row += 0.022
+            }
+            x += w; k += 1
+        }
+    }
+
+    static func drawDots(_ ctx: CGContext, _ d: FocusScene.Dots, _ W: CGFloat, _ H: CGFloat) {
+        for i in 0..<d.count {
+            let n = Double(i)
+            let p = CGPoint(x: CGFloat(d.x0 + (d.x1 - d.x0) * hash(n, d.seed + 1)) * W, y: CGFloat(d.y0 + (d.y1 - d.y0) * hash(n, d.seed + 2)) * H)
+            let r = CGFloat(d.rmin + (d.rmax - d.rmin) * hash(n, d.seed + 3)) * W
+            let a = d.alpha * (0.5 + 0.5 * hash(n, d.seed + 4))
+            if let g = d.glow, g > 0 { radial(ctx, p, r * CGFloat(g), [(0, color(d.color, a * 0.55)), (1, color(d.color, 0))]) }
+            ctx.setFillColor(color(d.color, a))
+            switch d.shape ?? "circle" {
+            case "petal": ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r * 0.6, width: 2 * r, height: 1.2 * r))
+            case "square": ctx.fill(CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+            default: ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
+            }
+        }
+    }
+
+    static func drawStreaks(_ ctx: CGContext, _ s: FocusScene.Streaks, _ W: CGFloat, _ H: CGFloat) {
+        let a = s.angle * .pi / 180
+        ctx.setLineCap(.round); ctx.setLineWidth(max(1, CGFloat(s.width) * W))
+        for i in 0..<s.count {
+            let n = Double(i)
+            let x = (s.x0 + (s.x1 - s.x0) * hash(n, s.seed + 1)) * Double(W), y = (s.y0 + (s.y1 - s.y0) * hash(n, s.seed + 2)) * Double(H)
+            let l = s.len * Double(W) * (0.6 + 0.4 * hash(n, s.seed + 3))
+            ctx.setStrokeColor(color(s.color, s.alpha * (0.5 + 0.5 * hash(n, s.seed + 4))))
+            ctx.move(to: CGPoint(x: x, y: y)); ctx.addLine(to: CGPoint(x: x + cos(a) * l, y: y + sin(a) * l)); ctx.strokePath()
+        }
     }
 
     static func radial(_ ctx: CGContext, _ c: CGPoint, _ r: CGFloat, _ stops: [(CGFloat, CGColor)]) {
