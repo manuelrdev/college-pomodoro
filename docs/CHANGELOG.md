@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+- Floating Panels (Settings → Appearance → Layout): one continuous background behind the whole window, a floating frosted-glass sidebar and, on the Focus screen, every status card ("Focus Time of Today", "Today", records, ranking, forest) as its own floating glass card. Off brings back the classic docked sidebars with dividers.
+- 12 new timer backgrounds: Deep Space, The Sun, Full Moon, Jupiter, Meteor Shower, Alien Visit, Under the Ocean, Retro Arcade, Pixel Quest, Pixel Mountains, Sunrise and Sunset.
+- Cloud Sync that works on any network: connect iCloud Drive or Google Drive in Profile & Sync on both computers and they keep each other up to date through that folder, even on different Wi‑Fi. Local Wi‑Fi pairing is still there as an option.
+- Redesigned Profile & Sync: a compact frosted window with your profile card (photo button, name, High School / College, degree), the Cloud Sync card with live status, Sync Now, the synced devices list, and Export Backup / Delete Data at the bottom.
+
 ## 1.5.4
 - Floating sidebar is now a true frosted-glass card: no column or divider line behind it, the wallpaper runs continuously and shows in an even 10pt gap around the card.
 - The card is translucent midnight-navy glass (with a strong blur on Mac), 16pt rounded corners, a crisp 1px edge all the way round, a faint top highlight and a soft shadow that lifts it off the background.
