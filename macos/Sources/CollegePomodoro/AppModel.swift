@@ -44,6 +44,10 @@ final class AppModel: ObservableObject {
     // Timer
     @Published var timerMode: TimerMode = .pomodoro
     @Published var status: TimerStatus = .idle
+    /// Focus mode (the Focus screen's Fullscreen button): side panels hidden, bigger clock, same window.
+    @Published var focusMode = false {
+        didSet { if focusMode && selection != "focus" { focusMode = false } }
+    }
     /// The countdown changes every second; it is NOT published on the model (that would redraw the whole
     /// app each second and close open menus). Timer displays watch `clock` instead, via `Ticking { }`.
     let clock = TimerClock()
@@ -226,6 +230,17 @@ final class AppModel: ObservableObject {
     }
 
     /// Colours for the timer screen: background-derived when "Match Timer Background".
+    /// Profile & Sync: always a dark scheme built from the current background, so the sheet's tint and
+    /// accent follow the scene (and its text stays readable).
+    var sheetColors: Palette {
+        let seed = seed(forBackground: backgroundId)
+        let key = "sheet-\(seed.hex)"
+        if let s = schemeCache[key] { return Palette(s) }
+        let s = M3.scheme(seed: seed, dark: true)
+        schemeCache[key] = s
+        return Palette(s)
+    }
+
     var timerColors: Palette { palette(seed: presetSeed ?? seed(forBackground: backgroundId)) }
 
     /// Colours for every other screen: same as the timer when global sync is on.
@@ -240,6 +255,16 @@ final class AppModel: ObservableObject {
         let s = M3.scheme(seed: seed, dark: isDark)
         schemeCache[key] = s
         return Palette(s)
+    }
+
+    /// Full-window backdrop: the scene's still picture (its moving parts are drawn by `AnimatedSceneLayer`).
+    func backgroundStill(_ id: String) -> CGImage? {
+        let key = "\(id)-still"
+        if let img = imageCache[key] { return img }
+        guard let s = SceneLibrary.scene(id) else { return backgroundImage(id) }
+        let img = SceneLibrary.renderStill(s, width: 1600, height: 1000)
+        if let img { imageCache[key] = img }
+        return img
     }
 
     func backgroundImage(_ id: String, width: Int = 1600, height: Int = 1000) -> CGImage? {

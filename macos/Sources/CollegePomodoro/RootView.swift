@@ -26,6 +26,7 @@ struct RootView: View {
                     }
                     HStack(spacing: 0) {
                         let floating = model.settings.floatingSidebar
+                        if !model.focusMode {
                         VStack(spacing: 0) {
                             // Room for the macOS window buttons (inside the panel when it floats).
                             Color.clear.frame(height: floating ? 42 : titleRowHeight)
@@ -34,6 +35,8 @@ struct RootView: View {
                         }
                         .frame(width: 272)
                         .modifier(SidePanel(md: md, floating: floating))
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                        }
                         ZStack(alignment: .bottom) {
                             content
                                 .id(model.selection == "focus" ? "focus" : (model.selection == "calendar" ? "calendar" : "list"))
@@ -44,8 +47,10 @@ struct RootView: View {
                             }
                         }
                     }
-                    IconButton(icon: "gearshape", label: "Settings", size: 28) { model.showSettings = true }
-                        .padding(.top, 5).padding(.trailing, 10)
+                    if !model.focusMode {
+                        IconButton(icon: "gearshape", label: "Settings", size: 28) { model.showSettings = true }
+                            .padding(.top, 5).padding(.trailing, 10)
+                    }
                 }
                 .ignoresSafeArea()
             }
@@ -83,6 +88,8 @@ struct RootView: View {
         .animation(.smooth(duration: 0.35), value: model.status)
         .animation(.smooth(duration: 0.5), value: model.isDark)
         .animation(.smooth(duration: 0.35), value: model.settings.floatingSidebar)
+        .animation(.smooth(duration: 0.5), value: model.focusMode)
+        .onChange(of: model.selection) { _, v in if v != "focus" { model.focusMode = false } }
         .animation(.smooth(duration: 0.35), value: model.selection == "focus")
     }
 
@@ -99,16 +106,63 @@ struct RootView: View {
 /// Height of the thin row the macOS window buttons and the Settings gear share.
 let titleRowHeight: CGFloat = 38
 
+/// Animation clock for the backdrop: time only advances while the timer runs, easing in and out
+/// (like a slow start and stop) instead of jumping.
+final class SceneAnimator {
+    var t = 0.0
+    var intensity = 0.0
+    var last: Date?
+    func step(_ now: Date, running: Bool) {
+        let dt = min(0.1, last.map { now.timeIntervalSince($0) } ?? 0)
+        last = now
+        intensity += ((running ? 1 : 0) - intensity) * min(1, dt * 2.2)
+        if intensity < 0.002 { intensity = 0 }
+        t += dt * intensity
+    }
+}
+
+/// The scene's moving parts (falling snow and petals, rain, fireflies, ripples, drifting mist, twinkling
+/// stars, light motes…), drawn on top of the still picture. Animates only while the timer runs.
+struct AnimatedSceneLayer: View {
+    let sceneId: String
+    let running: Bool
+    @State private var animator = SceneAnimator()
+    @State private var settled = true
+    var body: some View {
+        let scene = SceneLibrary.scene(sceneId)
+        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !running && settled)) { tl in
+            let _ = animator.step(tl.date, running: running)
+            let img = scene.map { SceneLibrary.renderMoving($0, t: animator.t, intensity: animator.intensity, width: 960, height: 600) }
+                ?? SceneLibrary.renderMotes(t: animator.t, intensity: animator.intensity, width: 960, height: 600)
+            if let img {
+                Image(decorative: img, scale: 1).resizable()
+                    .interpolation((scene?.pixel ?? 0) > 1 ? .none : .medium)
+                    .scaledToFill()
+            }
+        }
+        .allowsHitTesting(false)
+        // After a stop, keep drawing ~2.5 s so the motion eases out, then stop redrawing.
+        .task(id: running) {
+            if running { settled = false; return }
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if !Task.isCancelled { settled = true }
+        }
+    }
+}
+
 /// The current timer scene, full window, behind everything.
 struct SceneBackdrop: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         GeometryReader { geo in
-            if let img = model.backgroundImage(model.backgroundId) {
-                Image(decorative: img, scale: 1).resizable().scaledToFill()
-                    .frame(width: geo.size.width, height: geo.size.height).clipped()
-                    .id(model.backgroundId)
-                    .transition(.opacity)
+            if let img = model.backgroundStill(model.backgroundId) {
+                ZStack {
+                    Image(decorative: img, scale: 1).resizable().scaledToFill()
+                    AnimatedSceneLayer(sceneId: model.backgroundId, running: model.status == .running)
+                }
+                .frame(width: geo.size.width, height: geo.size.height).clipped()
+                .id(model.backgroundId)
+                .transition(.opacity)
             }
         }
         .animation(.easeInOut(duration: 1.2), value: model.backgroundId)

@@ -97,6 +97,19 @@ final class CoreTests: XCTestCase {
                 let dest = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil)!
                 CGImageDestinationAddImage(dest, img, nil); CGImageDestinationFinalize(dest)
             }
+            // A frame 5 s into the animation: still picture with the moving layer on top.
+            let still = try XCTUnwrap(SceneLibrary.renderStill(s, width: 800, height: 450))
+            let mv = try XCTUnwrap(SceneLibrary.renderMoving(s, t: 5, intensity: 1, width: 800, height: 450))
+            let ctx = CGContext(data: nil, width: 800, height: 450, bitsPerComponent: 8, bytesPerRow: 0,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.draw(still, in: CGRect(x: 0, y: 0, width: 800, height: 450))
+            ctx.interpolationQuality = .none
+            ctx.draw(mv, in: CGRect(x: 0, y: 0, width: 800, height: 450))
+            if let dir {
+                let url = URL(fileURLWithPath: dir).appendingPathComponent(s.id + "-t5.png") as CFURL
+                let dest = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil)!
+                CGImageDestinationAddImage(dest, ctx.makeImage()!, nil); CGImageDestinationFinalize(dest)
+            }
         }
     }
 

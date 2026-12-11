@@ -2,7 +2,7 @@ import AppKit
 import PomodoroCore
 import SwiftUI
 
-/// Profile & Sync: a compact frosted-glass sheet (dark plum glass, soft lavender accents).
+/// Profile & Sync: a compact frosted-glass sheet (dark glass tinted by the current background).
 /// Profile card → Cloud Sync card (iCloud Drive / Google Drive, synced devices, optional Wi‑Fi) → footer.
 struct ProfileView: View {
     @EnvironmentObject var model: AppModel
@@ -17,14 +17,14 @@ struct ProfileView: View {
     @State private var wifiOpen = false
     @State private var cloudError: String?
 
-    static let lavender = Color(red: 0.73, green: 0.65, blue: 0.95)
-    static let plumTop = Color(red: 0.15, green: 0.11, blue: 0.19)
-    static let plumBottom = Color(red: 0.09, green: 0.075, blue: 0.115)
 
     var dirty: Bool {
         let p = model.lib.profile
         return name != p.username || education != (p.education.isEmpty ? "college" : p.education) || degree != p.degreeName || avatar != p.avatarJpegB64
     }
+
+    /// Follows the current background (accent and tint).
+    var pal: Palette { model.sheetColors }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -50,10 +50,12 @@ struct ProfileView: View {
                 .overlay(alignment: .top) { Rectangle().fill(Color.white.opacity(0.07)).frame(height: 1) }
         }
         .foregroundStyle(.white)
-        .tint(Self.lavender)
+        .tint(pal.primary)
         .frame(width: 620, height: 690)
-        .background(LinearGradient(colors: [Self.plumTop, Self.plumBottom], startPoint: .top, endPoint: .bottom))
+        .background(LinearGradient(colors: [pal.surfaceHigh, pal.surfaceLowest], startPoint: .top, endPoint: .bottom))
         .environment(\.colorScheme, .dark)
+        .environment(\.sheetPalette, pal)
+        .animation(.easeInOut(duration: 0.6), value: model.backgroundId)
         .onAppear(perform: load)
         .onChange(of: model.lib.profile) { _, _ in if !dirty { load() } }
         .sheet(isPresented: $confirmDelete) { deleteSheet }
@@ -67,14 +69,14 @@ struct ProfileView: View {
                 HStack(spacing: 16) {
                     ZStack(alignment: .bottomTrailing) {
                         Avatar(profile: Profile(username: name, avatarJpegB64: avatar), size: 68)
-                            .overlay(Circle().strokeBorder(Self.lavender.opacity(0.7), lineWidth: 2).padding(-3))
+                            .overlay(Circle().strokeBorder(pal.primary.opacity(0.7), lineWidth: 2).padding(-3))
                         Menu {
                             Button(avatar.isEmpty ? "Choose photo…" : "Change photo…") { if let a = pickAvatarJPEG() { avatar = a } }
                             if !avatar.isEmpty { Button("Remove photo", role: .destructive) { avatar = "" } }
                         } label: {
-                            Image(systemName: "camera.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(Color(red: 0.11, green: 0.08, blue: 0.15))
-                                .frame(width: 24, height: 24).background(Self.lavender, in: Circle())
-                                .overlay(Circle().strokeBorder(Self.plumTop, lineWidth: 2))
+                            Image(systemName: "camera.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(pal.onPrimary)
+                                .frame(width: 24, height: 24).background(pal.primary, in: Circle())
+                                .overlay(Circle().strokeBorder(pal.surfaceHigh, lineWidth: 2))
                         }
                         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                         .offset(x: 4, y: 4).help("Profile photo")
@@ -96,9 +98,9 @@ struct ProfileView: View {
                                         if education == opt.0 { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
                                         Text(opt.1).font(.system(size: 12, weight: .medium))
                                     }
-                                    .foregroundStyle(education == opt.0 ? Color(red: 0.11, green: 0.08, blue: 0.15) : .white.opacity(0.75))
+                                    .foregroundStyle(education == opt.0 ? pal.onPrimary : .white.opacity(0.75))
                                     .frame(maxWidth: .infinity).frame(height: 28)
-                                    .background(education == opt.0 ? Self.lavender : .clear, in: Capsule())
+                                    .background(education == opt.0 ? pal.primary : .clear, in: Capsule())
                                     .contentShape(Capsule())
                                 }.buttonStyle(.plain)
                             }
@@ -114,9 +116,9 @@ struct ProfileView: View {
                     Spacer()
                     Button(action: save) {
                         Text("Save Changes").font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(Color(red: 0.11, green: 0.08, blue: 0.15))
+                            .foregroundStyle(pal.onPrimary)
                             .padding(.horizontal, 16).frame(height: 32)
-                            .background(Self.lavender, in: Capsule())
+                            .background(pal.primary, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .disabled(!dirty || name.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -176,7 +178,7 @@ struct ProfileView: View {
                 }
                 if provider != .none, let root = cloud.root {
                     HStack(spacing: 10) {
-                        Image(systemName: "folder.fill").foregroundStyle(Self.lavender)
+                        Image(systemName: "folder.fill").foregroundStyle(pal.primary)
                         Text("Sync Folder: ").foregroundStyle(.white.opacity(0.6)) + Text("\(friendlyRoot(root, provider)) / \(CloudSync.folderName)")
                         Spacer()
                         Button("Change") { changeFolder(provider) }.buttonStyle(GhostButton())
@@ -191,7 +193,7 @@ struct ProfileView: View {
                     SyncSection(compact: true).padding(.top, 6)
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "wifi").foregroundStyle(Self.lavender)
+                        Image(systemName: "wifi").foregroundStyle(pal.primary)
                         Text("Local Wi‑Fi Sync").font(.system(size: 13, weight: .medium))
                         Text(model.sync.peers.isEmpty ? "Pair a device on the same network" : "\(model.sync.peers.count) paired")
                             .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5))
@@ -339,7 +341,14 @@ struct GlassCard<Content: View>: View {
     }
 }
 
+private struct SheetPaletteKey: EnvironmentKey { static let defaultValue = PaletteKey.defaultValue }
+extension EnvironmentValues {
+    /// Profile & Sync's colours (dark, from the current background).
+    var sheetPalette: Palette { get { self[SheetPaletteKey.self] } set { self[SheetPaletteKey.self] = newValue } }
+}
+
 struct GlassField: View {
+    @Environment(\.sheetPalette) var pal
     let placeholder: String
     @Binding var text: String
     var onSubmit: () -> Void = {}
@@ -349,7 +358,7 @@ struct GlassField: View {
             .font(.system(size: 13)).padding(.horizontal, 12).frame(height: 34)
             .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(focused ? ProfileView.lavender.opacity(0.8) : Color.white.opacity(0.12), lineWidth: focused ? 1.5 : 1))
+                .strokeBorder(focused ? pal.primary.opacity(0.8) : Color.white.opacity(0.12), lineWidth: focused ? 1.5 : 1))
     }
 }
 
@@ -387,6 +396,7 @@ struct StatusLine: View {
 }
 
 struct ProviderCard: View {
+    @Environment(\.sheetPalette) var pal
     let icon: AnyView
     let title: String
     let subtitle: String
@@ -415,8 +425,8 @@ struct ProviderCard: View {
                 } else {
                     Spacer()
                     Button(action: connect) {
-                        Text("Connect").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(red: 0.11, green: 0.08, blue: 0.15))
-                            .padding(.horizontal, 14).frame(height: 28).background(ProfileView.lavender, in: Capsule())
+                        Text("Connect").font(.system(size: 12, weight: .semibold)).foregroundStyle(pal.onPrimary)
+                            .padding(.horizontal, 14).frame(height: 28).background(pal.primary, in: Capsule())
                     }.buttonStyle(.plain)
                 }
             }
@@ -424,8 +434,8 @@ struct ProviderCard: View {
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.white.opacity(active ? 0.08 : (hover ? 0.06 : 0.04)), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(active ? ProfileView.lavender.opacity(0.85) : Color.white.opacity(0.12), lineWidth: active ? 1.5 : 1))
-        .shadow(color: active ? ProfileView.lavender.opacity(0.35) : .clear, radius: 10)
+            .strokeBorder(active ? pal.primary.opacity(0.85) : Color.white.opacity(0.12), lineWidth: active ? 1.5 : 1))
+        .shadow(color: active ? pal.primary.opacity(0.35) : .clear, radius: 10)
         .onHover { hover = $0 }
     }
 }

@@ -13,7 +13,10 @@ struct FocusView: View {
             HStack(spacing: 0) {
                 // The canvas always takes the rest of the width, so the panel stays on the right edge.
                 FocusCanvas().frame(maxWidth: .infinity, maxHeight: .infinity)
-                StatusPanel().frame(width: Self.panelWidth(geo.size.width))
+                if !model.focusMode {
+                    StatusPanel().frame(width: Self.panelWidth(geo.size.width))
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
             }
         }
         .environment(\.md, md)
@@ -24,6 +27,18 @@ struct FocusCanvas: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.md) var md
     @State private var noiseOpen = false
+    /// Focus mode: the minimal controls show for a moment after the mouse moves.
+    @State private var showControls = false
+    @State private var hideTask: Task<Void, Never>?
+
+    func revealControls() {
+        withAnimation(.easeOut(duration: 0.25)) { showControls = true }
+        hideTask?.cancel()
+        hideTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_200_000_000)
+            if !Task.isCancelled { withAnimation(.easeIn(duration: 0.35)) { showControls = false } }
+        }
+    }
 
     var body: some View {
         ZStack {
@@ -34,16 +49,53 @@ struct FocusCanvas: View {
 
             VStack(spacing: 0) {
                 topPill.padding(.top, titleRowHeight + 6)
+                    .opacity(model.focusMode ? 0 : 1).offset(y: model.focusMode ? -60 : 0)
                 Spacer()
-                Dial().frame(width: 340, height: 340)
+                ZStack {
+                    Circle().fill(.ultraThinMaterial)
+                        .frame(width: model.focusMode ? 340 * 1.38 : 340, height: model.focusMode ? 340 * 1.38 : 340)
+                    Dial(glass: false).frame(width: 340, height: 340)
+                        .scaleEffect(model.focusMode ? 1.38 : 1)
+                }
+                    .contentShape(Circle())
+                    .onTapGesture { if model.focusMode { model.status == .running ? model.pauseTimer() : model.startTimer() } }
                 Spacer().frame(height: 28)
-                actions
+                actions.opacity(model.focusMode ? 0 : 1).offset(y: model.focusMode ? 22 : 0).allowsHitTesting(!model.focusMode)
                 Spacer()
-                bottomControls.padding(.bottom, 24)
+                ZStack {
+                    bottomControls.opacity(model.focusMode ? 0 : 1).offset(y: model.focusMode ? 60 : 0).allowsHitTesting(!model.focusMode)
+                    if model.focusMode && showControls { focusControls.transition(.opacity.combined(with: .offset(y: 16))) }
+                }
+                .padding(.bottom, 24)
             }
+            if model.focusMode && showControls {
+                Text("Press Esc or move the mouse to show controls")
+                    .font(.system(size: 12)).foregroundStyle(.white.opacity(0.75))
+                    .padding(.horizontal, 14).padding(.vertical, 6)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .frame(maxHeight: .infinity, alignment: .top).padding(.top, 22)
+                    .transition(.opacity)
+            }
+            // Esc leaves focus mode.
+            Button("") { model.focusMode = false }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0)
         }
         .clipped()
         .contentShape(Rectangle())
+        .onContinuousHover { phase in if model.focusMode, case .active = phase { revealControls() } }
+        .onChange(of: model.focusMode) { _, on in if on { revealControls() } else { showControls = false } }
+        .animation(.spring(response: 0.6, dampingFraction: 0.85), value: model.focusMode)
+    }
+
+    /// Focus mode's minimal bar: pause/resume and leave focus mode.
+    var focusControls: some View {
+        HStack(spacing: 10) {
+            control(model.status == .running ? "pause.fill" : "play.fill", model.status == .running ? "Pause" : (model.status == .paused ? "Resume" : "Start Focus")) {
+                model.status == .running ? model.pauseTimer() : model.startTimer()
+            }
+            control("arrow.down.right.and.arrow.up.left", "Exit Fullscreen") { model.focusMode = false }
+        }
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(md.onSurface)
     }
 
     var topPill: some View {
@@ -97,7 +149,7 @@ struct FocusCanvas: View {
 
     var bottomControls: some View {
         HStack(spacing: 8) {
-            control("arrow.up.left.and.arrow.down.right", "Fullscreen") { NSApp.keyWindow?.toggleFullScreen(nil) }
+            control("arrow.up.left.and.arrow.down.right", "Fullscreen") { model.focusMode = true }
             Menu {
                 ForEach(TimerMode.allCases) { m in
                     Button(m == model.timerMode ? "✓ \(m.label)" : m.label) { model.setMode(m) }.disabled(model.status != .idle)
@@ -156,10 +208,12 @@ struct NoisePicker: View {
 struct Dial: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.md) var md
+    /// The frosted backing; off when the caller draws it (focus mode scales the face, and a blur can't be scaled).
+    var glass = true
     var body: some View {
         Ticking {
         ZStack {
-            Circle().fill(.ultraThinMaterial)
+            if glass { Circle().fill(.ultraThinMaterial) }
             Circle().fill(md.surface.opacity(0.5))
             ForEach(0..<60, id: \.self) { i in
                 let lit = Double(i) / 60 < model.progress

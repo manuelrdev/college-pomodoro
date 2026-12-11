@@ -25,11 +25,24 @@ public struct FocusScene: Decodable, Identifiable, Hashable {
     public struct Ufo: Decodable, Hashable { let x, y, w: Double; let color: String; let beam: Bool }
     public struct Alien: Decodable, Hashable { let x, y, s: Double; let color: String }
     public struct Ribbon: Decodable, Hashable { let y, h, amp, freq, phase, alpha: Double; let colors: [String] }
-    public struct Shape: Decodable, Hashable { let points: [[Double]]; let color: String; let alpha: Double?; let back: Bool? }
+    /// Motion keys (animated layer only): `slide` (x speed, wraps), `sweep` (swing in radians around the first
+    /// point), `flicker` (flame), `bob` (vertical float amplitude), `sway` (top moves, bottom stays), `flow` (a
+    /// light pulse runs along the line).
+    public struct Shape: Decodable, Hashable {
+        let points: [[Double]]; let color: String; let alpha: Double?; let back: Bool?
+        let slide: Double?; let sweep: Double?; let flicker: Bool?; let bob: Double?; let bob_phase: Double?
+        var moves: Bool { slide != nil || sweep != nil || flicker != nil || bob != nil }
+    }
     public struct Disc: Decodable, Hashable {
         let x, y, r: Double; let color: String; let alpha: Double?; let stroke: Double?; let glow: Double?; let fill: Bool?; let back: Bool?
+        let slide: Double?; let bob: Double?; let bob_phase: Double?
+        var moves: Bool { slide != nil || bob != nil }
     }
-    public struct Line: Decodable, Hashable { let points: [[Double]]; let color: String; let alpha: Double?; let width: Double; let back: Bool? }
+    public struct Line: Decodable, Hashable {
+        let points: [[Double]]; let color: String; let alpha: Double?; let width: Double; let back: Bool?
+        let sway: Double?; let bob: Double?; let bob_phase: Double?; let flow: Bool?
+        var moves: Bool { sway != nil || bob != nil }
+    }
     public struct Wave: Decodable, Hashable { let y, amp, freq, phase, width: Double; let color: String; let alpha: Double?; let glow: Bool? }
     public struct FlatGrid: Decodable, Hashable { let step, alpha: Double; let color: String }
     public struct City: Decodable, Hashable {
@@ -37,6 +50,8 @@ public struct FocusScene: Decodable, Identifiable, Hashable {
     }
     public struct Dots: Decodable, Hashable {
         let count: Int; let x0, x1, y0, y1, rmin, rmax, alpha, seed: Double; let color: String; let glow: Double?; let shape: String?
+        /// Animation: "fall" (snow, petals), "rise" (embers), "float" (fireflies, lanterns, bokeh) or "still".
+        let motion: String?
     }
     public struct Streaks: Decodable, Hashable {
         let count: Int; let x0, x1, y0, y1, len, angle, width, alpha, seed: Double; let color: String
@@ -60,11 +75,13 @@ public struct FocusScene: Decodable, Identifiable, Hashable {
     let grid: Grid?; let blocks: [Block]?; let coins: [Coin]?
     let ufos: [Ufo]?; let aliens: [Alien]?
     /// Pixel-art: drawn at 1/pixel of the width (pixel = block size at 1600 px wide) and scaled up without smoothing.
-    let pixel: Int?
+    public let pixel: Int?
     /// Group shown in the background picker.
     public let category: String?
     let ribbons: [Ribbon]?; let shapes: [Shape]?; let circles: [Disc]?; let lines: [Line]?
     let waves: [Wave]?; let flat_grid: FlatGrid?; let city: [City]?; let dots: [Dots]?; let streaks: [Streaks]?
+    /// Oscilloscope sweep: a bright vertical scan line in this colour.
+    let scan: String?
 }
 
 public enum SceneLibrary {
@@ -99,21 +116,56 @@ public enum SceneLibrary {
     }
 
     /// Render to a CGImage with a top-left origin (y grows downwards like the Rust renderer).
+    /// The whole scene (still picture + moving parts at rest): thumbnails and anywhere without animation.
     public static func render(_ s: FocusScene, width: Int, height: Int) -> CGImage? {
+        render(s, width: width, height: height, moving: true)
+    }
+
+    /// Only the still picture; the moving parts come from `renderMoving` on top of it.
+    public static func renderStill(_ s: FocusScene, width: Int, height: Int) -> CGImage? {
+        render(s, width: width, height: height, moving: false)
+    }
+
+    /// The moving parts at animation time `t` (seconds), transparent elsewhere. `intensity` (0…1) fades in
+    /// the extras that only appear while focusing (floating light motes). Pixel-art scenes come back small:
+    /// show them scaled up without smoothing.
+    public static func renderMoving(_ s: FocusScene, t: Double, intensity: Double, width: Int, height: Int) -> CGImage? {
+        var w = width, h = height
+        if let px = s.pixel, px > 1 {
+            let block = max(1, Int((Double(px) * Double(width) / 1600).rounded()))
+            w = max(1, width / block); h = max(1, height / block)
+        }
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(h)); ctx.scaleBy(x: 1, y: -1)
+        drawMoving(ctx, s, t: t, intensity: intensity, CGFloat(w), CGFloat(h))
+        return ctx.makeImage()
+    }
+
+    /// Floating light motes for photo backgrounds (no scene data), fading in with `intensity`.
+    public static func renderMotes(t: Double, intensity: Double, width: Int, height: Int) -> CGImage? {
+        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(height)); ctx.scaleBy(x: 1, y: -1)
+        drawMotes(ctx, t: t, intensity: intensity, CGFloat(width), CGFloat(height))
+        return ctx.makeImage()
+    }
+
+    static func render(_ s: FocusScene, width: Int, height: Int, moving: Bool) -> CGImage? {
         if let px = s.pixel, px > 1 {
             let block = max(1, Int((Double(px) * Double(width) / 1600).rounded()))
             let sw = max(1, width / block), sh = max(1, height / block)
-            guard let small = renderFull(s, width: sw, height: sh),
+            guard let small = renderFull(s, width: sw, height: sh, moving: moving),
                   let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
             ctx.interpolationQuality = .none
             ctx.draw(small, in: CGRect(x: 0, y: 0, width: width, height: height))
             return ctx.makeImage()
         }
-        return renderFull(s, width: width, height: height)
+        return renderFull(s, width: width, height: height, moving: moving)
     }
 
-    static func renderFull(_ s: FocusScene, width: Int, height: Int) -> CGImage? {
+    static func renderFull(_ s: FocusScene, width: Int, height: Int, moving: Bool) -> CGImage? {
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         let W = CGFloat(width), H = CGFloat(height)
@@ -153,8 +205,7 @@ public enum SceneLibrary {
             }
         }
         for p in s.planets ?? [] { drawPlanet(ctx, p, W, H) }
-        for m in s.meteors ?? [] { drawMeteor(ctx, m, W, H) }
-        for ray in s.rays ?? [] {
+        for ray in [FocusScene.Ray]() {
             let x0 = CGFloat(ray.x - ray.w / 2) * W, x1 = CGFloat(ray.x + ray.w / 2) * W
             let p = CGMutablePath()
             p.move(to: CGPoint(x: x0, y: 0)); p.addLine(to: CGPoint(x: x1, y: 0))
@@ -163,7 +214,7 @@ public enum SceneLibrary {
             vgrad(ctx, 0, H, [(0, color("#FFFFFF", ray.alpha)), (1, color("#FFFFFF", 0))], clip: full)
             ctx.restoreGState()
         }
-        if let g = s.grid { drawGrid(ctx, g, W, H) }
+        if let g = s.grid { drawGrid(ctx, g, W, H, horizontals: false) }
         if let g = s.flat_grid {
             ctx.setStrokeColor(color(g.color, g.alpha)); ctx.setLineWidth(max(1, W / 1200))
             let step = CGFloat(g.step) * W
@@ -171,7 +222,6 @@ public enum SceneLibrary {
             var y: CGFloat = 0; while y <= H { ctx.move(to: CGPoint(x: 0, y: y)); ctx.addLine(to: CGPoint(x: W, y: y)); y += step }
             ctx.strokePath()
         }
-        for r in s.ribbons ?? [] { drawRibbon(ctx, r, W, H) }
         drawLayer(ctx, s, back: true, W, H)
         let waterY = s.water?.y ?? 2
         var waterDrawn = false
@@ -189,36 +239,264 @@ public enum SceneLibrary {
             ctx.setFillColor(color(b.color)); ctx.fill(r)
             ctx.setFillColor(color("#000000", 0.18)); ctx.fill(CGRect(x: r.minX, y: r.maxY - r.height * 0.18, width: r.width, height: r.height * 0.18))
         }
-        for c in s.coins ?? [] {
-            let r = CGFloat(c.r) * W, p = CGPoint(x: c.x * W, y: c.y * H)
-            ctx.setFillColor(color(c.color)); ctx.fillEllipse(in: CGRect(x: p.x - r * 0.7, y: p.y - r, width: r * 1.4, height: 2 * r))
-            ctx.setFillColor(color("#FFFFFF", 0.45)); ctx.fillEllipse(in: CGRect(x: p.x - r * 0.25, y: p.y - r * 0.6, width: r * 0.3, height: r * 1.0))
+        drawLayer(ctx, s, back: false, W, H)
+        if moving { drawMoving(ctx, s, t: 0, intensity: 0, W, H) }
+        return ctx.makeImage()
+    }
+
+    // MARK: - Moving parts (same maths as windows/src/scenes.rs)
+
+    static func frac(_ v: Double) -> Double { v - floor(v) }
+
+    /// Everything that moves while focusing, drawn at time `t`.
+    static func drawMoving(_ ctx: CGContext, _ s: FocusScene, t: Double, intensity: Double, _ W: CGFloat, _ H: CGFloat) {
+        // Aurora curtains undulate, kept to the sky above the mountains.
+        if let rs = s.ribbons, !rs.isEmpty {
+            ctx.saveGState()
+            if !s.ridges.isEmpty {
+                let clip = CGMutablePath(); clip.move(to: .zero)
+                for i in 0...120 { let x = Double(i) / 120; clip.addLine(to: CGPoint(x: CGFloat(x) * W, y: CGFloat(s.ridges.map { ridgeY($0, x) }.min()!) * H)) }
+                clip.addLine(to: CGPoint(x: W, y: 0)); clip.closeSubpath()
+                ctx.addPath(clip); ctx.clip()
+            }
+            for r in rs {
+                drawRibbon(ctx, FocusScene.Ribbon(y: r.y + 0.01 * sin(t * 0.3), h: r.h, amp: r.amp, freq: r.freq, phase: r.phase + t * 0.25,
+                                                  alpha: r.alpha * (0.85 + 0.15 * sin(t * 0.8 + r.phase)), colors: r.colors), W, H)
+            }
+            ctx.restoreGState()
         }
-        for f in s.fish ?? [] { drawFish(ctx, f, W, H) }
+        // Nebulae and neon glows breathe and drift a little.
+        for (i, nb) in (s.nebulae ?? []).enumerated() {
+            let d = Double(i)
+            let c = CGPoint(x: CGFloat(nb.x + 0.015 * sin(t * 0.12 + d)) * W, y: CGFloat(nb.y + 0.01 * cos(t * 0.1 + d)) * H)
+            radial(ctx, c, CGFloat(nb.r) * W, [(0, color(nb.color, nb.alpha * 0.3 * (0.5 + 0.5 * sin(t * 0.5 + d * 1.7)))), (1, color(nb.color, 0))])
+        }
+        // Shooting stars stream along their paths.
+        for (i, m) in (s.meteors ?? []).enumerated() {
+            let a = m.angle * .pi / 180, d = Double(i)
+            let p = frac(hash(d, 61) + t * 0.22 * (0.7 + 0.6 * hash(d, 62)))
+            let fade = sin(p * .pi)
+            let travel = (p - 0.5) * 0.5
+            drawMeteor(ctx, FocusScene.Meteor(x: m.x + cos(a) * travel, y: m.y + sin(a) * travel * Double(W / H), len: m.len * (0.4 + 0.6 * fade),
+                                              angle: m.angle, width: m.width, color: m.color), W, H, alpha: fade)
+        }
+        // Light rays sway.
+        for (i, ray) in (s.rays ?? []).enumerated() {
+            let sx = ray.x + 0.02 * sin(t * 0.4 + Double(i) * 1.3)
+            let x0 = CGFloat(sx - ray.w / 2) * W, x1 = CGFloat(sx + ray.w / 2) * W
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: x0, y: 0)); p.addLine(to: CGPoint(x: x1, y: 0))
+            p.addLine(to: CGPoint(x: x1 + CGFloat(ray.w) * W, y: H)); p.addLine(to: CGPoint(x: x0 - CGFloat(ray.w) * W * 0.4, y: H)); p.closeSubpath()
+            ctx.saveGState(); ctx.addPath(p); ctx.clip()
+            vgrad(ctx, 0, H, [(0, color("#FFFFFF", ray.alpha * (0.75 + 0.25 * sin(t * 0.7 + Double(i))))), (1, color("#FFFFFF", 0))], clip: CGRect(x: 0, y: 0, width: W, height: H))
+            ctx.restoreGState()
+        }
+        // Retro floor lines scroll towards you.
+        if let g = s.grid {
+            let hy = CGFloat(g.horizon) * H
+            ctx.setStrokeColor(color(g.color, g.alpha)); ctx.setLineWidth(max(1, W / 900))
+            for k in 0..<14 {
+                let tt = pow((CGFloat(k) + CGFloat(frac(t * 0.6))) / 14, 2.2)
+                ctx.move(to: CGPoint(x: 0, y: hy + (H - hy) * tt)); ctx.addLine(to: CGPoint(x: W, y: hy + (H - hy) * tt))
+            }
+            ctx.strokePath()
+        }
+        // Twinkling stars (a share of the still ones) and an occasional shooting star.
+        if s.stars {
+            let band = CGFloat(s.star_band ?? 0.55)
+            for i in 0..<min(60, s.star_count ?? 140) {
+                let d = Double(i)
+                let tw = 0.5 + 0.5 * sin(t * (1.1 + hash(d, 6)) + d * 2.3)
+                guard tw > 0.6 else { continue }
+                let x = CGFloat(hash(d, 1)) * W, y = CGFloat(hash(d, 2)) * H * band
+                let r = max(0.6, CGFloat(1.0 + hash(d, 3) * 1.2) * (W / 1600))
+                radial(ctx, CGPoint(x: x, y: y), r * 4, [(0, color("#FFFFFF", (tw - 0.6) * 1.6)), (1, color("#FFFFFF", 0))])
+            }
+            let k = floor(t / 7), local = t - k * 7
+            if t > 0, local < 1.1, (s.meteors ?? []).isEmpty {
+                let p = local / 1.1
+                let hx = 0.15 + 0.7 * hash(k, 41), hy = 0.08 + 0.3 * hash(k, 42)
+                let head = CGPoint(x: CGFloat(hx + 0.18 * p) * W, y: CGFloat(hy + 0.10 * p) * H)
+                let tail = CGPoint(x: head.x - 0.09 * W, y: head.y - 0.05 * H)
+                let a = sin(p * .pi)
+                let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color("#FFFFFF", 0), color("#FFFFFF", 0.8 * a)] as CFArray, locations: [0, 1])!
+                ctx.saveGState()
+                ctx.setLineWidth(max(1, W / 700)); ctx.setLineCap(.round)
+                ctx.move(to: tail); ctx.addLine(to: head); ctx.replacePathWithStrokedPath(); ctx.clip()
+                ctx.drawLinearGradient(g, start: tail, end: head, options: [])
+                ctx.restoreGState()
+            }
+        }
+        // Breathing sun / moon glow.
+        if let sun = s.sun {
+            let c = CGPoint(x: sun.x * W, y: sun.y * H), r = CGFloat(sun.r) * W
+            let b = 0.5 + 0.5 * sin(t * 0.7)
+            radial(ctx, c, r * 4, [(0, color(sun.color, sun.glow * 0.22 * b)), (1, color(sun.color, 0))])
+        }
+        // Drifting mist puffs.
+        for (mi, m) in (s.mist).enumerated() {
+            for k in 0..<3 {
+                let dir = (k + mi) % 2 == 0 ? 1.0 : -1.0
+                let x = frac(0.2 + 0.33 * Double(k) + Double(mi) * 0.17 + t * 0.006 * dir) * 1.4 - 0.2
+                let cx = CGFloat(x) * W, cy = CGFloat(m.y) * H
+                ctx.saveGState()
+                ctx.translateBy(x: cx, y: cy); ctx.scaleBy(x: 1, y: CGFloat(m.h / 0.5) * H / W * 1.0)
+                radial(ctx, .zero, 0.25 * W, [(0, color(m.color, m.alpha * 0.35)), (1, color(m.color, 0))])
+                ctx.restoreGState()
+            }
+        }
+        // Shimmering water ripples.
+        if let w = s.water {
+            for i in 0..<22 {
+                let d = Double(i)
+                let dir = i % 2 == 0 ? 1.0 : -1.0
+                let x = frac(hash(d, 32) + t * 0.01 * (0.5 + hash(d, 34)) * dir) * 1.3 - 0.15
+                let y = w.y + (1 - w.y) * (0.05 + 0.9 * hash(d, 31))
+                let len = 0.05 + 0.12 * hash(d, 33)
+                let a = (0.10 + 0.12 * hash(d, 35)) * (0.65 + 0.35 * sin(t * 1.6 + d))
+                let rect = CGRect(x: CGFloat(x) * W, y: CGFloat(y) * H, width: CGFloat(len) * W, height: max(1.5, H / 500))
+                let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
+                                   colors: [color("#D2EAF4", 0), color("#D2EAF4", a), color("#D2EAF4", 0)] as CFArray, locations: [0, 0.5, 1])!
+                ctx.saveGState(); ctx.clip(to: rect)
+                ctx.drawLinearGradient(g, start: CGPoint(x: rect.minX, y: 0), end: CGPoint(x: rect.maxX, y: 0), options: [])
+                ctx.restoreGState()
+            }
+        }
+        drawMovingShapes(ctx, s, t: t, W, H)
+        // Pulsing glows (campfire, lighthouse lamp, eclipse corona, lit windows…).
+        for (i, c) in (s.circles ?? []).enumerated() where (c.glow ?? 0) > 0 && !c.moves {
+            let p = CGPoint(x: c.x * W, y: c.y * H), r = CGFloat(c.r) * W * CGFloat(c.glow ?? 1)
+            let a = (c.alpha ?? 1) * 0.3 * (0.5 + 0.5 * sin(t * 2.2 + Double(i) * 1.3))
+            radial(ctx, p, r, [(0, color(c.color, a)), (1, color(c.color, 0))])
+        }
+        for (i, c) in (s.coins ?? []).enumerated() {
+            let r = CGFloat(c.r) * W, p = CGPoint(x: c.x * W, y: CGFloat(c.y + 0.012 * sin(t * 3 + Double(i))) * H)
+            let squash = CGFloat(abs(cos(t * 2.5 + Double(i))))
+            ctx.setFillColor(color(c.color)); ctx.fillEllipse(in: CGRect(x: p.x - r * 0.7 * squash, y: p.y - r, width: r * 1.4 * squash, height: 2 * r))
+            ctx.setFillColor(color("#FFFFFF", 0.45)); ctx.fillEllipse(in: CGRect(x: p.x - r * 0.25 * squash, y: p.y - r * 0.6, width: r * 0.3 * squash, height: r * 1.0))
+        }
+        for f in s.fish ?? [] {
+            let x = frac((f.x + 0.1) / 1.2 + t * 0.012 * (f.dir >= 0 ? 1 : -1)) * 1.2 - 0.1
+            let y = f.y + 0.008 * sin(t * 0.9 + f.x * 10)
+            drawFish(ctx, FocusScene.Fish(x: x, y: y, s: f.s, color: f.color, dir: f.dir), W, H)
+        }
         if let n = s.bubbles {
             for i in 0..<n {
                 let d = Double(i)
                 let r = CGFloat(0.003 + 0.007 * hash(d, 21)) * W
-                let p = CGPoint(x: CGFloat(hash(d, 22)) * W, y: CGFloat(hash(d, 23)) * H)
+                let yy = frac(hash(d, 23) - t * 0.03 * (0.6 + 0.8 * hash(d, 24)))
+                let xx = hash(d, 22) + 0.006 * sin(t * 1.5 + d)
+                let p = CGPoint(x: CGFloat(xx) * W, y: CGFloat(yy) * H)
                 ctx.setFillColor(color("#FFFFFF", 0.16)); ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
                 ctx.setStrokeColor(color("#FFFFFF", 0.45)); ctx.setLineWidth(max(1, r * 0.18))
                 ctx.strokeEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r))
                 ctx.setFillColor(color("#FFFFFF", 0.7)); ctx.fillEllipse(in: CGRect(x: p.x - r * 0.5, y: p.y - r * 0.55, width: r * 0.4, height: r * 0.4))
             }
         }
-        for u in s.ufos ?? [] { drawUfo(ctx, u, W, H) }
-        for a in s.aliens ?? [] { drawAlien(ctx, a, W, H) }
-        drawLayer(ctx, s, back: false, W, H)
-        for w in s.waves ?? [] { drawWave(ctx, w, W, H) }
-        for d in s.dots ?? [] { drawDots(ctx, d, W, H) }
-        for st in s.streaks ?? [] { drawStreaks(ctx, st, W, H) }
-        return ctx.makeImage()
+        for (i, u) in (s.ufos ?? []).enumerated() {
+            drawUfo(ctx, FocusScene.Ufo(x: u.x + 0.01 * sin(t * 0.5 + Double(i)), y: u.y + 0.012 * sin(t * 1.4 + Double(i)), w: u.w, color: u.color, beam: u.beam), W, H,
+                    beamAlpha: 0.75 + 0.25 * sin(t * 2.4))
+        }
+        for (i, a) in (s.aliens ?? []).enumerated() {
+            drawAlien(ctx, FocusScene.Alien(x: a.x, y: a.y - abs(sin(t * 2 + Double(i) * 1.7)) * 0.01, s: a.s, color: a.color), W, H)
+        }
+        if let sc = s.scan {
+            let x = CGFloat(frac(t * 0.12)) * W
+            let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color(sc, 0), color(sc, 0.22)] as CFArray, locations: [0, 1])!
+            ctx.saveGState(); ctx.clip(to: CGRect(x: x - 0.08 * W, y: 0, width: 0.08 * W, height: H))
+            ctx.drawLinearGradient(g, start: CGPoint(x: x - 0.08 * W, y: 0), end: CGPoint(x: x, y: 0), options: [])
+            ctx.restoreGState()
+            ctx.setFillColor(color(sc, 0.55)); ctx.fill(CGRect(x: x, y: 0, width: max(1, W / 800), height: H))
+        }
+        for w in s.waves ?? [] {
+            drawWave(ctx, FocusScene.Wave(y: w.y, amp: w.amp, freq: w.freq, phase: w.phase - t * 1.2, width: w.width, color: w.color, alpha: w.alpha, glow: w.glow), W, H)
+        }
+        for d in s.dots ?? [] { drawDots(ctx, d, t: t, W, H) }
+        for st in s.streaks ?? [] { drawStreaks(ctx, st, t: t, W, H) }
+        drawMotes(ctx, t: t, intensity: intensity, W, H)
+    }
+
+    /// Shapes, lines and circles that move: train (slide), lighthouse beam (sweep), flames (flicker),
+    /// jellyfish (bob), bamboo (sway), and light pulses running along circuit traces (flow).
+    static func drawMovingShapes(_ ctx: CGContext, _ s: FocusScene, t: Double, _ W: CGFloat, _ H: CGFloat) {
+        func slideDx(_ v: Double) -> Double { frac(0.5 + t * v) * 1.6 - 0.8 }
+        for (i, sh) in (s.shapes ?? []).enumerated() where sh.moves && sh.points.count > 2 {
+            let d = Double(i)
+            var pts = sh.points.map { CGPoint(x: $0[0], y: $0[1]) }
+            if let v = sh.slide { let dx = slideDx(v); pts = pts.map { CGPoint(x: $0.x + dx, y: $0.y) } }
+            if let b = sh.bob { let dy = b * sin(t * 0.8 + (sh.bob_phase ?? sh.points[0][0] * 10)); pts = pts.map { CGPoint(x: $0.x, y: $0.y + dy) } }
+            if let sw = sh.sweep {
+                let o = pts[0], ang = sw * sin(t * 0.5)
+                pts = pts.map { p in
+                    let dx = (p.x - o.x) * Double(W), dy = (p.y - o.y) * Double(H)
+                    return CGPoint(x: o.x + (dx * cos(ang) - dy * sin(ang)) / Double(W), y: o.y + (dx * sin(ang) + dy * cos(ang)) / Double(H))
+                }
+            }
+            if sh.flicker ?? false {
+                let base = pts.map(\.y).max()!, k = 1 + 0.14 * sin(t * 9 + d) + 0.06 * sin(t * 17 + d * 2)
+                pts = pts.map { CGPoint(x: $0.x + 0.003 * sin(t * 7 + d) * (base - $0.y) * 10, y: base - (base - $0.y) * k) }
+            }
+            let p = CGMutablePath()
+            p.move(to: CGPoint(x: pts[0].x * W, y: pts[0].y * H))
+            for q in pts.dropFirst() { p.addLine(to: CGPoint(x: q.x * W, y: q.y * H)) }
+            p.closeSubpath()
+            ctx.addPath(p); ctx.setFillColor(color(sh.color, sh.alpha ?? 1)); ctx.fillPath()
+        }
+        for l in s.lines ?? [] where l.points.count > 1 {
+            if l.moves {
+                var pts = l.points.map { CGPoint(x: $0[0], y: $0[1]) }
+                if let sw = l.sway { let ph = t * 0.6 + l.points[0][0] * 7; pts = pts.map { CGPoint(x: $0.x + sw * sin(ph) * (1 - $0.y), y: $0.y) } }
+                if let b = l.bob { let dy = b * sin(t * 0.8 + (l.bob_phase ?? l.points[0][0] * 10)); pts = pts.enumerated().map { (j, p) in CGPoint(x: p.x + (j > 0 ? 0.003 * sin(t * 2 + Double(j)) : 0), y: p.y + dy) } }
+                ctx.setStrokeColor(color(l.color, l.alpha ?? 1)); ctx.setLineWidth(max(1, CGFloat(l.width) * W)); ctx.setLineCap(.round); ctx.setLineJoin(.round)
+                ctx.move(to: CGPoint(x: pts[0].x * W, y: pts[0].y * H))
+                for q in pts.dropFirst() { ctx.addLine(to: CGPoint(x: q.x * W, y: q.y * H)) }
+                ctx.strokePath()
+            }
+            if l.flow ?? false {
+                // a pulse travels the polyline (by length) every ~4 s
+                let segs = zip(l.points, l.points.dropFirst()).map { (a, b) in hypot((b[0] - a[0]) * Double(W), (b[1] - a[1]) * Double(H)) }
+                let total = segs.reduce(0, +)
+                guard total > 0 else { continue }
+                var dist = frac(t * 0.25 + l.points[0][0] * 3) * total
+                for (j, len) in segs.enumerated() {
+                    if dist <= len {
+                        let a = l.points[j], b = l.points[j + 1], f = dist / len
+                        let p = CGPoint(x: (a[0] + (b[0] - a[0]) * f) * W, y: (a[1] + (b[1] - a[1]) * f) * H)
+                        radial(ctx, p, 0.012 * W, [(0, color("#FFF0B0", 0.9)), (1, color("#FFB040", 0))])
+                        break
+                    }
+                    dist -= len
+                }
+            }
+        }
+        for c in s.circles ?? [] where c.moves {
+            var x = c.x, y = c.y
+            if let v = c.slide { x += slideDx(v) }
+            if let b = c.bob { y += b * sin(t * 0.8 + (c.bob_phase ?? c.x * 10)) }
+            let p = CGPoint(x: x * W, y: y * H), r = CGFloat(c.r) * W, a = c.alpha ?? 1
+            if let g = c.glow, g > 0 { radial(ctx, p, r * CGFloat(g), [(0, color(c.color, a * 0.5)), (1, color(c.color, 0))]) }
+            if c.fill ?? true { ctx.setFillColor(color(c.color, a)); ctx.fillEllipse(in: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)) }
+        }
+    }
+
+    /// Soft light motes rising while focusing (fade in/out with `intensity`).
+    static func drawMotes(_ ctx: CGContext, t: Double, intensity: Double, _ W: CGFloat, _ H: CGFloat) {
+        guard intensity > 0.01 else { return }
+        for i in 0..<34 {
+            let d = Double(i)
+            let y = frac(hash(d, 51) - t * 0.012 * (0.5 + hash(d, 52))) * 0.85
+            let x = hash(d, 53) + 0.02 * sin(t * 0.7 + d * 1.9)
+            let r = CGFloat(0.0008 + 0.0016 * hash(d, 54)) * W
+            let a = 0.45 * intensity * (0.45 + 0.55 * sin(t * 1.8 + d))
+            guard a > 0 else { continue }
+            radial(ctx, CGPoint(x: CGFloat(x) * W, y: CGFloat(y) * H), r * 3.2, [(0, color("#D7F3FF", a)), (1, color("#74D0F5", 0))])
+        }
     }
 
     /// City, shapes, lines and circles, either the ones behind the ridges (`back`) or in front.
     static func drawLayer(_ ctx: CGContext, _ s: FocusScene, back: Bool, _ W: CGFloat, _ H: CGFloat) {
         for c in s.city ?? [] where (c.back ?? false) == back { drawCity(ctx, c, W, H) }
-        for sh in s.shapes ?? [] where (sh.back ?? false) == back {
+        for sh in s.shapes ?? [] where (sh.back ?? false) == back && !sh.moves {
             guard sh.points.count > 2 else { continue }
             let p = CGMutablePath()
             p.move(to: CGPoint(x: sh.points[0][0] * W, y: sh.points[0][1] * H))
@@ -226,14 +504,14 @@ public enum SceneLibrary {
             p.closeSubpath()
             ctx.addPath(p); ctx.setFillColor(color(sh.color, sh.alpha ?? 1)); ctx.fillPath()
         }
-        for l in s.lines ?? [] where (l.back ?? false) == back {
+        for l in s.lines ?? [] where (l.back ?? false) == back && !l.moves {
             guard l.points.count > 1 else { continue }
             ctx.setStrokeColor(color(l.color, l.alpha ?? 1)); ctx.setLineWidth(max(1, CGFloat(l.width) * W)); ctx.setLineCap(.round); ctx.setLineJoin(.round)
             ctx.move(to: CGPoint(x: l.points[0][0] * W, y: l.points[0][1] * H))
             for q in l.points.dropFirst() { ctx.addLine(to: CGPoint(x: q[0] * W, y: q[1] * H)) }
             ctx.strokePath()
         }
-        for c in s.circles ?? [] where (c.back ?? false) == back {
+        for c in s.circles ?? [] where (c.back ?? false) == back && !c.moves {
             let p = CGPoint(x: c.x * W, y: c.y * H), r = CGFloat(c.r) * W, a = c.alpha ?? 1
             if let g = c.glow, g > 0 { radial(ctx, p, r * CGFloat(g), [(0, color(c.color, a * 0.5)), (1, color(c.color, 0))]) }
             let rect = CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)
@@ -299,12 +577,29 @@ public enum SceneLibrary {
         }
     }
 
-    static func drawDots(_ ctx: CGContext, _ d: FocusScene.Dots, _ W: CGFloat, _ H: CGFloat) {
+    static func drawDots(_ ctx: CGContext, _ d: FocusScene.Dots, t: Double, _ W: CGFloat, _ H: CGFloat) {
+        let motion = d.motion ?? ((d.glow ?? 0) > 0 ? "float" : "still")
         for i in 0..<d.count {
             let n = Double(i)
-            let p = CGPoint(x: CGFloat(d.x0 + (d.x1 - d.x0) * hash(n, d.seed + 1)) * W, y: CGFloat(d.y0 + (d.y1 - d.y0) * hash(n, d.seed + 2)) * H)
+            var fx = hash(n, d.seed + 1), fy = hash(n, d.seed + 2)
+            var pulse = 1.0
+            switch motion {
+            case "fall":
+                fy = frac(fy + t * 0.035 * (0.6 + 0.8 * hash(n, d.seed + 6)))
+                fx += 0.012 * sin(t * 0.8 + n) / max(0.05, d.x1 - d.x0)
+            case "rise":
+                fy = frac(fy - t * 0.06 * (0.6 + 0.8 * hash(n, d.seed + 6)))
+                fx += 0.03 * sin(t * 1.3 + n) / max(0.05, d.x1 - d.x0)
+                pulse = 0.4 + 0.6 * fy
+            case "float":
+                fx += 0.012 * sin(t * 0.3 + n * 1.7) / max(0.05, d.x1 - d.x0)
+                fy += 0.010 * cos(t * 0.25 + n) / max(0.05, d.y1 - d.y0)
+                pulse = 0.55 + 0.45 * sin(t * 1.5 + n * 2.1)
+            default: break
+            }
+            let p = CGPoint(x: CGFloat(d.x0 + (d.x1 - d.x0) * fx) * W, y: CGFloat(d.y0 + (d.y1 - d.y0) * fy) * H)
             let r = CGFloat(d.rmin + (d.rmax - d.rmin) * hash(n, d.seed + 3)) * W
-            let a = d.alpha * (0.5 + 0.5 * hash(n, d.seed + 4))
+            let a = d.alpha * (0.5 + 0.5 * hash(n, d.seed + 4)) * pulse
             if let g = d.glow, g > 0 { radial(ctx, p, r * CGFloat(g), [(0, color(d.color, a * 0.55)), (1, color(d.color, 0))]) }
             ctx.setFillColor(color(d.color, a))
             switch d.shape ?? "circle" {
@@ -315,12 +610,16 @@ public enum SceneLibrary {
         }
     }
 
-    static func drawStreaks(_ ctx: CGContext, _ s: FocusScene.Streaks, _ W: CGFloat, _ H: CGFloat) {
+    static func drawStreaks(_ ctx: CGContext, _ s: FocusScene.Streaks, t: Double, _ W: CGFloat, _ H: CGFloat) {
         let a = s.angle * .pi / 180
         ctx.setLineCap(.round); ctx.setLineWidth(max(1, CGFloat(s.width) * W))
         for i in 0..<s.count {
             let n = Double(i)
-            let x = (s.x0 + (s.x1 - s.x0) * hash(n, s.seed + 1)) * Double(W), y = (s.y0 + (s.y1 - s.y0) * hash(n, s.seed + 2)) * Double(H)
+            // Falls along its own direction; wraps to the top of its band.
+            let fy0 = hash(n, s.seed + 2), fy = frac(fy0 + t * 0.9 * (0.7 + 0.3 * hash(n, s.seed + 5)))
+            let dy = (fy - fy0) * (s.y1 - s.y0) * Double(H)
+            let y = (s.y0 + (s.y1 - s.y0) * fy) * Double(H)
+            let x = (s.x0 + (s.x1 - s.x0) * hash(n, s.seed + 1)) * Double(W) + dy * cos(a) / max(0.2, sin(a))
             let l = s.len * Double(W) * (0.6 + 0.4 * hash(n, s.seed + 3))
             ctx.setStrokeColor(color(s.color, s.alpha * (0.5 + 0.5 * hash(n, s.seed + 4))))
             ctx.move(to: CGPoint(x: x, y: y)); ctx.addLine(to: CGPoint(x: x + cos(a) * l, y: y + sin(a) * l)); ctx.strokePath()
@@ -361,7 +660,7 @@ public enum SceneLibrary {
         }
     }
 
-    static func drawMeteor(_ ctx: CGContext, _ m: FocusScene.Meteor, _ W: CGFloat, _ H: CGFloat) {
+    static func drawMeteor(_ ctx: CGContext, _ m: FocusScene.Meteor, _ W: CGFloat, _ H: CGFloat, alpha: Double = 1) {
         let head = CGPoint(x: m.x * W, y: m.y * H)
         let a = m.angle * Double.pi / 180, len = CGFloat(m.len) * W
         let tail = CGPoint(x: head.x - CGFloat(cos(a)) * len, y: head.y - CGFloat(sin(a)) * len)
@@ -370,23 +669,19 @@ public enum SceneLibrary {
         let p = CGMutablePath()
         p.move(to: tail); p.addLine(to: CGPoint(x: head.x + nx, y: head.y + ny)); p.addLine(to: CGPoint(x: head.x - nx, y: head.y - ny)); p.closeSubpath()
         ctx.saveGState(); ctx.addPath(p); ctx.clip()
-        let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color(m.color, 0), color(m.color, 0.9)] as CFArray, locations: [0, 1])!
+        let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color(m.color, 0), color(m.color, 0.9 * alpha)] as CFArray, locations: [0, 1])!
         ctx.drawLinearGradient(g, start: tail, end: head, options: [])
         ctx.restoreGState()
-        radial(ctx, head, w * 3, [(0, color("#FFFFFF", 0.9)), (1, color(m.color, 0))])
+        radial(ctx, head, w * 3, [(0, color("#FFFFFF", 0.9 * alpha)), (1, color(m.color, 0))])
     }
 
-    static func drawGrid(_ ctx: CGContext, _ g: FocusScene.Grid, _ W: CGFloat, _ H: CGFloat) {
+    static func drawGrid(_ ctx: CGContext, _ g: FocusScene.Grid, _ W: CGFloat, _ H: CGFloat, horizontals: Bool) {
         let hy = CGFloat(g.horizon) * H
         let n = max(1, g.floor.count - 1)
         vgrad(ctx, hy, H, g.floor.enumerated().map { (CGFloat($0.offset) / CGFloat(n), color($0.element)) }, clip: CGRect(x: 0, y: hy, width: W, height: H - hy))
         ctx.setStrokeColor(color(g.color, g.alpha)); ctx.setLineWidth(max(1, W / 900))
         for i in -12...12 { // lines converging to the middle of the horizon
             ctx.move(to: CGPoint(x: W / 2 + CGFloat(i) * W * 0.02, y: hy)); ctx.addLine(to: CGPoint(x: W / 2 + CGFloat(i) * W * 0.16, y: H))
-        }
-        for k in 1...14 {
-            let t = pow(CGFloat(k) / 14, 2.2)
-            ctx.move(to: CGPoint(x: 0, y: hy + (H - hy) * t)); ctx.addLine(to: CGPoint(x: W, y: hy + (H - hy) * t))
         }
         ctx.strokePath()
         vgrad(ctx, hy - H * 0.02, hy + H * 0.03, [(0, color(g.color, 0)), (0.5, color(g.color, 0.55)), (1, color(g.color, 0))],
@@ -405,14 +700,14 @@ public enum SceneLibrary {
         ctx.setFillColor(color("#10202A")); ctx.fillEllipse(in: CGRect(x: c.x + d * s * 0.5 - s * 0.07, y: c.y - s * 0.15, width: s * 0.14, height: s * 0.14))
     }
 
-    static func drawUfo(_ ctx: CGContext, _ u: FocusScene.Ufo, _ W: CGFloat, _ H: CGFloat) {
+    static func drawUfo(_ ctx: CGContext, _ u: FocusScene.Ufo, _ W: CGFloat, _ H: CGFloat, beamAlpha: Double = 1) {
         let c = CGPoint(x: u.x * W, y: u.y * H), w = CGFloat(u.w) * W
         if u.beam {
             let p = CGMutablePath()
             p.move(to: CGPoint(x: c.x - w * 0.22, y: c.y)); p.addLine(to: CGPoint(x: c.x + w * 0.22, y: c.y))
             p.addLine(to: CGPoint(x: c.x + w * 0.75, y: H)); p.addLine(to: CGPoint(x: c.x - w * 0.75, y: H)); p.closeSubpath()
             ctx.saveGState(); ctx.addPath(p); ctx.clip()
-            vgrad(ctx, c.y, H, [(0, color("#D8FFB0", 0.45)), (1, color("#D8FFB0", 0.04))], clip: CGRect(x: 0, y: c.y, width: W, height: H - c.y))
+            vgrad(ctx, c.y, H, [(0, color("#D8FFB0", 0.45 * beamAlpha)), (1, color("#D8FFB0", 0.04))], clip: CGRect(x: 0, y: c.y, width: W, height: H - c.y))
             ctx.restoreGState()
         }
         ctx.setFillColor(color("#BDF0FF", 0.75)); ctx.fillEllipse(in: CGRect(x: c.x - w * 0.22, y: c.y - w * 0.26, width: w * 0.44, height: w * 0.4))

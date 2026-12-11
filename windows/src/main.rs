@@ -104,6 +104,16 @@ struct TimerState {
     active_task: Option<String>,
 }
 
+/// Backdrop animation clock (see `App::animate`).
+#[derive(Default)]
+struct Anim {
+    t: f64,
+    intensity: f64,
+    last: Option<std::time::Instant>,
+    scene: String,
+    drawn: bool,
+}
+
 struct App {
     ui: slint::Weak<AppWindow>,
     store: Arc<Mutex<Store>>,
@@ -131,6 +141,7 @@ struct App {
     nav_meta: Vec<(i32, String)>,
     timer: TimerState,
     custom: Vec<CustomBg>,
+    anim: Anim,
     images: HashMap<String, Image>,
     course_ids: Vec<Option<String>>,
     focus_ids: Vec<Option<String>>,
@@ -238,7 +249,53 @@ impl App {
         let t = ui.global::<Theme>();
         t.set_md(palette(&theme::scheme(app_seed, dark)));
         t.set_t(palette(&theme::scheme(timer_seed, dark)));
+        // Profile & Sync always follows the current background (dark, so its text stays readable).
+        t.set_sheet(palette(&theme::scheme(self.bg_seed(&self.background_id()), true)));
         ui.set_force_dark(dark);
+    }
+
+    /// Full-window backdrop: the scene's still picture (its moving parts come from `animate`).
+    fn image_still(&mut self, id: &str) -> Image {
+        let key = format!("{id}-still");
+        if let Some(i) = self.images.get(&key) {
+            return i.clone();
+        }
+        let Some(s) = scenes::scenes().into_iter().find(|s| s.id == id) else { return self.image(id, 1600, 1000) };
+        let pm = scenes::render_still(&s, 1600, 1000);
+        let img = rgba_image(&scenes::to_rgba(&pm), 1600, 1000);
+        self.images.insert(key, img.clone());
+        img
+    }
+
+    /// One frame of the backdrop's moving parts (~24 fps). Time only advances while the timer runs,
+    /// easing in and out; once stopped and settled, nothing is redrawn.
+    fn animate(&mut self) {
+        let now = std::time::Instant::now();
+        let dt = self.anim.last.map(|l| now.duration_since(l).as_secs_f64()).unwrap_or(0.0).min(0.1);
+        self.anim.last = Some(now);
+        let running = self.timer.status == 1;
+        let target = if running { 1.0 } else { 0.0 };
+        self.anim.intensity += (target - self.anim.intensity) * (dt * 2.2).min(1.0);
+        if self.anim.intensity < 0.002 {
+            self.anim.intensity = 0.0;
+        }
+        self.anim.t += dt * self.anim.intensity;
+        let bg = self.background_id();
+        let changed = bg != self.anim.scene;
+        if !running && self.anim.intensity == 0.0 && !changed && self.anim.drawn {
+            return;
+        }
+        self.anim.scene = bg.clone();
+        self.anim.drawn = true;
+        let scene = scenes::scenes().into_iter().find(|s| s.id == bg);
+        let pm = match &scene {
+            Some(s) => scenes::render_moving(s, self.anim.t, self.anim.intensity, 960, 600),
+            None => scenes::render_motes(self.anim.t, self.anim.intensity, 960, 600),
+        };
+        let img = rgba_image(&scenes::to_rgba(&pm), pm.width(), pm.height());
+        let ui = self.ui();
+        ui.set_background_moving(img);
+        ui.set_background_pixel(scene.and_then(|s| s.pixel).unwrap_or(0) > 1);
     }
 
     fn image(&mut self, id: &str, w: u32, h: u32) -> Image {
@@ -1131,7 +1188,7 @@ impl App {
         ui.set_forest_count(sessions.len() as i32);
         ui.set_rotate_indicator(s.rotate_background_every_session);
         let bg = self.background_id();
-        let img = self.image(&bg, 1600, 1000);
+        let img = self.image_still(&bg);
         let ui = self.ui();
         ui.set_background_image(img);
         ui.set_noise_names(strings(NOISES.iter().map(|n| n.1.to_string())));
@@ -1539,6 +1596,7 @@ fn main() -> Result<(), slint::PlatformError> {
         nav_meta: Vec::new(),
         timer: TimerState::default(),
         custom: vec![],
+        anim: Anim::default(),
         images: HashMap::new(),
         course_ids: vec![],
         focus_ids: vec![],
@@ -2180,6 +2238,9 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     // Re-render the scene gallery when the Appearance tab opens (thumbnails are lazy).
+    // Backdrop animation (~24 fps while the timer runs; idle otherwise).
+    let anim_timer = slint::Timer::default();
+    anim_timer.start(slint::TimerMode::Repeated, Duration::from_millis(42), move || with_app(|a| a.animate()));
     let weak = ui.as_weak();
     let mut last_tab = (false, -1);
     let timer = slint::Timer::default();
@@ -2211,7 +2272,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // Developer aid: CPOMO_SNAPSHOT_DIR=<dir> saves PNGs of each main screen, then quits.
     let _snap_timer = std::env::var("CPOMO_SNAPSHOT_DIR").ok().map(|dir| {
         let weak = ui.as_weak();
-        let steps = ["calendar", "week", "menu", "menu2", "editor", "color", "today", "focus", "profile", "settings:1", "settings:4", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
+        let steps = ["calendar", "week", "menu", "menu2", "editor", "color", "today", "focus", "focusmode", "profile", "settings:1", "settings:4", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
         let mut i = 0usize;
         let t = slint::Timer::default();
         t.start(slint::TimerMode::Repeated, Duration::from_millis(1500), move || {
@@ -2262,6 +2323,11 @@ fn main() -> Result<(), slint::PlatformError> {
                         a.refresh();
                         if step == "editor" { a.open_editor(&t.id); } else { a.ui().set_show_editor(false); }
                     }
+                } else if step == "focusmode" {
+                    a.ui().set_show_settings(false);
+                    a.view = "focus".into();
+                    a.refresh();
+                    a.ui().set_focus_mode(true);
                 } else if step == "import" {
                     a.ui().set_show_settings(false);
                     a.ui().set_show_import(true);

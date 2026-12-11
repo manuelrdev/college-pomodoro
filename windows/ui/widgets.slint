@@ -245,9 +245,9 @@ export component ProviderCard inherits Rectangle {
     border-radius: 14px;
     background: active ? #ffffff14 : (hv.has-hover ? #ffffff0f : #ffffff0a);
     border-width: active ? 1.5px : 1px;
-    border-color: active ? #b9a6f2d9 : #ffffff1f;
+    border-color: active ? Theme.sheet.primary.with-alpha(0.85) : #ffffff1f;
     drop-shadow-blur: active ? 12px : 0;
-    drop-shadow-color: #b9a6f259;
+    drop-shadow-color: Theme.sheet.primary.with-alpha(0.35);
     hv := TouchArea { }
     VerticalLayout { padding: 12px; spacing: 10px;
         HorizontalLayout { spacing: 10px;
@@ -267,8 +267,8 @@ export component ProviderCard inherits Rectangle {
                 Text { text: "✓ Connected"; font-size: 11px; font-weight: 600; color: #73e68c; } }
             Rectangle { horizontal-stretch: 1; }
             if active: GlassPill { text: "Disconnect"; clicked => { root.disconnect(); } }
-            if !active: Rectangle { width: 84px; height: 28px; border-radius: 14px; background: #b9a6f2;
-                Text { text: "Connect"; font-size: 12px; font-weight: 600; color: #1c1526; }
+            if !active: Rectangle { width: 84px; height: 28px; border-radius: 14px; background: Theme.sheet.primary;
+                Text { text: "Connect"; font-size: 12px; font-weight: 600; color: Theme.sheet.on-primary; }
                 TouchArea { mouse-cursor: pointer; clicked => { root.connect(); } } } }
     }
 }

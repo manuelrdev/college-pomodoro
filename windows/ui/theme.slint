@@ -31,6 +31,8 @@ export global Theme {
         surface: #1b2121, surface-high: #252b2b, surface-highest: #303636, error: #ffb4ab,
     };
     in-out property <Palette> t: self.md;
+    // Profile & Sync: a dark scheme from the current background.
+    in-out property <Palette> sheet: self.md;
     out property <length> r-modal: 24px;
     out property <length> r-card: 16px;
     out property <length> r-row: 12px;
