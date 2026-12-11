@@ -151,6 +151,7 @@ struct FloatingTimerPill: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.md) var md
     var body: some View {
+        Ticking {
         HStack(spacing: 14) {
             ZStack {
                 Circle().stroke(md.onSurface.opacity(0.12), lineWidth: 3)
@@ -167,6 +168,7 @@ struct FloatingTimerPill: View {
         .padding(.leading, 16).padding(.trailing, 8).frame(height: 52)
         .background(md.surfaceHigh, in: Capsule())
         .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
+        }
     }
 }
 

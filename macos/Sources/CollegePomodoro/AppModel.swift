@@ -43,10 +43,13 @@ final class AppModel: ObservableObject {
     // Timer
     @Published var timerMode: TimerMode = .pomodoro
     @Published var status: TimerStatus = .idle
-    @Published var remaining = 25 * 60
-    @Published var elapsed = 0
+    /// The countdown changes every second; it is NOT published on the model (that would redraw the whole
+    /// app each second and close open menus). Timer displays watch `clock` instead, via `Ticking { }`.
+    let clock = TimerClock()
+    var remaining = 25 * 60 { didSet { if remaining != oldValue { clock.beat &+= 1 } } }
+    var elapsed = 0 { didSet { if elapsed != oldValue { clock.beat &+= 1 } } }
     @Published var activeTaskId: String?
-    @Published var now = Date()
+    var now = Date()
     private var endDate: Date?
     private var sessionStart: Date?
     private var segmentStart: Date?
@@ -458,4 +461,23 @@ func resizedJPEG(_ img: NSImage, maxSide: CGFloat, quality: CGFloat) -> Data? {
     ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
     guard let out = ctx.makeImage() else { return nil }
     return NSBitmapImageRep(cgImage: out).representation(using: .jpeg, properties: [.compressionFactor: quality])
+}
+
+
+/// Beats once per second while a timer runs; only timer displays observe it.
+final class TimerClock: ObservableObject {
+    @Published var beat = 0
+}
+
+/// Redraws its content on every timer beat, without redrawing the rest of the app.
+struct Ticking<Content: View>: View {
+    @EnvironmentObject var model: AppModel
+    @ViewBuilder let content: () -> Content
+    var body: some View { TickingInner(clock: model.clock, content: content) }
+}
+
+private struct TickingInner<Content: View>: View {
+    @ObservedObject var clock: TimerClock
+    let content: () -> Content
+    var body: some View { content() }
 }

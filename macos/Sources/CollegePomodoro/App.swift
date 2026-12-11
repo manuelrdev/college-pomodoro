@@ -46,7 +46,8 @@ struct CollegePomodoroApp: App {
         MenuBarExtra {
             MenuBarContent().environmentObject(model)
         } label: {
-            if model.status == .idle { Image(systemName: "timer") } else { Text(model.menuBarTitle).monospacedDigit() }
+            Ticking { if model.status == .idle { Image(systemName: "timer") } else { Text(model.menuBarTitle).monospacedDigit() } }
+                .environmentObject(model)
         }
     }
 }
@@ -55,7 +56,7 @@ struct MenuBarContent: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         if let t = model.lib.task(model.activeTaskId) { Text(t.title) }
-        Text("\(model.timerMode.label) — \(Fmt.clock(model.displaySeconds))")
+        Ticking { Text("\(model.timerMode.label) — \(Fmt.clock(model.displaySeconds))") }
         Divider()
         Button(model.status == .running ? "Pause" : (model.status == .paused ? "Resume" : "Start to Focus")) { model.toggleTimer() }
         if model.status != .idle { Button("Complete") { model.completeTimer() } }

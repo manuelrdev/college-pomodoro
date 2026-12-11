@@ -149,6 +149,7 @@ struct Dial: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.md) var md
     var body: some View {
+        Ticking {
         ZStack {
             Circle().fill(.ultraThinMaterial)
             Circle().fill(md.surface.opacity(0.5))
@@ -170,6 +171,7 @@ struct Dial: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(model.timerMode.label), \(Fmt.clock(model.displaySeconds)) \(model.timerMode == .stopwatch ? "elapsed" : "remaining")")
+        }
     }
 }
 
@@ -229,7 +231,7 @@ struct Timeline: View {
         let earliest = sessions.map { DateUtil.date(ms: $0.startedAt) }.min() ?? Date()
         let startHour = min(9, cal.component(.hour, from: earliest))
         let start = cal.date(byAdding: .hour, value: startHour, to: dayStart)!
-        let end = max(model.now, start.addingTimeInterval(3600))
+        let end = max(Date(), start.addingTimeInterval(3600))
         let span = end.timeIntervalSince(start)
         VStack(alignment: .leading, spacing: 8) {
             Text("Today's Focus Time Records").font(.system(size: 13, weight: .medium)).foregroundStyle(md.onSurfaceVariant)

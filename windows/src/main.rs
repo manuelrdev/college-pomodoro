@@ -42,6 +42,10 @@ fn col(c: Rgb) -> Color {
 fn hexcol(h: &str) -> Color {
     col(Rgb::from_hex(h).unwrap_or(Rgb(128, 128, 128)))
 }
+/// "#RRGGBB" for a colour picked in the UI.
+fn color_hex(c: Color) -> String {
+    format!("#{:02X}{:02X}{:02X}", c.red(), c.green(), c.blue())
+}
 fn ss(s: impl AsRef<str>) -> SharedString {
     SharedString::from(s.as_ref())
 }
@@ -1373,10 +1377,18 @@ fn main() -> Result<(), slint::PlatformError> {
             a.after_write();
         }
     });
-    on!(on_create_course, |a, name: SharedString, sem: i32, color: i32| {
+    on!(on_set_course_color, |a, id: SharedString, color: Color| {
+        if let Some(mut c) = a.data.courses.iter().find(|c| c.id == id.as_str()).cloned() {
+            c.color_hex = color_hex(color);
+            a.put(COURSES, &id, &c);
+            a.after_write();
+            a.refresh_settings();
+        }
+    });
+    on!(on_create_course, |a, name: SharedString, sem: i32, color: Color| {
         if let (false, Some(s)) = (name.trim().is_empty(), a.data.semesters.get(sem.max(0) as usize).cloned()) {
             let order = a.data.courses.iter().map(|c| c.sort_order).max().unwrap_or(0) + 1;
-            let c = Course { semester_id: s.id, name: name.trim().into(), color_hex: COURSE_COLORS[color.clamp(0, 9) as usize].into(), is_visible: true, sort_order: order, ..Default::default() };
+            let c = Course { semester_id: s.id, name: name.trim().into(), color_hex: color_hex(color), is_visible: true, sort_order: order, ..Default::default() };
             a.put(COURSES, &uuid::Uuid::new_v4().to_string(), &c);
             a.after_write();
         }
@@ -1901,7 +1913,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // Developer aid: CPOMO_SNAPSHOT_DIR=<dir> saves PNGs of each main screen, then quits.
     let _snap_timer = std::env::var("CPOMO_SNAPSHOT_DIR").ok().map(|dir| {
         let weak = ui.as_weak();
-        let steps = ["calendar", "week", "editor", "today", "focus", "profile", "settings:1", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
+        let steps = ["calendar", "week", "editor", "color", "today", "focus", "profile", "settings:1", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
         let mut i = 0usize;
         let t = slint::Timer::default();
         t.start(slint::TimerMode::Repeated, Duration::from_millis(1500), move || {
@@ -1921,11 +1933,22 @@ fn main() -> Result<(), slint::PlatformError> {
                 a.ui().set_show_profile(false);
                 a.ui().set_show_import(false);
                 if step != "editor" { a.ui().set_show_editor(false); }
+                if step != "color" { a.ui().set_show_course_color(false); }
                 if let Some(n) = step.strip_prefix("onboard:") {
                     a.ui().set_show_settings(false);
                     a.onboarding_active = true;
                     a.ui().set_onboarding_step(n.parse().unwrap());
                     a.refresh();
+                } else if step == "color" {
+                    a.ui().set_show_settings(false);
+                    if let Some(c) = a.data.courses.first().cloned() {
+                        let ui = a.ui();
+                        ui.set_color_course_id(ss(&c.id));
+                        ui.set_color_course_name(ss(&c.name));
+                        ui.set_color_course_current(hexcol("#5B9BD5"));
+                        ui.set_color_more(true);
+                        ui.set_show_course_color(true);
+                    }
                 } else if step == "week" || step == "editor" {
                     a.ui().set_show_settings(false);
                     if let Some(t) = a.data.tasks.iter().find(|t| !t.subtasks.is_empty()).cloned() {

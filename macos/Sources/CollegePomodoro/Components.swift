@@ -1,4 +1,5 @@
 import PomodoroCore
+import AppKit
 import SwiftUI
 
 extension Color {
@@ -220,6 +221,69 @@ struct Avatar: View {
 }
 
 let courseColors = ["#80CBC4", "#F48FB1", "#90CAF9", "#FFCC80", "#A5D6A7", "#CE93D8", "#EF9A9A", "#B0BEC5", "#FFF59D", "#80DEEA"]
+
+/// The five quick course colors, shown by name (no hex codes).
+let quickCourseColors: [(name: String, hex: String)] = [
+    ("Teal", "#80CBC4"), ("Pink", "#F48FB1"), ("Blue", "#90CAF9"), ("Orange", "#FFCC80"), ("Purple", "#CE93D8"),
+]
+
+/// Five color circles plus "+" for any color (the macOS color picker). A custom color shows as a sixth circle.
+struct ColorSwatches: View {
+    @Environment(\.md) var md
+    let selection: String
+    let pick: (String) -> Void
+    var size: CGFloat = 22
+    var body: some View {
+        let custom = !quickCourseColors.contains { $0.hex.caseInsensitiveCompare(selection) == .orderedSame }
+        HStack(spacing: 8) {
+            ForEach(quickCourseColors, id: \.hex) { c in circle(c.hex, name: c.name) }
+            if custom && !selection.isEmpty { circle(selection, name: "Custom color") }
+            Button {
+                ColorPanelBridge.shared.open(initial: selection) { hex in pick(hex) }
+            } label: {
+                Image(systemName: "plus").font(.system(size: size * 0.5, weight: .semibold)).foregroundStyle(md.onSurfaceVariant)
+                    .frame(width: size, height: size)
+                    .overlay(Circle().strokeBorder(md.outline, style: StrokeStyle(lineWidth: 1.2, dash: [3, 2])))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain).help("Pick any color").accessibilityLabel("Pick any color")
+        }
+    }
+    func circle(_ hex: String, name: String) -> some View {
+        let on = hex.caseInsensitiveCompare(selection) == .orderedSame
+        return Button { pick(hex) } label: {
+            Circle().fill(Color(hex: hex)).frame(width: size, height: size)
+                .overlay(Circle().strokeBorder(md.onSurface, lineWidth: on ? 2 : 0).padding(-3))
+                .overlay { if on { Image(systemName: "checkmark").font(.system(size: size * 0.42, weight: .bold)).foregroundStyle(.black.opacity(0.6)) } }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain).help(name).accessibilityLabel(name)
+    }
+}
+
+/// Opens the shared macOS color panel and reports the chosen color as hex (debounced while dragging).
+final class ColorPanelBridge: NSObject {
+    static let shared = ColorPanelBridge()
+    private var onPick: ((String) -> Void)?
+    private var pending: DispatchWorkItem?
+    func open(initial hex: String, onPick: @escaping (String) -> Void) {
+        self.onPick = onPick
+        let p = NSColorPanel.shared
+        p.showsAlpha = false
+        p.setTarget(self)
+        p.setAction(#selector(changed(_:)))
+        p.color = NSColor(Color(hex: hex.isEmpty ? "#80CBC4" : hex))
+        p.makeKeyAndOrderFront(nil)
+    }
+    @objc private func changed(_ p: NSColorPanel) {
+        guard let c = p.color.usingColorSpace(.sRGB) else { return }
+        let hex = String(format: "#%02X%02X%02X", Int(round(c.redComponent * 255)), Int(round(c.greenComponent * 255)), Int(round(c.blueComponent * 255)))
+        pending?.cancel()
+        let w = DispatchWorkItem { [weak self] in self?.onPick?(hex) }
+        pending = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: w)
+    }
+}
 
 func dueLabel(_ t: StudyTask) -> String? {
     guard let d = t.due else { return nil }

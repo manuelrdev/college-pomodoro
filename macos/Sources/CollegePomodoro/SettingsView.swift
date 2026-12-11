@@ -333,10 +333,7 @@ struct ProjectsTab: View {
                 }.padding(.vertical, 6)
                 ForEach(model.lib.courses.filter { $0.semesterId == s.id }) { c in
                     HStack {
-                        Menu {
-                            ForEach(courseColors, id: \.self) { hex in Button(hex) { var x = c; x.colorHex = hex; model.save(x) } }
-                        } label: { Circle().fill(Color(hex: c.colorHex)).frame(width: 14, height: 14) }
-                            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                        CourseColorDot(course: c)
                         TextField("Course", text: Binding(get: { c.name }, set: { v in var x = c; x.name = v; model.save(x) })).textFieldStyle(.plain)
                         Spacer()
                         Toggle("", isOn: Binding(get: { c.isVisible }, set: { v in var x = c; x.isVisible = v; model.save(x) }))
@@ -479,5 +476,24 @@ struct UpdateRow: View {
             PillButton(title: "Check update", icon: "arrow.triangle.2.circlepath", kind: .tonal) { Task { await updater.check(manual: true) } }
                 .disabled(updater.busy)
         }.padding(.vertical, 7)
+    }
+}
+
+
+/// A course's color dot; click it to choose from the swatches (or any color with "+").
+struct CourseColorDot: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.md) var md
+    let course: Course
+    @State private var open = false
+    var body: some View {
+        Button { open = true } label: { Circle().fill(Color(hex: course.colorHex)).frame(width: 14, height: 14) }
+            .buttonStyle(.plain).help("Change color")
+            .popover(isPresented: $open) {
+                ColorSwatches(selection: course.colorHex) { hex in
+                    if var c = model.lib.courses.first(where: { $0.id == course.id }) { c.colorHex = hex; model.save(c) }
+                }
+                .padding(14).environment(\.md, md)
+            }
     }
 }

@@ -31,6 +31,54 @@ export struct SettingsData {
     theme-index: int, sync-theme-globally: bool, rotate-background: bool,
 }
 
+// Five quick course colors (by name, no hex codes) and "+" for any color via a rainbow strip.
+component ColorChooser inherits VerticalLayout {
+    in property <color> current;
+    callback picked(color);
+    in-out property <bool> more;
+    property <[{name: string, c: color}]> quick: [
+        {name: "Teal", c: #80CBC4}, {name: "Pink", c: #F48FB1}, {name: "Blue", c: #90CAF9}, {name: "Orange", c: #FFCC80}, {name: "Purple", c: #CE93D8}];
+    property <bool> custom: current != #80CBC4 && current != #F48FB1 && current != #90CAF9 && current != #FFCC80 && current != #CE93D8;
+    spacing: 10px;
+    HorizontalLayout { spacing: 10px; alignment: start;
+        for q in quick: Rectangle {
+            width: 28px; height: 28px; border-radius: 14px;
+            border-width: q.c == root.current ? 2px : 0; border-color: Theme.md.on-surface;
+            Rectangle { width: 22px; height: 22px; border-radius: 11px; background: q.c; }
+            if q.c == root.current: Icon { source: Icons.check; tint: #000000a0; width: 12px; height: 12px; }
+            qta := TouchArea { mouse-cursor: pointer; clicked => { root.picked(q.c); } }
+            if qta.has-hover: Rectangle { y: -22px; width: qn.preferred-width + 12px; height: 18px; border-radius: 4px; background: Theme.md.on-surface;
+                qn := Text { text: q.name; font-size: 10px; color: Theme.md.surface; } }
+        }
+        if root.custom: Rectangle {
+            width: 28px; height: 28px; border-radius: 14px; border-width: 2px; border-color: Theme.md.on-surface;
+            Rectangle { width: 22px; height: 22px; border-radius: 11px; background: root.current; }
+            Icon { source: Icons.check; tint: #000000a0; width: 12px; height: 12px; }
+        }
+        Rectangle {
+            width: 28px; height: 28px; border-radius: 14px;
+            border-width: 1px; border-color: Theme.md.outline;
+            background: pta.has-hover || root.more ? Theme.md.on-surface.with-alpha(0.08) : transparent;
+            Icon { source: Icons.plus; tint: Theme.md.on-surface-variant; width: 14px; height: 14px; }
+            pta := TouchArea { mouse-cursor: pointer; clicked => { root.more = !root.more; } }
+        }
+    }
+    if root.more: VerticalLayout { spacing: 6px;
+        Text { text: "Click any color"; font-size: 11px; color: Theme.md.on-surface-variant; }
+        for row[r] in 3: Rectangle {
+            height: 22px; border-radius: 6px;
+            // three strips: light, medium and deep versions of every hue
+            background: @linear-gradient(90deg,
+                hsv(0, 0.25 + r * 0.25, 1 - r * 0.12) 0%, hsv(60, 0.25 + r * 0.25, 1 - r * 0.12) 16.6%,
+                hsv(120, 0.25 + r * 0.25, 1 - r * 0.12) 33.3%, hsv(180, 0.25 + r * 0.25, 1 - r * 0.12) 50%,
+                hsv(240, 0.25 + r * 0.25, 1 - r * 0.12) 66.6%, hsv(300, 0.25 + r * 0.25, 1 - r * 0.12) 83.3%,
+                hsv(359, 0.25 + r * 0.25, 1 - r * 0.12) 100%);
+            sta := TouchArea { mouse-cursor: crosshair;
+                clicked => { root.picked(hsv(self.mouse-x / self.width * 359, 0.25 + r * 0.25, 1 - r * 0.12)); } }
+        }
+    }
+}
+
 component SideFooterButton inherits Rectangle {
     in property <string> text;
     in property <image> icon;
@@ -315,7 +363,7 @@ export component AppWindow inherits Window {
     in-out property <bool> show-new-semester;
     in property <[string]> semester-names;
     callback create-semester(string);
-    callback create-course(string, int, int);
+    callback create-course(string, int, color);
 
     // ---------- task list ----------
     in property <string> list-title;
@@ -463,6 +511,12 @@ export component AppWindow inherits Window {
     callback remove-background(string);
     callback project-rename(int, string, string);
     callback project-color(int, string);
+    callback set-course-color(string, color);
+    in-out property <bool> show-course-color;
+    in-out property <bool> color-more;
+    in-out property <string> color-course-id;
+    in-out property <string> color-course-name;
+    in-out property <color> color-course-current;
     callback project-visible(string, bool);
     callback project-delete(int, string);
 
@@ -982,20 +1036,24 @@ export component AppWindow inherits Window {
             PillButton { text: "Create"; clicked => { root.create-semester(sem.text); root.show-new-semester = false; } } }
     }
 
+    if show-course-color: Dialog {
+        title: "Color for " + root.color-course-name; dialog-width: 380px;
+        close => { root.show-course-color = false; root.color-more = false; }
+        ColorChooser { current: root.color-course-current; more <=> root.color-more;
+            picked(c) => { root.color-course-current = c; root.set-course-color(root.color-course-id, c); } }
+        HorizontalLayout { alignment: end; PillButton { text: "Done"; clicked => { root.show-course-color = false; root.color-more = false; } } }
+    }
+
     if show-new-course: Dialog {
         title: "New course"; dialog-width: 420px;
         close => { root.show-new-course = false; }
         cname := LineEdit { placeholder-text: "e.g. Calculus 1"; }
         csem := ComboBox { model: root.semester-names; current-index: root.semester-names.length - 1; }
-        property <int> color-index: 0;
-        HorizontalLayout { spacing: 6px; alignment: start;
-            for c[i] in [#80CBC4, #F48FB1, #90CAF9, #FFCC80, #A5D6A7, #CE93D8, #EF9A9A, #B0BEC5, #FFF59D, #80DEEA]: Rectangle {
-                width: 22px; height: 22px; border-radius: 11px; background: c;
-                border-width: i == color-index ? 2px : 0; border-color: Theme.md.on-surface;
-                TouchArea { mouse-cursor: pointer; clicked => { color-index = i; } } } }
+        property <color> new-color: #80CBC4;
+        ColorChooser { current: new-color; picked(c) => { new-color = c; } }
         HorizontalLayout { alignment: end; spacing: 8px;
             PillButton { text: "Cancel"; kind: 2; clicked => { root.show-new-course = false; } }
-            PillButton { text: "Add Course"; clicked => { root.create-course(cname.text, csem.current-index, color-index); root.show-new-course = false; } } }
+            PillButton { text: "Add Course"; clicked => { root.create-course(cname.text, csem.current-index, new-color); root.show-new-course = false; } } }
     }
 
     if show-cal-add: Dialog {
@@ -1425,12 +1483,12 @@ export component AppWindow inherits Window {
                                     padding-left: p.kind == 1 ? 24px : 0; padding-top: 4px; padding-bottom: 4px; spacing: 10px;
                                     if p.kind == 0: Icon { source: Icons.folder; y: (parent.height - self.height) / 2; }
                                     if p.kind == 1: Rectangle { width: 16px; height: 16px; border-radius: 8px; background: p.tint; y: (parent.height - self.height) / 2;
-                                        TouchArea { mouse-cursor: pointer; clicked => { root.project-color(1, p.id); } } }
+                                        TouchArea { mouse-cursor: pointer; clicked => { root.color-course-id = p.id; root.color-course-name = p.name; root.color-course-current = p.tint; root.show-course-color = true; } } }
                                     LineEdit { text: p.name; horizontal-stretch: 1; accepted(t) => { root.project-rename(p.kind, p.id, t); } }
                                     if p.kind == 1: Switch { checked: p.visible; toggled => { root.project-visible(p.id, self.checked); } }
                                     IconButton { icon: Icons.trash; tooltip: "Delete"; y: (parent.height - self.height) / 2; clicked => { root.project-delete(p.kind, p.id); } }
                                 }
-                                Text { text: "Click a colour dot to cycle the course colour. Press Enter to save a new name."; font-size: 11px; color: Theme.md.on-surface-variant; height: 28px; vertical-alignment: center; }
+                                Text { text: "Click a color dot to change the course color. Press Enter to save a new name."; font-size: 11px; color: Theme.md.on-surface-variant; height: 28px; vertical-alignment: center; }
                             }
 
                             // ----- Appearance -----

@@ -13,7 +13,7 @@ struct SidebarView: View {
                 .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    NavRow(key: "focus", title: "Focus Timer", icon: "timer", trailing: model.status == .idle ? nil : Fmt.clock(model.displaySeconds), count: nil)
+                    Ticking { NavRow(key: "focus", title: "Focus Timer", icon: "timer", trailing: model.status == .idle ? nil : Fmt.clock(model.displaySeconds), count: nil) }
                     ForEach(smartLists.filter { $0.key == "today" || model.settings.listVisible($0.key) }, id: \.key) { l in
                         let tasks = model.lib.list(l.key)
                         NavRow(key: l.key, title: l.title, icon: l.icon, trailing: Fmt.minutes(model.lib.remainingMinutes(tasks)), count: tasks.count)
@@ -138,6 +138,7 @@ struct CourseRow: View {
     let course: Course
     @State private var renaming = false
     @State private var name = ""
+    @State private var coloring = false
     var body: some View {
         let tasks = model.lib.list("course:\(course.id)")
         NavRow(key: "course:\(course.id)", title: course.name, icon: "", dot: Color(hex: course.colorHex),
@@ -158,16 +159,21 @@ struct CourseRow: View {
                     }
                 }
                 Button("Rename…") { name = course.name; renaming = true }
-                Menu("Color") {
-                    ForEach(courseColors, id: \.self) { hex in
-                        Button { var c = course; c.colorHex = hex; model.save(c) } label: { Text(hex == course.colorHex ? "✓ \(hex)" : hex) }
-                    }
-                }
+                Button("Color…") { coloring = true }
                 Button("Hide Course") { var c = course; c.isVisible = false; model.save(c) }
                 Button("Delete Course and Its Items", role: .destructive) { model.deleteCourse(course) }
             }
             .popover(isPresented: $renaming) {
                 RenameForm(title: "Rename course", name: $name) { var c = course; c.name = name; model.save(c); renaming = false }.environment(\.md, md)
+            }
+            .popover(isPresented: $coloring) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Course color").font(.headline)
+                    ColorSwatches(selection: model.lib.courses.first { $0.id == course.id }?.colorHex ?? course.colorHex) { hex in
+                        if var c = model.lib.courses.first(where: { $0.id == course.id }) { c.colorHex = hex; model.save(c) }
+                    }
+                }
+                .padding(16).environment(\.md, md)
             }
     }
 }
@@ -219,13 +225,7 @@ struct NewCourseForm: View {
             Picker("Semester", selection: $semesterId) {
                 ForEach(model.lib.semesters) { Text($0.name).tag($0.id) }
             }
-            HStack(spacing: 6) {
-                ForEach(courseColors, id: \.self) { hex in
-                    Circle().fill(Color(hex: hex)).frame(width: 20, height: 20)
-                        .overlay(Circle().stroke(md.onSurface, lineWidth: hex == color ? 2 : 0))
-                        .onTapGesture { color = hex }
-                }
-            }
+            ColorSwatches(selection: color) { color = $0 }
             HStack {
                 Spacer()
                 PillButton(title: "Cancel", kind: .text, action: done)
