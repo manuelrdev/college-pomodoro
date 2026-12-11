@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.1
+- Windows: updates no longer fail with "Download failed … (os error 10060)" on slower connections. The download has no time limit as long as data keeps arriving, retries up to 3 times continuing where it stopped, and shows its progress (MB and %) in Settings → About.
+
 ## 1.8.0
 - Animated backgrounds: when you start a focus session the background comes alive and eases back to still when you pause. Every scene moves in its own way: twinkling stars and shooting stars, drifting mist and nebulae, shimmering water, waving aurora, rain, snow, falling petals, rising lanterns and embers, fireflies, swimming fish and bubbles, a passing train, the lighthouse beam sweeping, flickering campfire, bobbing jellyfish, swaying bamboo, pulses running along circuit traces, the oscilloscope scan, a hovering UFO and spinning pixel coins. Your own photo backgrounds get softly rising light motes.
 - Fullscreen on the Focus screen no longer takes over the whole screen: it hides the side panels and controls and makes the clock bigger inside the window. Move the mouse to show Pause/Resume and Exit Fullscreen; press Esc to leave.
