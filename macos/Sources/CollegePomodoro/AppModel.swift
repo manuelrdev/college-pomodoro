@@ -257,14 +257,9 @@ final class AppModel: ObservableObject {
         return Palette(s)
     }
 
-    /// Full-window backdrop: the scene's still picture (its moving parts are drawn by `AnimatedSceneLayer`).
-    func backgroundStill(_ id: String) -> CGImage? {
-        let key = "\(id)-still"
-        if let img = imageCache[key] { return img }
-        guard let s = SceneLibrary.scene(id) else { return backgroundImage(id) }
-        let img = SceneLibrary.renderStill(s, width: 1600, height: 1000)
-        if let img { imageCache[key] = img }
-        return img
+    /// A custom photo background (nil for the built-in scenes, which the backdrop draws itself).
+    func customBackground(_ id: String) -> CGImage? {
+        SceneLibrary.scene(id) == nil ? backgroundImage(id) : nil
     }
 
     func backgroundImage(_ id: String, width: Int = 1600, height: Int = 1000) -> CGImage? {

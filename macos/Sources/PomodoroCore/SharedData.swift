@@ -1148,7 +1148,7 @@ public enum SharedData {
      "seed": 7,
      "color": "#ffd65a",
      "glow": 7,
-     "motion": "float"
+     "motion": "wander"
     }
    ]
   },
@@ -1344,7 +1344,7 @@ public enum SharedData {
      ],
      "color": "#fff3c4",
      "alpha": 0.12,
-     "sweep": 0.35
+     "sweep": 0.14
     },
     {
      "points": [
@@ -1363,7 +1363,7 @@ public enum SharedData {
      ],
      "color": "#fff3c4",
      "alpha": 0.08,
-     "sweep": 0.35
+     "sweep": 0.14
     },
     {
      "points": [
@@ -5379,7 +5379,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5402,7 +5403,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5441,7 +5443,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5464,7 +5467,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5511,7 +5515,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5538,7 +5543,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5585,7 +5591,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5612,7 +5619,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5663,7 +5671,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5682,7 +5691,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5729,7 +5739,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5752,7 +5763,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5803,7 +5815,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -5822,7 +5835,8 @@ public enum SharedData {
      ],
      "color": "#c9933a",
      "alpha": 0.5,
-     "width": 0.0025
+     "width": 0.0025,
+     "flow": true
     },
     {
      "points": [
@@ -8177,7 +8191,8 @@ public enum SharedData {
       ]
      ],
      "color": "#241650",
-     "width": 0.007
+     "width": 0.007,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8191,7 +8206,8 @@ public enum SharedData {
       ]
      ],
      "color": "#241650",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8205,7 +8221,8 @@ public enum SharedData {
       ]
      ],
      "color": "#241650",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8219,7 +8236,8 @@ public enum SharedData {
       ]
      ],
      "color": "#241650",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8233,7 +8251,8 @@ public enum SharedData {
       ]
      ],
      "color": "#1a1240",
-     "width": 0.007
+     "width": 0.007,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8247,7 +8266,8 @@ public enum SharedData {
       ]
      ],
      "color": "#1a1240",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8261,7 +8281,8 @@ public enum SharedData {
       ]
      ],
      "color": "#1a1240",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8275,7 +8296,8 @@ public enum SharedData {
       ]
      ],
      "color": "#1a1240",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8289,7 +8311,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.007
+     "width": 0.007,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8303,7 +8326,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8317,7 +8341,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8331,7 +8356,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8345,7 +8371,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.007
+     "width": 0.007,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8359,7 +8386,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8373,7 +8401,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8387,7 +8416,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8401,7 +8431,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.007
+     "width": 0.007,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8415,7 +8446,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8429,7 +8461,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8443,7 +8476,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8457,7 +8491,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.007
+     "width": 0.007,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8471,7 +8506,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8485,7 +8521,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8499,7 +8536,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8513,7 +8551,8 @@ public enum SharedData {
       ]
      ],
      "color": "#241650",
-     "width": 0.007
+     "width": 0.007,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8527,7 +8566,8 @@ public enum SharedData {
       ]
      ],
      "color": "#241650",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8541,7 +8581,8 @@ public enum SharedData {
       ]
      ],
      "color": "#241650",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8555,7 +8596,8 @@ public enum SharedData {
       ]
      ],
      "color": "#241650",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8569,7 +8611,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.007
+     "width": 0.007,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8583,7 +8626,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8597,7 +8641,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8611,7 +8656,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8625,7 +8671,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.007
+     "width": 0.007,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8639,7 +8686,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8653,7 +8701,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -8667,7 +8716,8 @@ public enum SharedData {
       ]
      ],
      "color": "#14103a",
-     "width": 0.004
+     "width": 0.004,
+     "sway": 0.012
     },
     {
      "points": [
@@ -9805,7 +9855,7 @@ public enum SharedData {
   "Cosmic & Sci-Fi",
   "Engineering & Retro"
  ],
- "_comment_motion": "Moving parts (drawn by a separate animated layer while the timer runs, frozen when it stops): dots by 'motion' (fall, rise, float, still), streaks fall along their angle, bubbles rise, fish swim, waves scroll, stars twinkle with an occasional shooting star, sun glow breathes, mist puffs drift, water ripples shimmer, glowing circles pulse, and light motes rise while focusing."
+ "_comment_motion": "Animation (both apps): t = seconds while animating, tp = travel time (advances at the eased intensity k), k = 0..1. Sway/bob/flicker amplitudes are multiplied by k so pausing glides back to the rest pose; travel (rain, snow, fish, train, meteors) uses tp. Dots motion: fall | rise | float | wander | still. Shapes: slide (x speed), sweep (radians), flicker, bob (+bob_phase). Lines: sway, bob, flow. Pines sway at their tips."
 }
 """#
     public static let testVectors = #"""

@@ -104,14 +104,33 @@ struct TimerState {
     active_task: Option<String>,
 }
 
-/// Backdrop animation clock (see `App::animate`).
-#[derive(Default)]
+/// Backdrop animation (see `App::animate`).
 struct Anim {
-    t: f64,
-    intensity: f64,
+    a: scenes::Anim,
     last: Option<std::time::Instant>,
-    scene: String,
-    drawn: bool,
+    scene_id: Option<String>,
+    scene: Option<scenes::Scene>,
+    /// Background id and physical size the back layer was drawn for.
+    back_key: (String, u32, u32),
+    back_gen: u64,
+    back_busy: bool,
+    busy: bool,
+    /// The rest pose has been drawn: nothing to do until the timer starts or the window changes.
+    idle: bool,
+    /// Resolution factor for the front layer, lowered automatically if frames take too long.
+    quality: f64,
+    last_start: Option<std::time::Instant>,
+}
+
+impl Default for Anim {
+    fn default() -> Self {
+        Anim { a: scenes::Anim::default(), last: None, scene_id: None, scene: None, back_key: (String::new(), 0, 0),
+            back_gen: 0, back_busy: false, busy: false, idle: false, quality: 1.0, last_start: None }
+    }
+}
+
+fn premultiplied_image(buf: SharedPixelBuffer<Rgba8Pixel>) -> Image {
+    Image::from_rgba8_premultiplied(buf)
 }
 
 struct App {
@@ -254,48 +273,85 @@ impl App {
         ui.set_force_dark(dark);
     }
 
-    /// Full-window backdrop: the scene's still picture (its moving parts come from `animate`).
-    fn image_still(&mut self, id: &str) -> Image {
-        let key = format!("{id}-still");
-        if let Some(i) = self.images.get(&key) {
-            return i.clone();
-        }
-        let Some(s) = scenes::scenes().into_iter().find(|s| s.id == id) else { return self.image(id, 1600, 1000) };
-        let pm = scenes::render_still(&s, 1600, 1000);
-        let img = rgba_image(&scenes::to_rgba(&pm), 1600, 1000);
-        self.images.insert(key, img.clone());
-        img
-    }
-
-    /// One frame of the backdrop's moving parts (~24 fps). Time only advances while the timer runs,
-    /// easing in and out; once stopped and settled, nothing is redrawn.
+    /// One tick of the backdrop (every ~16 ms, and again as soon as a frame is shown). Drawn at the window's physical resolution: the back layer
+    /// (sky, stars, sun) once per size, the front layer (mountains with swaying pines, mist, water, every
+    /// moving part) every frame while animating. Both are drawn on worker threads, each frame split across
+    /// all cores; while one is in flight, ticks are skipped, so a slow PC shows fewer frames rather than
+    /// lagging. After a stop the motion eases back to the rest pose and the loop goes idle.
     fn animate(&mut self) {
         let now = std::time::Instant::now();
-        let dt = self.anim.last.map(|l| now.duration_since(l).as_secs_f64()).unwrap_or(0.0).min(0.1);
+        let dt = self.anim.last.map(|l| now.duration_since(l).as_secs_f64()).unwrap_or(0.0);
         self.anim.last = Some(now);
         let running = self.timer.status == 1;
-        let target = if running { 1.0 } else { 0.0 };
-        self.anim.intensity += (target - self.anim.intensity) * (dt * 2.2).min(1.0);
-        if self.anim.intensity < 0.002 {
-            self.anim.intensity = 0.0;
-        }
-        self.anim.t += dt * self.anim.intensity;
+        self.anim.a.step(dt, running);
         let bg = self.background_id();
-        let changed = bg != self.anim.scene;
-        if !running && self.anim.intensity == 0.0 && !changed && self.anim.drawn {
+        let size = self.ui().window().size();
+        let (w, h) = (size.width.max(1), size.height.max(1));
+        if self.anim.scene_id.as_deref() != Some(bg.as_str()) {
+            self.anim.scene = scenes::scenes().into_iter().find(|s| s.id == bg);
+            self.anim.scene_id = Some(bg.clone());
+            self.anim.idle = false;
+            self.ui().set_background_pixel(self.anim.scene.as_ref().and_then(|s| s.pixel).unwrap_or(0) > 1);
+        }
+        // Back layer: redraw when the background or window size changed (one at a time).
+        let key = (bg.clone(), w, h);
+        if key != self.anim.back_key && !self.anim.back_busy {
+            self.anim.back_key = key;
+            self.anim.back_gen += 1;
+            self.anim.idle = false;
+            match self.anim.scene.clone() {
+                Some(scene) => {
+                    self.anim.back_busy = true;
+                    let gen = self.anim.back_gen;
+                    std::thread::spawn(move || {
+                        let pm = scenes::render_back(&scene, w, h);
+                        let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(pm.data(), pm.width(), pm.height());
+                        let _ = slint::invoke_from_event_loop(move || with_app(|a| {
+                            a.anim.back_busy = false;
+                            if a.anim.back_gen == gen { a.ui().set_background_image(premultiplied_image(buf)); }
+                        }));
+                    });
+                }
+                None => {
+                    let img = self.image(&bg, 2560, 1600);
+                    self.ui().set_background_image(img);
+                }
+            }
+        }
+        if !running && self.anim.a.k == 0.0 && self.anim.idle {
             return;
         }
-        self.anim.scene = bg.clone();
-        self.anim.drawn = true;
-        let scene = scenes::scenes().into_iter().find(|s| s.id == bg);
-        let pm = match &scene {
-            Some(s) => scenes::render_moving(s, self.anim.t, self.anim.intensity, 960, 600),
-            None => scenes::render_motes(self.anim.t, self.anim.intensity, 960, 600),
-        };
-        let img = rgba_image(&scenes::to_rgba(&pm), pm.width(), pm.height());
-        let ui = self.ui();
-        ui.set_background_moving(img);
-        ui.set_background_pixel(scene.and_then(|s| s.pixel).unwrap_or(0) > 1);
+        // At most ~60 frames a second: smooth, without wasting the CPU.
+        if self.anim.busy || self.anim.last_start.is_some_and(|l| now.duration_since(l).as_secs_f64() < 0.0155) {
+            return;
+        }
+        self.anim.last_start = Some(now);
+        self.anim.busy = true;
+        let (a, scene) = (self.anim.a, self.anim.scene.clone());
+        let at_rest = !running && a.k == 0.0;
+        let q = if at_rest { 1.0 } else { self.anim.quality };
+        let (fw, fh) = (((w as f64 * q) as u32).max(1), ((h as f64 * q) as u32).max(1));
+        std::thread::spawn(move || {
+            let start = std::time::Instant::now();
+            let pm = match &scene {
+                Some(s) => scenes::render_front(s, a, fw, fh),
+                None => scenes::render_motes(a, fw, fh),
+            };
+            let ms = start.elapsed().as_secs_f64() * 1000.0;
+            let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(pm.data(), pm.width(), pm.height());
+            let _ = slint::invoke_from_event_loop(move || with_app(|app| {
+                app.ui().set_background_moving(premultiplied_image(buf));
+                app.anim.busy = false;
+                if at_rest { app.anim.idle = true; }
+                // Keep ~60 fps: draw the front a little smaller on a slow PC, sharper again when there is time.
+                if ms > 20.0 { app.anim.quality = (app.anim.quality * 0.92).max(0.5); }
+                else if ms < 9.0 { app.anim.quality = (app.anim.quality * 1.04).min(1.0); }
+            }));
+            // Start the next frame as soon as this one is shown (drawing runs back to back, not one per tick).
+            if !at_rest {
+                let _ = slint::invoke_from_event_loop(|| with_app(|app| app.animate()));
+            }
+        });
     }
 
     fn image(&mut self, id: &str, w: u32, h: u32) -> Image {
@@ -1187,10 +1243,7 @@ impl App {
         ui.set_floating_sidebar(s.floating_sidebar);
         ui.set_forest_count(sessions.len() as i32);
         ui.set_rotate_indicator(s.rotate_background_every_session);
-        let bg = self.background_id();
-        let img = self.image_still(&bg);
         let ui = self.ui();
-        ui.set_background_image(img);
         ui.set_noise_names(strings(NOISES.iter().map(|n| n.1.to_string())));
         ui.set_noise_label(ss(NOISES.iter().find(|n| n.0 == self.data.settings.white_noise).map(|n| n.1).unwrap_or("Off")));
 
@@ -2251,9 +2304,9 @@ fn main() -> Result<(), slint::PlatformError> {
     });
 
     // Re-render the scene gallery when the Appearance tab opens (thumbnails are lazy).
-    // Backdrop animation (~24 fps while the timer runs; idle otherwise).
+    // Backdrop animation (up to 60 fps while animating; idle at rest).
     let anim_timer = slint::Timer::default();
-    anim_timer.start(slint::TimerMode::Repeated, Duration::from_millis(42), move || with_app(|a| a.animate()));
+    anim_timer.start(slint::TimerMode::Repeated, Duration::from_millis(16), move || with_app(|a| a.animate()));
     let weak = ui.as_weak();
     let mut last_tab = (false, -1);
     let timer = slint::Timer::default();

@@ -596,7 +596,9 @@ export component AppWindow inherits Window {
     // extra width on the panel's right so the footer buttons keep their room inside the rounded edge
     property <length> side-extra: floating-sidebar ? 8px : 0px;
     // The timer's scene sits behind the whole window; panels are tinted glass over it.
-    Image { source: background-image; width: parent.width; height: parent.height; image-fit: cover; }
+    // Drawn at the window's physical resolution; pixel-art scenes come small and are scaled up without smoothing.
+    Image { source: background-image; width: parent.width; height: parent.height; image-fit: cover;
+        image-rendering: background-pixel ? pixelated : smooth; }
     Image { source: background-moving; width: parent.width; height: parent.height; image-fit: cover;
         image-rendering: background-pixel ? pixelated : smooth; }
     // Floating sidebar (Settings → Appearance): one rounded panel behind the profile and the drawer.
@@ -680,9 +682,13 @@ export component AppWindow inherits Window {
                 VerticalLayout {
                     padding-top: 12px;
                     padding-left: root.side-inset; padding-right: root.side-extra; padding-bottom: root.side-inset;
+                    // The search pill and every nav pill share the same 12 px side insets (flush on both edges),
+                    // with 12 px between the search pill and the list.
+                    HorizontalLayout {
+                    padding-left: 12px; padding-right: 12px; padding-bottom: 12px;
                     Rectangle {
                         height: 40px;
-                        x: 12px + root.side-inset; width: parent.width - 24px - root.side-inset - root.side-extra;
+                        horizontal-stretch: 1;
                         border-radius: 20px;
                         background: Theme.md.surface-highest;
                         HorizontalLayout {
@@ -702,13 +708,14 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+                    }
                     ListView {
                         vertical-stretch: 1;
                         for item[i] in nav: Rectangle {
                             height: nr.height + 2px;
                             z: nr.dragging ? 10 : 0;
                             nr := NavRow {
-                                x: 8px; width: parent.width - 16px;
+                                x: 12px; width: parent.width - 24px;
                                 y: self.drag-dy;
                                 drop-shadow-blur: self.dragging ? 12px : 0;
                                 drop-shadow-color: #00000066;
@@ -990,12 +997,37 @@ export component AppWindow inherits Window {
                                         Text { text: "Fullscreen"; color: Theme.t.on-surface; font-weight: 500; vertical-alignment: center; } }
                                     TouchArea { mouse-cursor: pointer; clicked => { root.focus-mode = true; root.fm-poke(); } }
                                 }
+                                // Timer mode: one capsule (icon, name, chevron) with its own menu, no inner dropdown box.
                                 Rectangle {
-                                    height: 40px; border-radius: 20px; background: Theme.t.surface.with-alpha(0.72);
-                                    HorizontalLayout { padding-left: 12px; padding-right: 6px; spacing: 6px;
+                                    height: 40px; border-radius: 20px;
+                                    background: Theme.t.surface.with-alpha(mode-ta.pressed ? 0.9 : (mode-ta.has-hover ? 0.82 : 0.72));
+                                    min-width: ml.preferred-width;
+                                    opacity: root.timer-status == 0 ? 1 : 0.6;
+                                    ml := HorizontalLayout { padding-left: 14px; padding-right: 14px; spacing: 6px;
                                         Icon { source: Icons.timer; tint: Theme.t.on-surface; y: (parent.height - self.height) / 2; width: 16px; height: 16px; }
-                                        ComboBox { width: 150px; enabled: root.timer-status == 0; model: ["Pomodoro", "Short Break", "Long Break", "Stopwatch"];
-                                            current-index <=> root.mode-index; selected => { root.set-mode(self.current-index); } } }
+                                        Text { text: root.mode-index == 1 ? "Short Break" : (root.mode-index == 2 ? "Long Break" : (root.mode-index == 3 ? "Stopwatch" : "Pomodoro"));
+                                            color: Theme.t.on-surface; font-weight: 500; vertical-alignment: center; }
+                                        Icon { source: Icons.chevron-down; tint: Theme.t.on-surface-variant; y: (parent.height - self.height) / 2; width: 12px; height: 12px; } }
+                                    mode-ta := TouchArea { enabled: root.timer-status == 0; mouse-cursor: root.timer-status == 0 ? pointer : default;
+                                        clicked => { mode-menu.show(); } }
+                                    mode-menu := PopupWindow {
+                                        x: 0; y: -158px; width: 190px; height: 150px;
+                                        Rectangle {
+                                            background: Theme.t.surface-high; border-radius: 14px;
+                                            border-width: 1px; border-color: Theme.t.outline-variant;
+                                            drop-shadow-blur: 18px; drop-shadow-offset-y: 6px; drop-shadow-color: #00000066;
+                                            VerticalLayout { padding: 6px; spacing: 2px;
+                                                for m[i] in ["Pomodoro", "Short Break", "Long Break", "Stopwatch"]: Rectangle {
+                                                    height: 33px; border-radius: 9px;
+                                                    background: mi-ta.has-hover ? Theme.t.on-surface.with-alpha(0.08) : transparent;
+                                                    HorizontalLayout { padding-left: 10px; padding-right: 10px; spacing: 8px;
+                                                        Text { text: m; color: Theme.t.on-surface; font-weight: i == root.mode-index ? 600 : 400; vertical-alignment: center; horizontal-stretch: 1; }
+                                                        if i == root.mode-index: Icon { source: Icons.check; tint: Theme.t.primary; y: (parent.height - self.height) / 2; width: 14px; height: 14px; } }
+                                                    mi-ta := TouchArea { mouse-cursor: pointer; clicked => { root.mode-index = i; root.set-mode(i); } }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                                 Rectangle {
                                     height: 40px; border-radius: 20px; background: Theme.t.surface.with-alpha(0.72);

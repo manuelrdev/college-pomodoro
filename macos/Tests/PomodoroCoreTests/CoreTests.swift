@@ -98,18 +98,32 @@ final class CoreTests: XCTestCase {
                 CGImageDestinationAddImage(dest, img, nil); CGImageDestinationFinalize(dest)
             }
             // A frame 5 s into the animation: still picture with the moving layer on top.
-            let still = try XCTUnwrap(SceneLibrary.renderStill(s, width: 800, height: 450))
-            let mv = try XCTUnwrap(SceneLibrary.renderMoving(s, t: 5, intensity: 1, width: 800, height: 450))
+            let still = try XCTUnwrap(SceneLibrary.renderBack(s, width: 800, height: 450))
+            let mv = try XCTUnwrap(SceneLibrary.renderFront(s, SceneLibrary.Anim(t: 5, tp: 5, k: 1), width: 800, height: 450))
             let ctx = CGContext(data: nil, width: 800, height: 450, bitsPerComponent: 8, bytesPerRow: 0,
                                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            ctx.draw(still, in: CGRect(x: 0, y: 0, width: 800, height: 450))
             ctx.interpolationQuality = .none
+            ctx.draw(still, in: CGRect(x: 0, y: 0, width: 800, height: 450))
             ctx.draw(mv, in: CGRect(x: 0, y: 0, width: 800, height: 450))
             if let dir {
                 let url = URL(fileURLWithPath: dir).appendingPathComponent(s.id + "-t5.png") as CFURL
                 let dest = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil)!
                 CGImageDestinationAddImage(dest, ctx.makeImage()!, nil); CGImageDestinationFinalize(dest)
             }
+        }
+    }
+
+    /// Frame cost of the animated layer at Retina full-window size (prints only; run with CPOMO_BENCH=1).
+    func testFrameCost() throws {
+        guard ProcessInfo.processInfo.environment["CPOMO_BENCH"] != nil else { return }
+        for id in ["misty_lake", "morning_pines", "aurora_borealis", "rainy_window", "midnight_tokyo", "under_ocean", "coral_reef_night", "pcb_midnight"] {
+            let s = try XCTUnwrap(SceneLibrary.scene(id))
+            let t0 = Date()
+            _ = SceneLibrary.renderBack(s, width: 2880, height: 1800)
+            let back = Date().timeIntervalSince(t0)
+            let t1 = Date()
+            for f in 0..<10 { _ = SceneLibrary.renderFront(s, SceneLibrary.Anim(t: 3 + Double(f) / 60, tp: 3, k: 1), width: 2880, height: 1800) }
+            print(String(format: "BENCH %@: back %.1f ms, front %.1f ms/frame", id, back * 1000, Date().timeIntervalSince(t1) * 100))
         }
     }
 

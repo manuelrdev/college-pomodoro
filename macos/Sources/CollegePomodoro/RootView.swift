@@ -1,3 +1,4 @@
+import IOSurface
 import PomodoroCore
 import SwiftUI
 
@@ -106,68 +107,173 @@ struct RootView: View {
 /// Height of the thin row the macOS window buttons and the Settings gear share.
 let titleRowHeight: CGFloat = 38
 
-/// Animation clock for the backdrop: time only advances while the timer runs, easing in and out
-/// (like a slow start and stop) instead of jumping.
-final class SceneAnimator {
-    var t = 0.0
-    var intensity = 0.0
-    var last: Date?
-    func step(_ now: Date, running: Bool) {
-        let dt = min(0.1, last.map { now.timeIntervalSince($0) } ?? 0)
-        last = now
-        intensity += ((running ? 1 : 0) - intensity) * min(1, dt * 2.2)
-        if intensity < 0.002 { intensity = 0 }
-        t += dt * intensity
-    }
-}
-
-/// The scene's moving parts (falling snow and petals, rain, fireflies, ripples, drifting mist, twinkling
-/// stars, light motes…), drawn on top of the still picture. Animates only while the timer runs.
-struct AnimatedSceneLayer: View {
-    let sceneId: String
-    let running: Bool
-    @State private var animator = SceneAnimator()
-    @State private var settled = true
-    var body: some View {
-        let scene = SceneLibrary.scene(sceneId)
-        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !running && settled)) { tl in
-            let _ = animator.step(tl.date, running: running)
-            let img = scene.map { SceneLibrary.renderMoving($0, t: animator.t, intensity: animator.intensity, width: 960, height: 600) }
-                ?? SceneLibrary.renderMotes(t: animator.t, intensity: animator.intensity, width: 960, height: 600)
-            if let img {
-                Image(decorative: img, scale: 1).resizable()
-                    .interpolation((scene?.pixel ?? 0) > 1 ? .none : .medium)
-                    .scaledToFill()
-            }
-        }
-        .allowsHitTesting(false)
-        // After a stop, keep drawing ~2.5 s so the motion eases out, then stop redrawing.
-        .task(id: running) {
-            if running { settled = false; return }
-            try? await Task.sleep(nanoseconds: 2_500_000_000)
-            if !Task.isCancelled { settled = true }
-        }
-    }
-}
-
-/// The current timer scene, full window, behind everything.
+/// The current timer scene, full window, behind everything. Drawn at the screen's full resolution:
+/// the still back layer (sky, stars, sun) once per size, the front layer (mountains with swaying pines,
+/// mist, water, everything that moves) every display frame while animating.
 struct SceneBackdrop: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
-        GeometryReader { geo in
-            if let img = model.backgroundStill(model.backgroundId) {
-                ZStack {
-                    Image(decorative: img, scale: 1).resizable().scaledToFill()
-                    AnimatedSceneLayer(sceneId: model.backgroundId, running: model.status == .running)
-                }
-                .frame(width: geo.size.width, height: geo.size.height).clipped()
+        ZStack {
+            LiveScene(sceneId: model.backgroundId, photo: model.customBackground(model.backgroundId), running: model.status == .running)
                 .id(model.backgroundId)
                 .transition(.opacity)
-            }
         }
         .animation(.easeInOut(duration: 1.2), value: model.backgroundId)
         .allowsHitTesting(false)
         .ignoresSafeArea()
+    }
+}
+
+struct LiveScene: NSViewRepresentable {
+    let sceneId: String
+    let photo: CGImage?
+    let running: Bool
+    func makeNSView(context: Context) -> LiveSceneView { LiveSceneView(sceneId: sceneId, photo: photo) }
+    func updateNSView(_ v: LiveSceneView, context: Context) { v.running = running }
+}
+
+/// Two layers (back, front) filled by a display-synced loop. Frames are drawn off the main thread
+/// (each one split across all cores); while a frame is being drawn, ticks are skipped, so a slow Mac
+/// shows fewer frames rather than lagging. When the timer stops, the motion eases out to the rest pose
+/// and the loop goes idle.
+final class LiveSceneView: NSView {
+    let scene: FocusScene?
+    let photo: CGImage?
+    var running = false { didSet { if running != oldValue { wake() } } }
+    private let backLayer = CALayer(), frontLayer = CALayer()
+    private var link: CADisplayLink?
+    private var anim = SceneLibrary.Anim()
+    private var lastTime: CFTimeInterval?
+    private var busy = false, idle = false
+    private var lastStart: CFTimeInterval = 0
+    private var surfaces: [IOSurfaceRef] = [], surfaceSize = (0, 0), surfaceIndex = 0
+    private var backSize = CGSize.zero, backGen = 0
+    /// Resolution factor for the front layer, lowered automatically if frames take too long.
+    private var quality = 1.0
+    private static let queue = DispatchQueue(label: "cpomo.scene", qos: .userInteractive)
+    /// CPOMO_FPS_LOG=1: print frames drawn per second (testing only).
+    private static let fpsLog = ProcessInfo.processInfo.environment["CPOMO_FPS_LOG"] != nil
+    private var frames = 0, frameMs = 0.0, fpsStart = CACurrentMediaTime()
+
+    init(sceneId: String, photo: CGImage?) {
+        scene = SceneLibrary.scene(sceneId)
+        self.photo = photo
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer = CALayer()
+        let pixel = (scene?.pixel ?? 0) > 1
+        for l in [backLayer, frontLayer] {
+            l.contentsGravity = .resizeAspectFill
+            l.magnificationFilter = pixel ? .nearest : .linear
+            l.actions = ["contents": NSNull(), "bounds": NSNull(), "position": NSNull()]
+            layer?.addSublayer(l)
+        }
+        backLayer.contents = photo
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        backLayer.frame = bounds; frontLayer.frame = bounds
+        CATransaction.commit()
+        renderBackIfNeeded()
+        wake()
+    }
+
+    override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties(); backSize = .zero; needsLayout = true }
+
+    private var pixelSize: CGSize {
+        let sc = window?.backingScaleFactor ?? 2
+        return CGSize(width: (bounds.width * sc).rounded(), height: (bounds.height * sc).rounded())
+    }
+
+    private func renderBackIfNeeded() {
+        guard let scene, bounds.width > 1, bounds.height > 1 else { return }
+        let size = pixelSize
+        guard size != backSize else { return }
+        backSize = size
+        backGen += 1
+        let gen = backGen
+        Self.queue.async { [weak self] in
+            let img = SceneLibrary.renderBack(scene, width: Int(size.width), height: Int(size.height))
+            DispatchQueue.main.async {
+                guard let self, gen == self.backGen else { return }
+                CATransaction.begin(); CATransaction.setDisableActions(true)
+                self.backLayer.contents = img
+                CATransaction.commit()
+            }
+        }
+    }
+
+    private func wake() {
+        idle = false
+        guard window != nil else { return }
+        if link == nil {
+            let l = displayLink(target: self, selector: #selector(tick(_:)))
+            l.add(to: .main, forMode: .common)
+            link = l
+        }
+        link?.isPaused = false
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { link?.invalidate(); link = nil } else { wake() }
+    }
+
+    private var ticks = 0
+    @objc private func tick(_ l: CADisplayLink) { ticks += 1; kick() }
+
+    /// Draw the next frame unless one is in flight. Called by the display link and again as soon as a
+    /// frame is on screen, so drawing runs back to back (up to the display rate) instead of waiting a tick.
+    private func kick() {
+        let now = CACurrentMediaTime()
+        let dt = lastTime.map { now - $0 } ?? 0
+        lastTime = now
+        anim.step(dt: dt, running: running)
+        // At rest and already drawn: nothing moves, so stop the loop until the timer starts again.
+        if anim.k == 0 && !running && idle { link?.isPaused = true; lastTime = nil; return }
+        // At most ~60 frames a second (also on 120 Hz displays): smooth, without wasting the CPU.
+        guard !busy, bounds.width > 1, now - lastStart >= 0.0155 else { return }
+        lastStart = now
+        busy = true
+        let a = anim, size = pixelSize, scene = scene
+        let atRest = a.k == 0 && !running
+        let q = atRest ? 1 : quality
+        let (w, h) = SceneLibrary.drawSize(scene, width: max(1, Int(size.width * q)), height: max(1, Int(size.height * q)))
+        // Three surfaces in rotation: one on screen, one queued, one being drawn.
+        if surfaceSize != (w, h) { surfaces = (0..<3).compactMap { _ in SceneLibrary.makeSurface(width: w, height: h) }; surfaceSize = (w, h) }
+        guard surfaces.count == 3 else { busy = false; return }
+        surfaceIndex = (surfaceIndex + 1) % 3
+        let surf = surfaces[surfaceIndex]
+        Self.queue.async { [weak self] in
+            let start = CACurrentMediaTime()
+            SceneLibrary.renderFront(scene, a, into: surf)
+            let ms = (CACurrentMediaTime() - start) * 1000
+            DispatchQueue.main.async {
+                guard let self else { return }
+                CATransaction.begin(); CATransaction.setDisableActions(true)
+                self.frontLayer.contents = surf
+                CATransaction.commit()
+                self.busy = false
+                if atRest { self.idle = true }
+                if !atRest { DispatchQueue.main.async { self.kick() } }
+                // Keep ~60 fps: draw the front a little smaller on a slow Mac, sharper again when there is time.
+                if ms > 20 { self.quality = max(0.5, self.quality * 0.92) } else if ms < 9 { self.quality = min(1, self.quality * 1.04) }
+                if Self.fpsLog {
+                    self.frames += 1; self.frameMs += ms
+                    let el = CACurrentMediaTime() - self.fpsStart
+                    if el >= 2 {
+                        print(String(format: "fps %.1f, link %.1f/s, draw %.1f ms, size %dx%d, quality %.2f, k %.2f", Double(self.frames) / el,
+                                     Double(self.ticks) / el, self.frameMs / Double(max(1, self.frames)), w, h, q, a.k))
+                        self.ticks = 0
+                        fflush(stdout)
+                        self.frames = 0; self.frameMs = 0; self.fpsStart = CACurrentMediaTime()
+                    }
+                }
+            }
+        }
     }
 }
 
