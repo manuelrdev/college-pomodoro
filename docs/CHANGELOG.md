@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.3
+- Mac: the floating sidebar runs the full height of the window again, with the close, minimize and zoom buttons tucked inside its top corner.
+- Windows: right-click a course for Move to Folder, Rename, Color, Hide Course and Delete Course and Its Items; right-click a folder to rename or delete it.
+- Windows: the add-task row and the sort control no longer show boxes. Task type, course, date and sort are plain text with a small arrow that opens a clean menu, like on the Mac.
+
 ## 1.5.2
 - Mac: fixed the right-click menu on a course flickering so Color and Move to Folder could not be opened. The timer clock no longer redraws the whole window four times a second, which also makes the app lighter.
 - Course colors: five colors to pick from (Teal, Pink, Blue, Orange, Purple, no hex codes) and a "+" for any color. On Mac "+" opens the macOS color picker; on Windows it shows color strips you click. Used when creating a course, from the course's right-click menu (Mac) and from the color dot in Settings → Projects.
