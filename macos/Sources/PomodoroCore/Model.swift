@@ -274,6 +274,8 @@ public struct Settings: RecordModel, Equatable {
     public var syncThemeGlobally: Bool
     public var rotateBackgroundEverySession: Bool
     public var selectedBackgroundId: String
+    /// Sidebar drawn as a separate rounded glass panel instead of edge to edge.
+    public var floatingSidebar: Bool
     enum CodingKeys: String, CodingKey {
         case id
         case playCompletionSound = "play_completion_sound", addNewTasksOnTop = "add_new_tasks_on_top"
@@ -284,6 +286,7 @@ public struct Settings: RecordModel, Equatable {
         case whiteNoiseVolume = "white_noise_volume", visibleSmartLists = "visible_smart_lists", themeMode = "theme_mode"
         case colorSource = "color_source", syncThemeGlobally = "sync_theme_globally"
         case rotateBackgroundEverySession = "rotate_background_every_session", selectedBackgroundId = "selected_background_id"
+        case floatingSidebar = "floating_sidebar"
     }
     public static var standard: Settings { decodeMerged(Settings.self, [:], defaults: defaults)! }
     public func listVisible(_ key: String) -> Bool { visibleSmartLists[key] ?? false }

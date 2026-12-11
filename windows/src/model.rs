@@ -228,6 +228,8 @@ pub struct Settings {
     pub sync_theme_globally: bool,
     pub rotate_background_every_session: bool,
     pub selected_background_id: String,
+    /// Sidebar drawn as a separate rounded glass panel instead of edge to edge.
+    pub floating_sidebar: bool,
 }
 
 pub const DEFAULTS_JSON: &str = include_str!("../../shared/defaults.json");
@@ -279,6 +281,7 @@ impl<'de> Deserialize<'de> for SettingsRaw {
             sync_theme_globally: b("sync_theme_globally"),
             rotate_background_every_session: b("rotate_background_every_session"),
             selected_background_id: s("selected_background_id"),
+            floating_sidebar: b("floating_sidebar"),
         }))
     }
 }

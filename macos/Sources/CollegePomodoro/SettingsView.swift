@@ -369,6 +369,10 @@ struct AppearanceTab: View {
             Divider()
             ToggleRow(title: "Sync theme across Calendar, Tasks, Status Bar & Timer", isOn: settingBinding(model, \.syncThemeGlobally))
         }
+        Section2(title: "Sidebar") {
+            ToggleRow(title: "Floating sidebar", subtitle: "Shows the sidebar as a separate rounded glass panel. Turn off for the edge-to-edge sidebar.",
+                      isOn: settingBinding(model, \.floatingSidebar))
+        }
         Section2(title: "Timer Background") {
             ToggleRow(title: "Change background every new session", isOn: settingBinding(model, \.rotateBackgroundEverySession))
             Divider()

@@ -960,6 +960,7 @@ impl App {
             ));
         }
         ui.set_forest_on(s.enable_forest);
+        ui.set_floating_sidebar(s.floating_sidebar);
         ui.set_forest_count(sessions.len() as i32);
         ui.set_rotate_indicator(s.rotate_background_every_session);
         let bg = self.background_id();

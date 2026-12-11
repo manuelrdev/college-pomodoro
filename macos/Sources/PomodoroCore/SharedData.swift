@@ -7,6 +7,7 @@ public enum SharedData {
   "enable_focus_ranking": false,
   "enable_forest": false,
   "enable_group": false,
+  "floating_sidebar": false,
   "pomodoro_minutes": 25,
   "short_break_minutes": 5,
   "long_break_minutes": 15,

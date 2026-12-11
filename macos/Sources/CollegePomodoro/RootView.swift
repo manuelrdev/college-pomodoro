@@ -15,13 +15,14 @@ struct RootView: View {
                     // The timer's scene sits behind the whole window; panels are frosted glass over it.
                     SceneBackdrop()
                     HStack(spacing: 0) {
+                        let floating = model.settings.floatingSidebar
                         VStack(spacing: 0) {
-                            Color.clear.frame(height: titleRowHeight) // macOS window buttons
+                            Color.clear.frame(height: floating ? titleRowHeight - 6 : titleRowHeight) // macOS window buttons
                             SidebarProfileButton().padding(.horizontal, 12).padding(.bottom, 6)
                             SidebarView()
                         }
                         .frame(width: 272)
-                        .sideGlass(md)
+                        .modifier(SidePanel(md: md, floating: floating))
                         ZStack(alignment: .bottom) {
                             content
                                 .id(model.selection == "focus" ? "focus" : (model.selection == "calendar" ? "calendar" : "list"))
@@ -70,6 +71,7 @@ struct RootView: View {
         .animation(.smooth(duration: 0.35), value: model.selection)
         .animation(.smooth(duration: 0.35), value: model.status)
         .animation(.smooth(duration: 0.5), value: model.isDark)
+        .animation(.smooth(duration: 0.35), value: model.settings.floatingSidebar)
     }
 
     @ViewBuilder var content: some View {
@@ -104,6 +106,24 @@ struct SceneBackdrop: View {
 
 extension View {
     /// Side panels: a darker, still see-through tint (the scene's shapes stay visible) with a soft darker edge.
+    /// Floating sidebar: a separate rounded panel. Darker tint (~70%) over a heavy blur so text stands out
+    /// while the scene still shows through softly, a crisp 1px translucent edge and a soft shadow to the right.
+    func floatingGlass(_ md: Palette) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return self
+            .background {
+                ZStack {
+                    Rectangle().fill(.regularMaterial).environment(\.colorScheme, .dark)
+                    Color.black.opacity(md.dark ? 0.55 : 0.45)
+                    md.surfaceLow.opacity(0.18)
+                }
+                .clipShape(shape)
+                .shadow(color: .black.opacity(0.45), radius: 18, x: 8, y: 4)
+                .allowsHitTesting(false)
+            }
+            .overlay { shape.strokeBorder(Color.white.opacity(0.13), lineWidth: 1).allowsHitTesting(false) }
+    }
+
     func sideGlass(_ md: Palette, edge: Edge = .trailing) -> some View {
         background {
             ZStack {
@@ -162,4 +182,17 @@ struct TitleBarStrip: NSViewRepresentable {
     }
     func makeNSView(context: Context) -> NSView { StripView() }
     func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+/// Edge-to-edge glass sidebar, or a floating rounded panel (Settings → Appearance → Floating sidebar).
+struct SidePanel: ViewModifier {
+    let md: Palette
+    let floating: Bool
+    func body(content: Content) -> some View {
+        if floating {
+            content.floatingGlass(md).padding(.leading, 8).padding(.vertical, 8).padding(.trailing, 4)
+        } else {
+            content.sideGlass(md)
+        }
+    }
 }

@@ -461,8 +461,21 @@ export component AppWindow inherits Window {
     changed force-dark => { StdPalette.color-scheme = root.force-dark ? ColorScheme.dark : ColorScheme.light; }
 
     callback shortcut(string, bool, bool);
+    in property <bool> floating-sidebar;
+    property <length> side-inset: floating-sidebar ? 10px : 0px;
+    // extra width on the panel's right so the footer buttons keep their room inside the rounded edge
+    property <length> side-extra: floating-sidebar ? 8px : 0px;
     // The timer's scene sits behind the whole window; panels are tinted glass over it.
     Image { source: background-image; width: parent.width; height: parent.height; image-fit: cover; }
+    // Floating sidebar (Settings → Appearance): one rounded panel behind the profile and the drawer.
+    // Slint has no backdrop blur, so the tint is denser (~80%) to keep text crisp over the scene.
+    if root.floating-sidebar: Rectangle {
+        x: 10px; y: 10px; width: 272px + root.side-extra; height: parent.height - 20px;
+        border-radius: 16px;
+        background: #0c1016.mix(Theme.md.surface-low, 0.75).with-alpha(0.82);
+        border-width: 1px; border-color: #ffffff22;
+        drop-shadow-blur: 22px; drop-shadow-offset-x: 6px; drop-shadow-offset-y: 3px; drop-shadow-color: #00000080;
+    }
     keys := FocusScope {
     key-pressed(e) => {
         root.shortcut(e.text == Key.F11 ? "F11" : (e.text == Key.Return ? "Enter" : e.text), e.modifiers.control || e.modifiers.meta, e.modifiers.shift);
@@ -474,10 +487,10 @@ export component AppWindow inherits Window {
             height: 56px;
             HorizontalLayout {
                 Rectangle {
-                    width: 272px;
-                    background: Theme.md.surface-low.mix(#000000, 0.55).with-alpha(0.6);
+                    width: 272px + root.side-inset + root.side-extra;
+                    background: root.floating-sidebar ? transparent : Theme.md.surface-low.mix(#000000, 0.55).with-alpha(0.6);
                     prof := Rectangle {
-                        x: 12px; width: parent.width - 24px; height: 48px; y: parent.height - self.height - 4px;
+                        x: 12px + root.side-inset; width: parent.width - 24px - root.side-inset - root.side-extra; height: 48px; y: parent.height - self.height - 4px;
                         border-radius: 14px;
                         background: prof-ta.has-hover ? Theme.md.on-surface.with-alpha(0.06) : transparent;
                         HorizontalLayout {
@@ -498,7 +511,7 @@ export component AppWindow inherits Window {
                         prof-ta := TouchArea { mouse-cursor: pointer; clicked => { root.open-profile(); } }
                     }
                 }
-                Rectangle { width: 1px; background: #00000059; }
+                Rectangle { width: 1px; background: root.floating-sidebar ? transparent : #00000059; }
                 Rectangle {
                     horizontal-stretch: 1;
                     // On the Focus screen, match the top of the canvas's shading so there is no band.
@@ -512,13 +525,14 @@ export component AppWindow inherits Window {
         HorizontalLayout {
             // ---------- navigation drawer ----------
             Rectangle {
-                width: 272px;
-                background: Theme.md.surface-low.mix(#000000, 0.55).with-alpha(0.6);
+                width: 272px + root.side-inset + root.side-extra;
+                background: root.floating-sidebar ? transparent : Theme.md.surface-low.mix(#000000, 0.55).with-alpha(0.6);
                 VerticalLayout {
                     padding-top: 12px;
+                    padding-left: root.side-inset; padding-right: root.side-extra; padding-bottom: root.side-inset;
                     Rectangle {
                         height: 40px;
-                        x: 12px; width: parent.width - 24px;
+                        x: 12px + root.side-inset; width: parent.width - 24px - root.side-inset - root.side-extra;
                         border-radius: 20px;
                         background: Theme.md.surface-highest;
                         HorizontalLayout {
@@ -572,7 +586,7 @@ export component AppWindow inherits Window {
                 }
             }
 
-            Rectangle { width: 1px; background: #00000059; }
+            Rectangle { width: 1px; background: root.floating-sidebar ? transparent : #00000059; }
             // ---------- content ----------
             Rectangle {
                 horizontal-stretch: 1;
@@ -1426,6 +1440,11 @@ export component AppWindow inherits Window {
                                 }
                                 Divider { }
                                 ToggleRow { title: "Sync theme across Calendar, Tasks, Status Bar & Timer"; checked: st.sync-theme-globally; toggled(v) => { root.set-bool("sync_theme_globally", v); } }
+                            }
+                            if settings-tab == 4: SectionCard {
+                                title: "Sidebar";
+                                ToggleRow { title: "Floating sidebar"; subtitle: "Shows the sidebar as a separate rounded glass panel. Turn off for the edge-to-edge sidebar.";
+                                    checked: root.floating-sidebar; toggled(v) => { root.set-bool("floating_sidebar", v); } }
                             }
                             if settings-tab == 4: SectionCard {
                                 title: "Timer Background";
