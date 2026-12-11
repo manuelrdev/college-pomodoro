@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2
+- Mac: fixed the right-click menu on a course flickering so Color and Move to Folder could not be opened. The timer clock no longer redraws the whole window four times a second, which also makes the app lighter.
+- Course colors: five colors to pick from (Teal, Pink, Blue, Orange, Purple, no hex codes) and a "+" for any color. On Mac "+" opens the macOS color picker; on Windows it shows color strips you click. Used when creating a course, from the course's right-click menu (Mac) and from the color dot in Settings → Projects.
+
 ## 1.5.1
 - Windows: the Course, Import and Folder buttons now share the sidebar width evenly, so Folder no longer spills onto the page.
 - Windows: with the floating sidebar, your name and photo now sit inside the panel.
