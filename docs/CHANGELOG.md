@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+- Study steps: the AI prompt now looks for daily steps in your syllabus or planner. Each week becomes one Week Study item with a checklist underneath, so you can follow it step by step.
+- Click a week (or any item with steps) to open its checklist and tick steps off. The pencil opens the editor, where you can add, rename or remove steps.
+- Calendar: study weeks are now one bar that runs from the first day to the last, across every day they cover, and carry on into the next row.
+- Items can have a start date; anything with a start and due date shows as a bar.
+- Drag a course onto another semester folder to move it. On Mac you can also right-click a course and choose Move to Folder.
+- Importing an updated syllabus file adds new steps and start dates to items you already have, without duplicating them.
+
 ## 1.3.0
 - Syllabus import: copy the AI prompt (Import at the bottom of the sidebar), give it your syllabus PDF in any AI chat, then import the JSON it returns. Every assignment, exam and quiz lands on the calendar. Importing the same file twice adds nothing.
 - New start screen: an introduction, then About you, then Add your courses. You can also choose "I already use College Pomodoro on another computer" to pair and copy everything over.

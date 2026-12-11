@@ -36,10 +36,23 @@ final class CoreTests: XCTestCase {
         let store = try Store(url: FileManager.default.temporaryDirectory.appendingPathComponent("syl-\(UUID()).sqlite3"))
         let v = try SyllabusImport.parse(text)
         let a = SyllabusImport.apply(v, to: store)
-        XCTAssertEqual([a.coursesCreated, a.coursesMatched, a.tasksAdded, a.duplicates, a.undated], [2, 0, 6, 0, 1])
+        XCTAssertEqual([a.coursesCreated, a.coursesMatched, a.tasksAdded, a.duplicates, a.undated, a.updated], [2, 0, 7, 0, 1, 0])
         XCTAssertEqual(a.semester, "Spring 2027")
         let b = SyllabusImport.apply(v, to: store)
-        XCTAssertEqual([b.tasksAdded, b.duplicates, b.coursesMatched], [0, 6, 2])
+        XCTAssertEqual([b.tasksAdded, b.duplicates, b.coursesMatched, b.updated], [0, 7, 2, 0])
+        // An improved file adds the new subtask to the existing week instead of duplicating it.
+        var v2 = v
+        var courses = v2["courses"] as! [[String: Any]]
+        var items = courses[0]["items"] as! [[String: Any]]
+        var subs = items[0]["subtasks"] as! [Any]
+        subs.append(["title": "Linear & quadratic inequalities", "due": "2026-12-11"])
+        items[0]["subtasks"] = subs; courses[0]["items"] = items; v2["courses"] = courses
+        let c = SyllabusImport.apply(v2, to: store)
+        XCTAssertEqual([c.tasksAdded, c.updated, c.duplicates], [0, 1, 6])
+        let week = store.all(StudyTask.self).first { $0.title.hasPrefix("Week 1") }!
+        XCTAssertEqual(week.type, .weekStudy); XCTAssertEqual(week.startDate, "2026-12-08"); XCTAssertEqual(week.subtasks.count, 5)
+        XCTAssertEqual(week.subtasks[0].due, "2026-12-08")
+        XCTAssertTrue(week.isMultiDay)
         let mid = store.all(StudyTask.self).first { $0.title == "Midterm 1" }!
         XCTAssertEqual(mid.type, .test); XCTAssertEqual(mid.priority, .high); XCTAssertEqual(mid.dueDate, "2027-02-25")
         XCTAssertTrue(mid.notes.hasPrefix("At 18:30."))

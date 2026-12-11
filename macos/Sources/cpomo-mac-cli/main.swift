@@ -29,6 +29,9 @@ case "join":
         print("PAIR FAILED: \(error.localizedDescription)")
         exit(1)
     }
+case "import":
+    let text = try String(contentsOf: URL(fileURLWithPath: args[2]), encoding: .utf8)
+    print(SyllabusImport.apply(try SyllabusImport.parse(text), to: store).message)
 case "add":
     store.save(StudyTask(title: args[2...].joined(separator: " "), type: .test, estimatedPomodoros: 3, dueDate: DateUtil.dayString(Date())))
     print("added")

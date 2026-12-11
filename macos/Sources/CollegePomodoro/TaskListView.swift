@@ -203,48 +203,112 @@ struct TaskRow: View {
     let task: StudyTask
     let edit: () -> Void
     @State private var hover = false
+    var expanded: Bool { model.expandedTasks.contains(task.id) }
     var body: some View {
         let course = model.lib.course(task.courseId)
         let color = course.map { Color(hex: $0.colorHex) } ?? priorityColor
         let active = model.activeTaskId == task.id
-        HStack(spacing: 12) {
-            CircleCheck(done: task.isCompleted, color: color) { model.toggleComplete(task) }
-            IconButton(icon: active && model.status == .running ? "pause.fill" : "play.fill", label: "Start a Pomodoro for this task", size: 28, tint: md.primary) {
-                if active && model.status == .running { model.pauseTimer() } else { model.focus(on: task); }
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(task.title).strikethrough(task.isCompleted).foregroundStyle(task.isCompleted ? md.onSurfaceVariant : md.onSurface).lineLimit(1)
-                if task.type != .task || task.priority != .none {
-                    HStack(spacing: 6) {
-                        if task.type != .task { Text(task.type.label) }
-                        if task.priority != .none { Label(task.priority.rawValue.capitalized, systemImage: "flag.fill").labelStyle(.titleAndIcon) }
-                    }.font(.system(size: 11)).foregroundStyle(md.onSurfaceVariant)
+        let hasSubs = !task.subtasks.isEmpty
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                CircleCheck(done: task.isCompleted, color: color) { model.toggleComplete(task) }
+                IconButton(icon: active && model.status == .running ? "pause.fill" : "play.fill", label: "Start a Pomodoro for this task", size: 28, tint: md.primary) {
+                    if active && model.status == .running { model.pauseTimer() } else { model.focus(on: task); }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(task.title).strikethrough(task.isCompleted).foregroundStyle(task.isCompleted ? md.onSurfaceVariant : md.onSurface).lineLimit(1)
+                    if task.type != .task || task.priority != .none || hasSubs {
+                        HStack(spacing: 6) {
+                            if task.type != .task { Text(task.type.label) }
+                            if task.priority != .none { Label(task.priority.rawValue.capitalized, systemImage: "flag.fill").labelStyle(.titleAndIcon) }
+                            if hasSubs {
+                                Label("\(task.subtasksDone)/\(task.subtasks.count) steps", systemImage: "checklist")
+                                    .foregroundStyle(task.subtasksDone == task.subtasks.count ? md.primary : md.onSurfaceVariant)
+                            }
+                        }.font(.system(size: 11)).foregroundStyle(md.onSurfaceVariant)
+                    }
+                }
+                Spacer()
+                if hasSubs {
+                    Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).foregroundStyle(md.onSurfaceVariant)
+                        .rotationEffect(.degrees(expanded ? 180 : 0))
+                }
+                if hover || expanded {
+                    IconButton(icon: "pencil", label: "Edit study item", size: 26, action: edit)
+                }
+                HStack(spacing: 3) {
+                    Image(systemName: "timer").font(.system(size: 10))
+                    Text("\(task.completedPomodoros)/\(task.estimatedPomodoros) Pomodoros")
+                }.font(.system(size: 11)).monospacedDigit().foregroundStyle(md.onSurfaceVariant)
+                if let d = rangeLabel {
+                    Text(d).font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(isOverdue ? md.error : md.onSurfaceVariant).frame(minWidth: 60, alignment: .trailing)
                 }
             }
-            Spacer()
-            HStack(spacing: 3) {
-                Image(systemName: "timer").font(.system(size: 10))
-                Text("\(task.completedPomodoros)/\(task.estimatedPomodoros) Pomodoros")
-            }.font(.system(size: 11)).monospacedDigit().foregroundStyle(md.onSurfaceVariant)
-            if let d = dueLabel(task) {
-                Text(d).font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(isOverdue ? md.error : md.onSurfaceVariant).frame(minWidth: 60, alignment: .trailing)
+            .padding(.horizontal, 12).frame(height: task.type != .task || task.priority != .none || hasSubs ? 54 : 46)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if hasSubs {
+                    withAnimation(.smooth(duration: 0.3)) {
+                        if expanded { model.expandedTasks.remove(task.id) } else { model.expandedTasks.insert(task.id) }
+                    }
+                } else { edit() }
+            }
+            if hasSubs && expanded {
+                SubtaskChecklist(task: task, tint: color)
+                    .padding(.leading, 56).padding(.trailing, 14).padding(.bottom, 10)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.horizontal, 12).frame(height: task.type != .task || task.priority != .none ? 54 : 46)
         .background(active ? md.secondaryContainer.opacity(0.6) : (hover ? md.surfaceHigh.opacity(0.8) : md.surface.opacity(0.65)), in: RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
-        .contentShape(Rectangle())
+        .clipShape(RoundedRectangle(cornerRadius: Radius.row, style: .continuous))
         .onHover { hover = $0 }
-        .onTapGesture(count: 1, perform: edit)
         .contextMenu {
             Button("Edit…", action: edit)
             Button("Start Focus") { model.focus(on: task); model.selection = "focus" }
             Button("Delete", role: .destructive) { model.delete(task) }
         }
     }
+    var rangeLabel: String? {
+        guard let span = task.span, task.isMultiDay else { return dueLabel(task) }
+        let f = Date.FormatStyle().month(.abbreviated).day()
+        return "\(span.start.formatted(f)) – \(span.end.formatted(f))"
+    }
     var isOverdue: Bool { !task.isCompleted && (task.due.map { $0 < DateUtil.cal.startOfDay(for: Date()) } ?? false) }
     var priorityColor: Color {
         switch task.priority { case .high: return Color(hex: "#E57373"); case .medium: return Color(hex: "#FFB74D"); case .low: return Color(hex: "#64B5F6"); case .none: return md.outline }
+    }
+}
+
+/// The step-by-step list under an item; each box ticks off one step.
+struct SubtaskChecklist: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.md) var md
+    let task: StudyTask
+    var tint: Color? = nil
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(task.subtasks) { st in
+                Button { model.toggleSubtask(task, st.id) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: st.done ? "checkmark.square.fill" : "square")
+                            .font(.system(size: 14)).foregroundStyle(st.done ? (tint ?? md.primary) : md.onSurfaceVariant)
+                        Text(st.title).font(.system(size: 12.5)).strikethrough(st.done)
+                            .foregroundStyle(st.done ? md.onSurfaceVariant : md.onSurface)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        if let d = st.due.flatMap({ DateUtil.parseDay(String($0.prefix(10))) }) {
+                            Text(d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
+                                .font(.system(size: 11)).foregroundStyle(md.onSurfaceVariant)
+                        }
+                    }
+                    .padding(.vertical, 5).padding(.horizontal, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(st.done ? "Done" : "Not done"): \(st.title)")
+            }
+        }
     }
 }
 
@@ -255,6 +319,9 @@ struct TaskEditor: View {
     @State var task: StudyTask
     @State private var hasDue = false
     @State private var due = Date()
+    @State private var hasStart = false
+    @State private var start = Date()
+    @State private var newStep = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -293,7 +360,38 @@ struct TaskEditor: View {
                         Toggle("Someday", isOn: $task.isSomeday)
                     }
                 }
+                if hasDue {
+                    GridRow {
+                        Text("Starts").foregroundStyle(md.onSurfaceVariant)
+                        HStack {
+                            Toggle("", isOn: $hasStart).labelsHidden()
+                            if hasStart { DatePicker("", selection: $start, in: ...due, displayedComponents: .date).labelsHidden() }
+                            Text(hasStart ? "Shown as a bar to the due date" : (task.type == .weekStudy ? "Week Study: shown for the 7 days from the due date" : "One day"))
+                                .font(.caption).foregroundStyle(md.onSurfaceVariant)
+                        }
+                    }
+                }
             }
+            Text("Subtasks").foregroundStyle(md.onSurfaceVariant)
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach($task.subtasks) { $st in
+                    HStack(spacing: 8) {
+                        Toggle("", isOn: $st.done).labelsHidden().toggleStyle(.checkbox)
+                        TextField("Step", text: $st.title).textFieldStyle(.plain)
+                        IconButton(icon: "minus.circle", label: "Remove step", size: 22) { task.subtasks.removeAll { $0.id == st.id } }
+                    }
+                }
+                HStack(spacing: 8) {
+                    Image(systemName: "plus").foregroundStyle(md.primary).frame(width: 18)
+                    TextField("Add a step, press Enter", text: $newStep).textFieldStyle(.plain)
+                        .onSubmit {
+                            let t = newStep.trimmingCharacters(in: .whitespaces)
+                            if !t.isEmpty { task.subtasks.append(Subtask(title: t)); newStep = "" }
+                        }
+                }
+            }
+            .padding(8).frame(maxHeight: 180)
+            .background(md.surfaceHighest, in: RoundedRectangle(cornerRadius: 8))
             Text("Notes").foregroundStyle(md.onSurfaceVariant)
             TextEditor(text: $task.notes).font(.system(size: 13)).frame(height: 90).scrollContentBackground(.hidden)
                 .padding(6).background(md.surfaceHighest, in: RoundedRectangle(cornerRadius: 8))
@@ -309,11 +407,14 @@ struct TaskEditor: View {
         .foregroundStyle(md.onSurface)
         .onAppear {
             if let d = task.due { hasDue = true; due = d }
+            if let s = task.startDate.flatMap({ DateUtil.parseDay(String($0.prefix(10))) }) { hasStart = true; start = s }
         }
     }
 
     func save() {
         task.dueDate = hasDue ? DateUtil.dayString(due) : nil
+        task.startDate = hasDue && hasStart && start < due ? DateUtil.dayString(start) : nil
+        task.subtasks.removeAll { $0.title.trimmingCharacters(in: .whitespaces).isEmpty }
         model.save(task)
     }
 }

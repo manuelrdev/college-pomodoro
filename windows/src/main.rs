@@ -113,6 +113,12 @@ struct App {
     cal_filter: i32,
     cal_add_day: String,
     editing: Option<String>,
+    /// Steps being edited in the editor dialog (saved with Save).
+    ed_subs: Vec<Subtask>,
+    /// Task rows showing their subtask checklist.
+    expanded: std::collections::HashSet<String>,
+    /// (kind, key) of each sidebar row, to resolve where a dragged course was dropped.
+    nav_meta: Vec<(i32, String)>,
     timer: TimerState,
     custom: Vec<CustomBg>,
     images: HashMap<String, Image>,
@@ -528,6 +534,9 @@ impl App {
         ui.set_ed_someday(t.is_someday);
         ui.set_ed_notes(ss(&t.notes));
         ui.set_ed_completed(t.is_completed);
+        ui.set_ed_start(ss(t.start_date.clone().unwrap_or_default()));
+        self.ed_subs = t.subtasks.clone();
+        self.refresh_ed_subs();
         ui.set_show_editor(true);
     }
 
@@ -544,9 +553,69 @@ impl App {
         t.due_date = NaiveDate::parse_from_str(&due, "%Y-%m-%d").ok().map(|d| d.to_string());
         t.is_someday = ui.get_ed_someday();
         t.notes = ui.get_ed_notes().to_string();
+        let start = NaiveDate::parse_from_str(ui.get_ed_start().trim(), "%Y-%m-%d").ok();
+        let due_day = t.due_date.as_deref().and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok());
+        t.start_date = match (start, due_day) {
+            (Some(s), Some(d)) if s < d => Some(s.to_string()),
+            _ => None,
+        };
+        t.subtasks = self.ed_subs.iter().filter(|x| !x.title.trim().is_empty()).cloned().collect();
         self.put(TASKS, &id, &t);
         self.after_write();
         Some(id)
+    }
+
+    fn refresh_ed_subs(&self) {
+        let subs: Vec<SubData> = self.ed_subs.iter().map(|x| SubData { id: ss(&x.id), title: ss(&x.title), done: x.done, due: ss("") }).collect();
+        self.ui().set_ed_subs(model(subs));
+    }
+
+    fn move_course(&mut self, course_id: &str, semester_id: &str) {
+        let Some(mut c) = self.data.courses.iter().find(|c| c.id == course_id).cloned() else { return };
+        if c.semester_id == semester_id {
+            return;
+        }
+        c.semester_id = semester_id.to_string();
+        c.sort_order = self.data.courses.iter().filter(|x| x.semester_id == semester_id).map(|x| x.sort_order).max().unwrap_or(0) + 1;
+        self.put(COURSES, course_id, &c);
+        if let Some(mut s) = self.data.semesters.iter().find(|s| s.id == semester_id).cloned() {
+            if !s.is_expanded {
+                s.is_expanded = true;
+                self.put(SEMESTERS, semester_id, &s);
+            }
+        }
+        self.after_write();
+        let name = self.data.semesters.iter().find(|s| s.id == semester_id).map(|s| s.name.clone()).unwrap_or_default();
+        self.banner(&format!("Moved {} to {}.", c.name, name));
+    }
+
+    /// A course row at `index` was dragged `dy` pixels: find the folder under the drop point.
+    fn drop_course(&mut self, index: usize, dy: f32) {
+        let h = |k: i32| if k == 2 { 19.0 } else { 38.0 };
+        let Some((_, key)) = self.nav_meta.get(index).cloned() else { return };
+        let Some(course_id) = key.strip_prefix("course:").map(String::from) else { return };
+        let mut top = 0.0f32;
+        let mut tops = vec![];
+        for (k, _) in &self.nav_meta {
+            tops.push(top);
+            top += h(*k);
+        }
+        let target_y = tops[index] + h(self.nav_meta[index].0) / 2.0 + dy;
+        let Some(j) = tops.iter().enumerate().rev().find(|(_, t)| **t <= target_y).map(|(j, _)| j) else { return };
+        let (kind, tkey) = self.nav_meta[j].clone();
+        let semester = match kind {
+            1 => Some(tkey),
+            3 => tkey.strip_prefix("course:").and_then(|cid| self.data.courses.iter().find(|c| c.id == cid)).map(|c| c.semester_id.clone()),
+            _ => None,
+        };
+        match semester {
+            Some(sid) => self.move_course(&course_id, &sid),
+            None => self.refresh(),
+        }
+    }
+
+    fn day_label(d: NaiveDate) -> String {
+        d.format("%b %-d").to_string()
     }
 
     // ---------------- rendering ----------------
@@ -594,6 +663,27 @@ impl App {
         if t.priority != Priority::None {
             sub.push(format!("{:?} priority", t.priority));
         }
+        if !t.subtasks.is_empty() {
+            sub.push(format!("{}/{} steps", t.subtasks_done(), t.subtasks.len()));
+        }
+        let due_label = match t.span() {
+            Some((a, b)) if a != b => format!("{} – {}", App::day_label(a), App::day_label(b)),
+            _ => due_label,
+        };
+        let expanded = self.expanded.contains(&t.id) && !t.subtasks.is_empty();
+        let subs: Vec<SubData> = if expanded {
+            t.subtasks
+                .iter()
+                .map(|x| SubData {
+                    id: ss(&x.id),
+                    title: ss(&x.title),
+                    done: x.done,
+                    due: ss(x.due.as_deref().and_then(|d| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()).map(|d| d.format("%a, %b %-d").to_string()).unwrap_or_default()),
+                })
+                .collect()
+        } else {
+            t.subtasks.iter().map(|x| SubData { id: ss(&x.id), ..Default::default() }).collect()
+        };
         let active = self.timer.active_task.as_deref() == Some(&t.id);
         TaskRowData {
             id: ss(&t.id),
@@ -608,6 +698,9 @@ impl App {
             overdue: !t.is_completed && due.map(|d| d < today).unwrap_or(false),
             header: false,
             header_name: ss(""),
+            steps: ss(if t.subtasks.is_empty() { String::new() } else { format!("{}/{}", t.subtasks_done(), t.subtasks.len()) }),
+            expanded,
+            subs: model(subs),
         }
     }
 
@@ -661,6 +754,7 @@ impl App {
                 }
             }
         }
+        self.nav_meta = nav.iter().map(|n| (n.kind, n.key.to_string())).collect();
         ui.set_nav(model(nav));
         ui.set_semester_names(strings(d.semesters.iter().map(|s| s.name.clone())));
 
@@ -716,21 +810,73 @@ impl App {
             let start = self.month - chrono::Duration::days(lead);
             let today = Local::now().date_naive();
             let filter = ["all", "test", "week_study", "task"][self.cal_filter.clamp(0, 3) as usize];
+            // Multi-day items (study weeks) become bars across their days, packed into lanes per week.
+            let mut week_bars: Vec<WeekBars> = vec![];
+            let mut lanes_per_row = [0i32; 6];
+            for row in 0..6 {
+                let first = start + chrono::Duration::days(row * 7);
+                let last = first + chrono::Duration::days(6);
+                let mut items: Vec<(&Task, NaiveDate, NaiveDate)> = d
+                    .tasks
+                    .iter()
+                    .filter(|t| filter == "all" || serde_json::to_value(t.kind).unwrap() == filter)
+                    .filter(|t| d.course(&t.course_id).map(|c| c.is_visible).unwrap_or(true))
+                    .filter_map(|t| t.span().filter(|(a, b)| a != b && *a <= last && *b >= first).map(|(a, b)| (t, a, b)))
+                    .collect();
+                items.sort_by_key(|(t, a, _)| (*a, t.sort_order));
+                let mut lane_ends: Vec<i64> = vec![];
+                let mut bars = vec![];
+                for (t, a, b) in items {
+                    let sc = (a - first).num_days().max(0);
+                    let ec = (b - first).num_days().min(6);
+                    let lane = match lane_ends.iter().position(|e| *e < sc) {
+                        Some(l) => {
+                            lane_ends[l] = ec;
+                            l
+                        }
+                        None => {
+                            lane_ends.push(ec);
+                            lane_ends.len() - 1
+                        }
+                    };
+                    if lane >= 3 {
+                        continue;
+                    }
+                    let cname = d.course(&t.course_id).map(|c| format!("{} • ", c.name)).unwrap_or_default();
+                    bars.push(BarData {
+                        id: ss(&t.id),
+                        label: ss(format!("{cname}{}", t.title)),
+                        tint: self.task_color(t),
+                        done: t.is_completed,
+                        col: sc as i32,
+                        span: (ec - sc + 1) as i32,
+                        lane: lane as i32,
+                        cut_left: a < first,
+                        cut_right: b > last,
+                        steps: ss(if t.subtasks.is_empty() { String::new() } else { format!("{}/{}", t.subtasks_done(), t.subtasks.len()) }),
+                    });
+                }
+                lanes_per_row[row as usize] = lane_ends.len().min(3) as i32;
+                week_bars.push(WeekBars { bars: model(bars) });
+            }
+            ui.set_week_bars(model(week_bars));
             let days: Vec<DayData> = (0..42)
                 .map(|i| {
                     let day = start + chrono::Duration::days(i);
+                    let reserved = lanes_per_row[(i / 7) as usize];
+                    let room = (3 - reserved).max(0) as usize;
                     let key = day.to_string();
                     let mut evs: Vec<&Task> = d
                         .tasks
                         .iter()
-                        .filter(|t| t.due_date.as_deref().map(|x| &x[..x.len().min(10)]) == Some(key.as_str()))
+                        .filter(|t| !t.is_multi_day() && t.due_date.as_deref().map(|x| &x[..x.len().min(10)]) == Some(key.as_str()))
                         .filter(|t| filter == "all" || serde_json::to_value(t.kind).unwrap() == filter)
                         .filter(|t| d.course(&t.course_id).map(|c| c.is_visible).unwrap_or(true))
                         .collect();
                     evs.sort_by_key(|t| (t.is_completed, t.sort_order));
                     let events: Vec<EventData> = evs
                         .iter()
-                        .take(3)
+                        .take(room)
                         .map(|t| {
                             let cname = d.course(&t.course_id).map(|c| format!("{} • ", c.name)).unwrap_or_default();
                             let label = if t.kind == StudyType::Task { format!("{cname}{}", t.title) } else { format!("{cname}{}: {}", t.kind.label(), t.title) };
@@ -743,7 +889,8 @@ impl App {
                         in_month: day.month() == self.month.month(),
                         today: day == today,
                         events: model(events),
-                        more: ss(if evs.len() > 3 { format!("+{} more", evs.len() - 3) } else { String::new() }),
+                        more: ss(if evs.len() > room { format!("+{} more", evs.len() - room) } else { String::new() }),
+                        reserved,
                     }
                 })
                 .collect();
@@ -1146,6 +1293,9 @@ fn main() -> Result<(), slint::PlatformError> {
         cal_filter: 0,
         cal_add_day: String::new(),
         editing: None,
+        ed_subs: Vec::new(),
+        expanded: Default::default(),
+        nav_meta: Vec::new(),
         timer: TimerState::default(),
         custom: vec![],
         images: HashMap::new(),
@@ -1489,6 +1639,45 @@ fn main() -> Result<(), slint::PlatformError> {
             a.banner("Profile saved.");
         }
     });
+    on!(on_expand_task, |a, id: SharedString| {
+        let id = id.to_string();
+        if !a.expanded.remove(&id) {
+            a.expanded.insert(id);
+        }
+        a.refresh();
+    });
+    on!(on_toggle_subtask, |a, id: SharedString, sid: SharedString| {
+        if let Some(mut t) = a.data.task(&id).cloned() {
+            if let Some(x) = t.subtasks.iter_mut().find(|x| x.id == sid.as_str()) {
+                x.done = !x.done;
+                if x.done && a.data.settings.play_completion_sound {
+                    a.audio.chime("soft_chime", a.data.settings.alarm_volume as f32 * 0.6);
+                }
+            }
+            a.put(TASKS, &id, &t);
+            a.after_write();
+        }
+    });
+    on!(on_drop_course, |a, index: i32, dy: f32| a.drop_course(index.max(0) as usize, dy));
+    on!(on_editor_sub_toggle, |a, i: i32| {
+        if let Some(x) = a.ed_subs.get_mut(i as usize) {
+            x.done = !x.done;
+        }
+        a.refresh_ed_subs();
+    });
+    on!(on_editor_sub_remove, |a, i: i32| {
+        if (i as usize) < a.ed_subs.len() {
+            a.ed_subs.remove(i as usize);
+        }
+        a.refresh_ed_subs();
+    });
+    on!(on_editor_sub_add, |a, t: SharedString| {
+        let t = t.trim();
+        if !t.is_empty() {
+            a.ed_subs.push(Subtask { id: uuid::Uuid::new_v4().to_string(), title: t.to_string(), done: false, due: None });
+            a.refresh_ed_subs();
+        }
+    });
     on!(on_finish_onboarding, |a| {
         a.onboarding_active = false;
         a.view = "calendar".into();
@@ -1693,7 +1882,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // Developer aid: CPOMO_SNAPSHOT_DIR=<dir> saves PNGs of each main screen, then quits.
     let _snap_timer = std::env::var("CPOMO_SNAPSHOT_DIR").ok().map(|dir| {
         let weak = ui.as_weak();
-        let steps = ["calendar", "today", "focus", "profile", "settings:1", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
+        let steps = ["calendar", "week", "editor", "today", "focus", "profile", "settings:1", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
         let mut i = 0usize;
         let t = slint::Timer::default();
         t.start(slint::TimerMode::Repeated, Duration::from_millis(1500), move || {
@@ -1712,11 +1901,20 @@ fn main() -> Result<(), slint::PlatformError> {
             with_app(|a| {
                 a.ui().set_show_profile(false);
                 a.ui().set_show_import(false);
+                if step != "editor" { a.ui().set_show_editor(false); }
                 if let Some(n) = step.strip_prefix("onboard:") {
                     a.ui().set_show_settings(false);
                     a.onboarding_active = true;
                     a.ui().set_onboarding_step(n.parse().unwrap());
                     a.refresh();
+                } else if step == "week" || step == "editor" {
+                    a.ui().set_show_settings(false);
+                    if let Some(t) = a.data.tasks.iter().find(|t| !t.subtasks.is_empty()).cloned() {
+                        a.view = format!("course:{}", t.course_id.clone().unwrap_or_default());
+                        a.expanded.insert(t.id.clone());
+                        a.refresh();
+                        if step == "editor" { a.open_editor(&t.id); } else { a.ui().set_show_editor(false); }
+                    }
                 } else if step == "import" {
                     a.ui().set_show_settings(false);
                     a.ui().set_show_import(true);

@@ -200,6 +200,19 @@ You are helping a student load a course syllabus into **College Pomodoro**, a st
       "code": "MATH 151",
       "items": [
         {
+          "title": "Week 1: Equations & exponents",
+          "kind": "study",
+          "start": "2026-12-08",
+          "due": "2026-12-14",
+          "pomodoros": 4,
+          "priority": "medium",
+          "subtasks": [
+            { "title": "Factoring & negative/fractional exponent drills", "due": "2026-12-08" },
+            { "title": "Prof. Leonard 11.3 (1st half): Quadratic equations", "due": "2026-12-09" },
+            { "title": "Finish 11.3 + 10 quadratic & rational equations", "due": "2026-12-10" }
+          ]
+        },
+        {
           "title": "Quiz 1: Limits",
           "kind": "quiz",
           "due": "2027-01-28",
@@ -238,11 +251,22 @@ You are helping a student load a course syllabus into **College Pomodoro**, a st
 | --- | --- | --- |
 | `title` | yes | Short and specific: `"Homework 3"`, `"Midterm 1"`, `"Lab 4: Op-amps report"`, `"Final project proposal"`. Start with the kind and number used in the syllabus. |
 | `kind` | yes | One of `"assignment"`, `"homework"`, `"exam"`, `"midterm"`, `"final"`, `"quiz"`, `"lab"`, `"project"`, `"paper"`, `"presentation"`, `"reading"`, `"study"`, `"other"`. |
-| `due` | no | The due or exam date as `"YYYY-MM-DD"`, with a four-digit year. Leave it out (do not guess) if the syllabus gives no date; the app files it under *Someday*. |
+| `due` | no | The due or exam date as `"YYYY-MM-DD"`, with a four-digit year. For a week or other multi-day item, the **last** day. Leave it out (do not guess) if the syllabus gives no date; the app files it under *Someday*. |
+| `start` | no | For a week or other multi-day item only: the **first** day, `"YYYY-MM-DD"`. The app draws one bar across every day from `start` to `due`. |
 | `time` | no | 24-hour time `"HH:MM"` if the syllabus states one. |
 | `pomodoros` | no | Estimated 25-minute focus sessions needed, a whole number from 1 to 5. See the guide below. |
 | `priority` | no | `"high"`, `"medium"`, `"low"` or `"none"`. See the guide below. |
 | `notes` | no | Useful details in one or two sentences: topics or chapters covered, weight in the grade, location, submission method, allowed materials. |
+| `subtasks` | no | The smaller steps inside this item, in order, so the student can tick them off one by one. Each is `{ "title": "...", "due": "YYYY-MM-DD" }`; `due` is optional (the day that step is scheduled, if given). |
+
+## Subtasks and study weeks
+
+**Always check whether the syllabus breaks the work into smaller steps.** Many do not — then leave `subtasks` out. When it does, keep those steps as subtasks instead of separate items:
+
+- A **weekly plan or daily schedule** (e.g. "Week 1 · Tue: factoring drills · Wed: Prof. Leonard 11.3 · Thu: …", a checklist, readings or videos per day, practice problems, weekly goals): create **one item per week per course** with `"kind": "study"`, the week's title (e.g. `"Week 1: Equations & exponents"`), `start` = first day of that week and `due` = last day, and put that course's steps for the week in `subtasks`, each with the day it is scheduled as `due`. Include weekly goals and listed practice/video links as subtasks too (title only, no URL).
+- A **project or paper with milestones** (proposal, outline, draft, final): one item for the deliverable, with the milestones as subtasks.
+- If one schedule mixes two courses (e.g. lines tagged CALC and LOGIC), put each step under the course it belongs to.
+- Graded quizzes, exams and assignments stay their own items even if they also appear in a weekly plan, so they show as deadlines.
 
 ## Rules
 
@@ -258,6 +282,6 @@ You are helping a student load a course syllabus into **College Pomodoro**, a st
 
 ## How the student uses the result
 
-Save the JSON as a file such as `calculus-1.json`, then in College Pomodoro click **Import** at the bottom of the sidebar (or **Import a syllabus** on the start screen) and choose the file. The app creates the semester and course if needed, and puts exams and quizzes on the calendar as **Tests** and everything else as **Tasks**. Importing the same file twice does not create duplicates.
+Save the JSON as a file such as `calculus-1.json`, then in College Pomodoro click **Import** at the bottom of the sidebar (or **Import a syllabus** on the start screen) and choose the file. The app creates the semester and course if needed, and puts exams and quizzes on the calendar as **Tests**, study weeks as **Week Study** bars across the week, and everything else as **Tasks**; subtasks appear as a checklist under their item. Importing the same file twice does not create duplicates, and re-importing an improved file adds the missing subtasks and dates to items that already exist.
 """#
 }

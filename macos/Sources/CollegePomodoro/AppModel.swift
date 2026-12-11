@@ -125,6 +125,26 @@ final class AppModel: ObservableObject {
                        dueDate: due, isSomeday: someday, sortOrder: order))
     }
 
+    /// Task rows showing their subtask checklist.
+    @Published var expandedTasks: Set<String> = []
+
+    func toggleSubtask(_ t: StudyTask, _ subId: String) {
+        var t = t
+        guard let i = t.subtasks.firstIndex(where: { $0.id == subId }) else { return }
+        t.subtasks[i].done.toggle()
+        if t.subtasks[i].done && settings.playCompletionSound { audio.playChime("soft_chime", volume: Float(settings.alarmVolume) * 0.6) }
+        save(t)
+    }
+
+    /// Moves a course into another semester folder (drag and drop in the sidebar).
+    func moveCourse(_ courseId: String, to semesterId: String) {
+        guard var c = lib.courses.first(where: { $0.id == courseId }), c.semesterId != semesterId else { return }
+        c.semesterId = semesterId
+        c.sortOrder = (lib.courses.filter { $0.semesterId == semesterId }.map(\.sortOrder).max() ?? 0) + 1
+        save(c)
+        if var s = lib.semesters.first(where: { $0.id == semesterId }), !s.isExpanded { s.isExpanded = true; save(s) }
+    }
+
     func toggleComplete(_ t: StudyTask) {
         var t = t
         t.isCompleted.toggle()

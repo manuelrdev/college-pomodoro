@@ -82,6 +82,12 @@ fn main() {
             }
             std::thread::sleep(std::time::Duration::from_secs(2));
         }
+        "import" => {
+            let text = std::fs::read_to_string(&args[2]).expect("read file");
+            let v = pomodoro_core::syllabus::parse(&text).expect("parse");
+            let st = store.lock().unwrap();
+            println!("{}", pomodoro_core::syllabus::import(&st, &v).expect("import").message());
+        }
         "add" => {
             let id = uuid::Uuid::new_v4().to_string();
             let today = chrono::Local::now().date_naive().to_string();

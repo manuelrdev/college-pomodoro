@@ -5,9 +5,13 @@ import { Icon, PillButton, IconButton, Card, Chip, Segmented, CircleCheck, Toggl
 export { Theme, Palette }
 
 export struct NavItem { key: string, title: string, icon: string, trailing: string, count: string, dot: color, has-dot: bool, kind: int, expanded: bool }
-export struct TaskRowData { id: string, title: string, sub: string, tint: color, done: bool, active: bool, running: bool, pomos: string, due: string, overdue: bool, header: bool, header-name: string }
+export struct SubData { id: string, title: string, done: bool, due: string }
+export struct TaskRowData { id: string, title: string, sub: string, tint: color, done: bool, active: bool, running: bool, pomos: string, due: string, overdue: bool, header: bool, header-name: string,
+    steps: string, expanded: bool, subs: [SubData] }
+export struct BarData { id: string, label: string, tint: color, done: bool, col: int, span: int, lane: int, cut-left: bool, cut-right: bool, steps: string }
+export struct WeekBars { bars: [BarData] }
 export struct EventData { id: string, label: string, tint: color, done: bool }
-export struct DayData { day: string, key: string, in-month: bool, today: bool, events: [EventData], more: string }
+export struct DayData { day: string, key: string, in-month: bool, today: bool, events: [EventData], more: string, reserved: int }
 export struct Block { x: float, w: float, tip: string }
 export struct RankData { name: string, value: string, frac: float, tint: color }
 export struct PeerData { id: string, name: string, detail: string }
@@ -29,6 +33,10 @@ component NavRow inherits Rectangle {
     in property <NavItem> item;
     in property <bool> selected;
     callback clicked();
+    callback dropped(length);
+    out property <bool> dragging;
+    out property <length> drag-dy;
+    property <bool> was-dragged;
     height: item.kind == 2 ? 17px : 36px;
     border-radius: 18px;
     background: item.kind == 2 ? transparent : selected ? Theme.md.secondary-container : (ta.has-hover ? Theme.md.on-surface.with-alpha(0.06) : transparent);
@@ -48,7 +56,20 @@ component NavRow inherits Rectangle {
         Text { text: item.count; font-size: 11px; font-weight: 600; vertical-alignment: center; min-width: 16px; horizontal-alignment: right;
             color: selected ? Theme.md.on-secondary-container : Theme.md.on-surface; }
     }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    ta := TouchArea {
+        mouse-cursor: root.dragging ? MouseCursor.grabbing : MouseCursor.pointer;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { root.was-dragged = false; }
+            if (e.kind == PointerEventKind.up && root.dragging) { root.dropped(root.drag-dy); root.dragging = false; root.drag-dy = 0; }
+        }
+        moved => {
+            // Courses can be dragged onto another semester folder.
+            if (root.item.kind == 3 && self.pressed && abs(self.mouse-y - self.pressed-y) > 6px) {
+                root.dragging = true; root.was-dragged = true; root.drag-dy = self.mouse-y - self.pressed-y;
+            }
+        }
+        clicked => { if (!root.was-dragged) { root.clicked(); } }
+    }
 }
 
 component TaskRow inherits Rectangle {
@@ -56,7 +77,11 @@ component TaskRow inherits Rectangle {
     callback toggle(string);
     callback play(string);
     callback open(string);
-    height: t.header ? 30px : (t.sub != "" ? 56px : 48px);
+    callback expand(string);
+    callback toggle-sub(string, string);
+    property <length> base: t.sub != "" ? 56px : 48px;
+    height: t.header ? 30px : base + (t.expanded ? t.subs.length * 28px + 10px : 0px);
+    animate height { duration: 220ms; easing: ease-in-out; }
     if t.header: HorizontalLayout {
         padding-left: 6px; padding-top: 10px; spacing: 8px;
         Rectangle { width: 8px; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: t.tint; } }
@@ -66,9 +91,11 @@ component TaskRow inherits Rectangle {
         y: 2px;
         height: parent.height - 4px;
         border-radius: Theme.r-row;
-        background: t.active ? Theme.md.secondary-container.with-alpha(0.6) : (ta.has-hover ? Theme.md.surface-high : Theme.md.surface);
-        ta := TouchArea { mouse-cursor: pointer; clicked => { root.open(t.id); } }
+        clip: true;
+        background: t.active ? Theme.md.secondary-container.with-alpha(0.6) : (ta.has-hover ? Theme.md.surface-high.with-alpha(0.8) : Theme.md.surface.with-alpha(0.65));
+        ta := TouchArea { mouse-cursor: pointer; clicked => { if (t.subs.length > 0) { root.expand(t.id); } else { root.open(t.id); } } }
         HorizontalLayout {
+            y: 0; height: root.base - 4px;
             padding-left: 14px; padding-right: 14px; spacing: 12px;
             CircleCheck { done: t.done; tint: t.tint; y: (parent.height - self.height) / 2; toggled => { root.toggle(t.id); } }
             IconButton { icon: t.running ? Icons.pause : Icons.play; size: 28px; tint: Theme.md.primary; tooltip: "Start a Pomodoro for this task";
@@ -78,9 +105,27 @@ component TaskRow inherits Rectangle {
                 Text { text: t.title; overflow: elide; font-size: 13px; color: t.done ? Theme.md.on-surface-variant : Theme.md.on-surface; }
                 if t.sub != "": Text { text: t.sub; font-size: 11px; color: Theme.md.on-surface-variant; }
             }
+            if t.subs.length > 0: Icon { source: t.expanded ? Icons.chevron-down : Icons.chevron-right; width: 12px; height: 12px; y: (parent.height - self.height) / 2;
+                tint: Theme.md.on-surface-variant; }
+            if ta.has-hover || t.expanded: IconButton { icon: Icons.edit; size: 26px; tooltip: "Edit study item"; y: (parent.height - self.height) / 2; clicked => { root.open(t.id); } }
             Text { text: t.pomos; font-size: 11px; color: Theme.md.on-surface-variant; vertical-alignment: center; }
             Text { text: t.due; font-size: 11px; font-weight: 500; min-width: 64px; horizontal-alignment: right; vertical-alignment: center;
                 color: t.overdue ? Theme.md.error : Theme.md.on-surface-variant; }
+        }
+        if t.expanded: VerticalLayout {
+            y: root.base - 4px; height: t.subs.length * 28px;
+            padding-left: 66px; padding-right: 16px;
+            for st in t.subs: Rectangle {
+                height: 28px; border-radius: 6px;
+                background: sta.has-hover ? Theme.md.on-surface.with-alpha(0.05) : transparent;
+                sta := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-sub(t.id, st.id); } }
+                HorizontalLayout { padding-left: 6px; padding-right: 6px; spacing: 10px;
+                    Icon { source: st.done ? Icons.square-check : Icons.square; width: 16px; height: 16px; y: (parent.height - self.height) / 2;
+                        tint: st.done ? t.tint : Theme.md.on-surface-variant; }
+                    Text { text: st.title; font-size: 12.5px; overflow: elide; vertical-alignment: center; horizontal-stretch: 1;
+                        color: st.done ? Theme.md.on-surface-variant : Theme.md.on-surface; }
+                    Text { text: st.due; font-size: 11px; color: Theme.md.on-surface-variant; vertical-alignment: center; } }
+            }
         }
     }
 }
@@ -112,6 +157,7 @@ component DayCell inherits Rectangle {
             Rectangle { horizontal-stretch: 1; }
             if ta.has-hover: IconButton { icon: Icons.plus; size: 22px; tint: Theme.md.primary; tooltip: "Add on this day"; clicked => { root.add(d.key); } }
         }
+        if d.reserved > 0: Rectangle { height: d.reserved * 21px - 3px; }
         for e in d.events: Rectangle {
             height: 18px;
             border-radius: 5px;
@@ -208,6 +254,15 @@ export component AppWindow inherits Window {
     callback save-profile(string, string, string);
     in-out property <int> onboarding-step;
     callback finish-onboarding();
+    callback expand-task(string);
+    callback toggle-subtask(string, string);
+    callback drop-course(int, float);
+    in property <[WeekBars]> week-bars;
+    in-out property <[SubData]> ed-subs;
+    in-out property <string> ed-start;
+    callback editor-sub-toggle(int);
+    callback editor-sub-remove(int);
+    callback editor-sub-add(string);
     callback show-calendar();
     in-out property <bool> show-import;
     in property <string> import-result;
@@ -464,10 +519,15 @@ export component AppWindow inherits Window {
                     }
                     ListView {
                         vertical-stretch: 1;
-                        for item in nav: Rectangle {
+                        for item[i] in nav: Rectangle {
                             height: nr.height + 2px;
+                            z: nr.dragging ? 10 : 0;
                             nr := NavRow {
                                 x: 8px; width: parent.width - 16px;
+                                y: self.drag-dy;
+                                drop-shadow-blur: self.dragging ? 12px : 0;
+                                drop-shadow-color: #00000066;
+                                dropped(dy) => { root.drop-course(i, dy / 1px); }
                                 item: item;
                                 selected: item.key == root.view;
                                 clicked => {
@@ -562,6 +622,8 @@ export component AppWindow inherits Window {
                             toggle(id) => { root.toggle-task(id); }
                             play(id) => { root.play-task(id); }
                             open(id) => { root.open-task(id); }
+                            expand(id) => { root.expand-task(id); }
+                            toggle-sub(id, sid) => { root.toggle-subtask(id, sid); }
                         }
                     }
                 }
@@ -605,8 +667,9 @@ export component AppWindow inherits Window {
                                 }
                             }
                             Divider { }
-                            for row in 6: VerticalLayout {
+                            for row in 6: Rectangle {
                                 vertical-stretch: 1;
+                                VerticalLayout {
                                 HorizontalLayout {
                                     vertical-stretch: 1;
                                     for col in 7: HorizontalLayout {
@@ -621,6 +684,25 @@ export component AppWindow inherits Window {
                                     }
                                 }
                                 if row < 5: Divider { }
+                                }
+                                // Multi-day items (study weeks): one bar across every day they cover.
+                                for b in root.week-bars[row].bars: Rectangle {
+                                    x: b.col * (parent.width / 7) + 4px;
+                                    y: 33px + b.lane * 21px;
+                                    width: b.span * (parent.width / 7) - 8px;
+                                    height: 18px;
+                                    border-radius: 5px;
+                                    clip: true;
+                                    background: b.tint.with-alpha(Theme.md.dark ? 0.28 : 0.35);
+                                    if !b.cut-left: Rectangle { x: 0; width: 3px; background: b.tint; }
+                                    HorizontalLayout { padding-left: 7px; padding-right: 6px; spacing: 6px;
+                                        if b.cut-left: Icon { source: Icons.chevron-left; width: 9px; height: 9px; y: (parent.height - self.height) / 2; }
+                                        Text { text: b.label; font-size: 10.5px; font-weight: 500; overflow: elide; horizontal-stretch: 1; vertical-alignment: center;
+                                            color: Theme.md.on-surface.with-alpha(b.done ? 0.5 : 1); }
+                                        Text { text: b.steps; font-size: 10.5px; vertical-alignment: center; color: Theme.md.on-surface.with-alpha(0.8); }
+                                        if b.cut-right: Icon { source: Icons.chevron-right; width: 9px; height: 9px; y: (parent.height - self.height) / 2; } }
+                                    TouchArea { mouse-cursor: pointer; clicked => { root.open-task(b.id); } }
+                                }
                             }
                         }
                     }
@@ -898,11 +980,31 @@ export component AppWindow inherits Window {
                     Chip { text: "Today"; selected: false; y: (parent.height - self.height) / 2; clicked => { root.editor-due-shortcut(0); } }
                     Chip { text: "Tomorrow"; selected: false; y: (parent.height - self.height) / 2; clicked => { root.editor-due-shortcut(1); } }
                     Chip { text: "None"; selected: false; y: (parent.height - self.height) / 2; clicked => { root.editor-due-shortcut(-1); } } } }
+            Row { Text { text: "Starts"; color: Theme.md.on-surface-variant; vertical-alignment: center; }
+                HorizontalLayout { spacing: 8px;
+                    LineEdit { text <=> root.ed-start; placeholder-text: "YYYY-MM-DD"; width: 130px; }
+                    Text { text: "Optional: shows the item as a bar up to the due date"; font-size: 11px; color: Theme.md.on-surface-variant; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; } } }
             Row { Text { text: "Someday"; color: Theme.md.on-surface-variant; vertical-alignment: center; }
                 Switch { checked <=> root.ed-someday; } }
         }
+        Text { text: "Subtasks"; color: Theme.md.on-surface-variant; }
+        Rectangle {
+            background: Theme.md.surface-highest; border-radius: 8px;
+            height: min(180px, sl.preferred-height);
+            ScrollView {
+                sl := VerticalLayout { padding: 6px; spacing: 2px;
+                    for st[i] in root.ed-subs: HorizontalLayout { height: 26px; spacing: 8px;
+                        Rectangle { width: 20px;
+                            Icon { source: st.done ? Icons.square-check : Icons.square; width: 16px; height: 16px; tint: st.done ? Theme.md.primary : Theme.md.on-surface-variant; }
+                            TouchArea { mouse-cursor: pointer; clicked => { root.editor-sub-toggle(i); } } }
+                        Text { text: st.title; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; color: Theme.md.on-surface; }
+                        IconButton { icon: Icons.minus; size: 22px; tooltip: "Remove step"; clicked => { root.editor-sub-remove(i); } } }
+                    newstep := LineEdit { placeholder-text: "Add a step, press Enter"; accepted(t) => { root.editor-sub-add(t); self.text = ""; } }
+                }
+            }
+        }
         Text { text: "Notes"; color: Theme.md.on-surface-variant; }
-        TextEdit { text <=> root.ed-notes; height: 90px; }
+        TextEdit { text <=> root.ed-notes; height: 70px; }
         HorizontalLayout { spacing: 8px;
             PillButton { text: "Delete"; kind: 2; has-icon: true; icon: Icons.trash; clicked => { root.editor-delete(); } }
             PillButton { text: root.ed-completed ? "Mark not done" : "Mark done"; kind: 2; clicked => { root.editor-toggle-done(); } }

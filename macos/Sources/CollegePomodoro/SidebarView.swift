@@ -88,6 +88,7 @@ struct SemesterSection: View {
     let semester: Semester
     @State private var renaming = false
     @State private var name = ""
+    @State private var dropTarget = false
 
     var body: some View {
         let courses = model.lib.courses.filter { $0.semesterId == semester.id && $0.isVisible }
@@ -119,6 +120,15 @@ struct SemesterSection: View {
                 ForEach(courses) { c in CourseRow(course: c) }
             }
         }
+        // Drop a course anywhere on a folder (header or its courses) to move it there.
+        .background(dropTarget ? md.primary.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 14))
+        .overlay { if dropTarget { RoundedRectangle(cornerRadius: 14).strokeBorder(md.primary.opacity(0.6), lineWidth: 1.5) } }
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = items.first(where: { $0.hasPrefix("cpomo-course:") })?.dropFirst("cpomo-course:".count) else { return false }
+            withAnimation(.smooth) { model.moveCourse(String(id), to: semester.id) }
+            return true
+        } isTargeted: { dropTarget = $0 }
+        .animation(.smooth(duration: 0.2), value: dropTarget)
     }
 }
 
@@ -132,7 +142,21 @@ struct CourseRow: View {
         let tasks = model.lib.list("course:\(course.id)")
         NavRow(key: "course:\(course.id)", title: course.name, icon: "", dot: Color(hex: course.colorHex),
                trailing: Fmt.minutes(model.lib.remainingMinutes(tasks)), count: tasks.count, indent: 18)
+            .draggable("cpomo-course:\(course.id)") {
+                HStack(spacing: 8) {
+                    Circle().fill(Color(hex: course.colorHex)).frame(width: 10, height: 10)
+                    Text(course.name).font(.system(size: 13, weight: .medium))
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(md.secondaryContainer, in: Capsule())
+                .foregroundStyle(md.onSecondaryContainer)
+            }
             .contextMenu {
+                Menu("Move to Folder") {
+                    ForEach(model.lib.semesters.filter { $0.id != course.semesterId }) { s in
+                        Button(s.name) { model.moveCourse(course.id, to: s.id) }
+                    }
+                }
                 Button("Rename…") { name = course.name; renaming = true }
                 Menu("Color") {
                     ForEach(courseColors, id: \.self) { hex in

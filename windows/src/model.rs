@@ -120,6 +120,43 @@ pub struct Task {
     pub is_someday: bool,
     pub notes: String,
     pub sort_order: i64,
+    /// First day of a multi-day item (YYYY-MM-DD); the item spans start…due on the calendar.
+    pub start_date: Option<String>,
+    /// Step-by-step checklist under the item (e.g. the days of a study week).
+    pub subtasks: Vec<Subtask>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct Subtask {
+    pub id: String,
+    pub title: String,
+    pub done: bool,
+    pub due: Option<String>,
+}
+
+impl Task {
+    /// Days the item covers on the calendar: start…due when a start is set, a whole
+    /// week (due…due+6) for Week Study items without one, otherwise just the due day.
+    pub fn span(&self) -> Option<(chrono::NaiveDate, chrono::NaiveDate)> {
+        let day = |s: &str| chrono::NaiveDate::parse_from_str(s.get(..10).unwrap_or(s), "%Y-%m-%d").ok();
+        let end = day(self.due_date.as_deref()?)?;
+        if let Some(s) = self.start_date.as_deref().and_then(day) {
+            if s < end {
+                return Some((s, end));
+            }
+        }
+        if self.kind == StudyType::WeekStudy {
+            return Some((end, end + chrono::Duration::days(6)));
+        }
+        Some((end, end))
+    }
+    pub fn is_multi_day(&self) -> bool {
+        self.span().map(|(a, b)| a != b).unwrap_or(false)
+    }
+    pub fn subtasks_done(&self) -> usize {
+        self.subtasks.iter().filter(|s| s.done).count()
+    }
 }
 impl Default for Task {
     fn default() -> Self {
@@ -137,6 +174,8 @@ impl Default for Task {
             is_someday: false,
             notes: String::new(),
             sort_order: 0,
+            start_date: None,
+            subtasks: Vec::new(),
         }
     }
 }

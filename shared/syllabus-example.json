@@ -7,10 +7,64 @@
       "name": "Calculus 1",
       "code": "MATH 151",
       "items": [
-        { "title": "Homework 1: Functions", "kind": "homework", "due": "2027-01-21", "pomodoros": 2, "priority": "medium", "notes": "Sections 1.1–1.4." },
-        { "title": "Quiz 1: Limits", "kind": "quiz", "due": "2027-01-28", "time": "10:00", "pomodoros": 2, "priority": "medium", "notes": "In class. 2% of the grade." },
-        { "title": "Midterm 1", "kind": "midterm", "due": "2027-02-25", "time": "18:30", "pomodoros": 4, "priority": "high", "notes": "Chapters 1–3. One page of notes allowed." },
-        { "title": "Group project", "kind": "project", "pomodoros": 4, "priority": "medium", "notes": "Date TBA." }
+        {
+          "title": "Week 1: Equations & exponents",
+          "kind": "study",
+          "start": "2026-12-08",
+          "due": "2026-12-14",
+          "pomodoros": 4,
+          "priority": "medium",
+          "subtasks": [
+            {
+              "title": "Factoring & negative/fractional exponent drills",
+              "due": "2026-12-08"
+            },
+            {
+              "title": "Prof. Leonard 11.3 (1st half): Quadratic equations",
+              "due": "2026-12-09"
+            },
+            {
+              "title": "Finish 11.3 + 10 quadratic & rational equations",
+              "due": "2026-12-10"
+            },
+            {
+              "title": "Goal: solve quadratics by factoring without hesitating"
+            }
+          ]
+        },
+        {
+          "title": "Homework 1: Functions",
+          "kind": "homework",
+          "due": "2027-01-21",
+          "pomodoros": 2,
+          "priority": "medium",
+          "notes": "Sections 1.1–1.4."
+        },
+        {
+          "title": "Quiz 1: Limits",
+          "kind": "quiz",
+          "due": "2027-01-28",
+          "time": "10:00",
+          "pomodoros": 2,
+          "priority": "medium",
+          "notes": "In class. 2% of the grade."
+        },
+        {
+          "title": "Midterm 1",
+          "kind": "midterm",
+          "due": "2027-02-25",
+          "time": "18:30",
+          "pomodoros": 4,
+          "priority": "high",
+          "notes": "Chapters 1–3. One page of notes allowed."
+        },
+        {
+          "title": "Group project",
+          "kind": "project",
+          "pomodoros": 4,
+          "priority": "medium",
+          "notes": "Date TBA."
+        }
       ]
     },
     {
@@ -18,8 +72,22 @@
       "code": "EET 210",
       "color": "#F48FB1",
       "items": [
-        { "title": "Lab 1 report: Phasors", "kind": "lab", "due": "2027-01-30", "pomodoros": 3, "priority": "medium" },
-        { "title": "Final exam", "kind": "final", "due": "2027-05-10", "time": "08:00", "pomodoros": 5, "priority": "high", "notes": "Cumulative. 30% of the grade." }
+        {
+          "title": "Lab 1 report: Phasors",
+          "kind": "lab",
+          "due": "2027-01-30",
+          "pomodoros": 3,
+          "priority": "medium"
+        },
+        {
+          "title": "Final exam",
+          "kind": "final",
+          "due": "2027-05-10",
+          "time": "08:00",
+          "pomodoros": 5,
+          "priority": "high",
+          "notes": "Cumulative. 30% of the grade."
+        }
       ]
     }
   ]

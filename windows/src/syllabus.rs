@@ -17,6 +17,8 @@ pub struct Summary {
     pub tasks_added: usize,
     pub duplicates: usize,
     pub undated: usize,
+    /// Existing items that gained subtasks or a start date from this file.
+    pub updated: usize,
 }
 
 impl Summary {
@@ -28,6 +30,9 @@ impl Summary {
             s += &format!(", {} new", self.courses_created);
         }
         s += ").";
+        if self.updated > 0 {
+            s += &format!(" {} existing item{} got new subtasks or dates.", self.updated, if self.updated == 1 { "" } else { "s" });
+        }
         if self.duplicates > 0 {
             s += &format!(" {} already there, skipped.", self.duplicates);
         }
@@ -112,6 +117,23 @@ fn s(v: &Value, k: &str) -> String {
     v.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string()
 }
 
+fn subtasks_of(it: &Value) -> Vec<Subtask> {
+    it["subtasks"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|x| {
+                    let (title, due) = match x {
+                        Value::String(t) => (t.trim().to_string(), None),
+                        _ => (s(x, "title"), valid_day(&s(x, "due"))),
+                    };
+                    (!title.is_empty()).then(|| Subtask { id: uuid::Uuid::new_v4().to_string(), title: title.chars().take(160).collect(), done: false, due })
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn import(store: &Store, v: &Value) -> Result<Summary, String> {
     let err = |e: rusqlite::Error| e.to_string();
     let load = |table: &str| -> Vec<(String, Value)> { store.all(table).into_iter().map(|r| (r.id, r.data)).collect() };
@@ -159,10 +181,11 @@ pub fn import(store: &Store, v: &Value) -> Result<Summary, String> {
                 id
             }
         };
-        let mut seen: HashSet<(String, String)> = tasks
+        let mut seen: HashSet<(String, String)> = HashSet::new();
+        let existing: Vec<(String, Task)> = tasks
             .iter()
             .filter(|(_, d)| d["course_id"].as_str() == Some(course_id.as_str()))
-            .map(|(_, d)| (s(d, "title").to_lowercase(), s(d, "due_date")))
+            .filter_map(|(id, d)| serde_json::from_value::<Task>(d.clone()).ok().map(|t| (id.clone(), t)))
             .collect();
         let code = s(c, "code");
         for it in c["items"].as_array().cloned().unwrap_or_default() {
@@ -172,8 +195,33 @@ pub fn import(store: &Store, v: &Value) -> Result<Summary, String> {
             }
             let kind = s(&it, "kind");
             let due = valid_day(&s(&it, "due"));
-            if !seen.insert((title.to_lowercase(), due.clone().unwrap_or_default())) {
+            let start = valid_day(&s(&it, "start")).filter(|st| due.as_ref().is_some_and(|d| st < d));
+            let subtasks = subtasks_of(&it);
+            let key = (title.to_lowercase(), due.clone().unwrap_or_default());
+            if !seen.insert(key.clone()) {
                 sum.duplicates += 1;
+                continue;
+            }
+            if let Some((id, old)) = existing.iter().find(|(_, t)| (t.title.to_lowercase(), t.due_date.clone().unwrap_or_default()) == key) {
+                // Already imported: add what the new file knows that the item doesn't.
+                let mut t = old.clone();
+                let mut changed = false;
+                if t.start_date.is_none() && start.is_some() {
+                    t.start_date = start.clone();
+                    changed = true;
+                }
+                for st in &subtasks {
+                    if !t.subtasks.iter().any(|x| x.title.eq_ignore_ascii_case(&st.title)) {
+                        t.subtasks.push(st.clone());
+                        changed = true;
+                    }
+                }
+                if changed {
+                    store.put(TASKS, id, serde_json::to_value(&t).unwrap()).map_err(err)?;
+                    sum.updated += 1;
+                } else {
+                    sum.duplicates += 1;
+                }
                 continue;
             }
             let mut notes = Vec::new();
@@ -200,6 +248,8 @@ pub fn import(store: &Store, v: &Value) -> Result<Summary, String> {
                 estimated_pomodoros: it["pomodoros"].as_i64().unwrap_or_else(|| default_pomodoros(&kind)).clamp(1, 5),
                 is_someday: due.is_none(),
                 due_date: due,
+                start_date: start,
+                subtasks,
                 notes: notes.join(" "),
                 sort_order: task_order,
                 ..Default::default()
@@ -223,14 +273,23 @@ mod tests {
         let text = format!("Here you go:\n```json\n{}\n```", include_str!("../../shared/syllabus-example.json"));
         let v = parse(&text).unwrap();
         let a = import(&store, &v).unwrap();
-        assert_eq!(a, Summary { semester: "Spring 2027".into(), courses_created: 2, courses_matched: 0, tasks_added: 6, duplicates: 0, undated: 1 });
+        assert_eq!(a, Summary { semester: "Spring 2027".into(), courses_created: 2, courses_matched: 0, tasks_added: 7, duplicates: 0, undated: 1, updated: 0 });
         let b = import(&store, &v).unwrap();
-        assert_eq!((b.tasks_added, b.duplicates, b.courses_matched), (0, 6, 2));
+        assert_eq!((b.tasks_added, b.duplicates, b.courses_matched, b.updated), (0, 7, 2, 0));
+        // An improved file adds the new subtask to the existing week instead of duplicating it.
+        let mut v2 = v.clone();
+        v2["courses"][0]["items"][0]["subtasks"].as_array_mut().unwrap().push(serde_json::json!({"title": "Linear & quadratic inequalities", "due": "2026-12-11"}));
+        let c = import(&store, &v2).unwrap();
+        assert_eq!((c.tasks_added, c.updated, c.duplicates), (0, 1, 6));
         let tasks: Vec<Task> = store.all(TASKS).into_iter().map(|r| serde_json::from_value(r.data).unwrap()).collect();
         let mid = tasks.iter().find(|t| t.title == "Midterm 1").unwrap();
         assert_eq!((mid.kind, mid.priority, mid.due_date.as_deref()), (StudyType::Test, Priority::High, Some("2027-02-25")));
         assert!(mid.notes.starts_with("At 18:30."));
         assert!(tasks.iter().any(|t| t.title == "Group project" && t.is_someday));
+        let week = tasks.iter().find(|t| t.title.starts_with("Week 1")).unwrap();
+        assert_eq!((week.kind, week.start_date.as_deref(), week.subtasks.len()), (StudyType::WeekStudy, Some("2026-12-08"), 5));
+        assert_eq!(week.subtasks[0].due.as_deref(), Some("2026-12-08"));
+        assert_eq!(week.span().map(|(a, b)| (b - a).num_days()), Some(6));
         assert!(parse("{\"hello\": 1}").is_err());
         let _ = std::fs::remove_dir_all(dir);
     }

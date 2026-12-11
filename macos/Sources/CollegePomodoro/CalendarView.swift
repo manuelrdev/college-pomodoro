@@ -41,15 +41,27 @@ struct CalendarView: View {
                 Rectangle().fill(md.outlineVariant).frame(height: 1)
                 GeometryReader { geo in
                     let h = geo.size.height / 6
+                    let w = geo.size.width / 7
                     VStack(spacing: 0) {
                         ForEach(0..<6, id: \.self) { row in
-                            HStack(spacing: 0) {
-                                ForEach(0..<7, id: \.self) { col in
-                                    DayCell(day: days[row * 7 + col], month: month, filter: filter)
-                                        .frame(maxWidth: .infinity).frame(height: h)
-                                    if col < 6 { Rectangle().fill(md.outlineVariant).frame(width: 1) }
+                            let bars = weekBars(row)
+                            let lanes = min(3, (bars.map(\.lane).max() ?? -1) + 1)
+                            ZStack(alignment: .topLeading) {
+                                HStack(spacing: 0) {
+                                    ForEach(0..<7, id: \.self) { col in
+                                        DayCell(day: days[row * 7 + col], month: month, filter: filter, reserved: lanes)
+                                            .frame(maxWidth: .infinity).frame(height: h)
+                                        if col < 6 { Rectangle().fill(md.outlineVariant).frame(width: 1) }
+                                    }
+                                }
+                                // Multi-day items (study weeks): one bar across every day they cover.
+                                ForEach(bars.filter { $0.lane < 3 }) { b in
+                                    EventChip(task: b.task, continuesLeft: b.cutLeft, continuesRight: b.cutRight)
+                                        .frame(width: CGFloat(b.endCol - b.startCol + 1) * w - 8, alignment: .leading)
+                                        .offset(x: CGFloat(b.startCol) * w + 4, y: 30 + CGFloat(b.lane) * 21)
                                 }
                             }
+                            .frame(height: h)
                             if row < 5 { Rectangle().fill(md.outlineVariant).frame(height: 1) }
                         }
                     }
@@ -62,6 +74,37 @@ struct CalendarView: View {
     }
 
     func shift(_ n: Int) { month = DateUtil.cal.date(byAdding: .month, value: n, to: month)! }
+
+    struct Bar: Identifiable {
+        let task: StudyTask
+        let startCol: Int, endCol: Int, lane: Int
+        let cutLeft: Bool, cutRight: Bool
+        var id: String { task.id }
+    }
+
+    /// Multi-day items overlapping week `row`, packed into lanes so bars never overlap.
+    func weekBars(_ row: Int) -> [Bar] {
+        let cal = DateUtil.cal
+        let first = days[row * 7], last = days[row * 7 + 6]
+        let items = model.lib.tasks.filter { t in
+            t.isMultiDay && (filter == "all" || t.type.rawValue == filter)
+                && (t.courseId.map { model.lib.course($0)?.isVisible ?? true } ?? true)
+                && t.span.map { $0.start <= last && $0.end >= first } == true
+        }
+        .sorted { ($0.span!.start, $0.sortOrder) < ($1.span!.start, $1.sortOrder) }
+        var laneEnds: [Int] = []
+        var out: [Bar] = []
+        for t in items {
+            let sp = t.span!
+            let sc = max(0, cal.dateComponents([.day], from: first, to: sp.start).day ?? 0)
+            let ec = min(6, cal.dateComponents([.day], from: first, to: sp.end).day ?? 6)
+            var lane = laneEnds.firstIndex { $0 < sc } ?? laneEnds.count
+            if lane == laneEnds.count { laneEnds.append(ec) } else { laneEnds[lane] = ec }
+            lane = min(lane, laneEnds.count - 1)
+            out.append(Bar(task: t, startCol: sc, endCol: ec, lane: lane, cutLeft: sp.start < first, cutRight: sp.end > last))
+        }
+        return out
+    }
 }
 
 struct DayCell: View {
@@ -70,6 +113,7 @@ struct DayCell: View {
     let day: Date
     let month: Date
     let filter: String
+    var reserved: Int = 0
     @State private var hover = false
     @State private var adding = false
 
@@ -78,7 +122,7 @@ struct DayCell: View {
         let inMonth = cal.isDate(day, equalTo: month, toGranularity: .month)
         let today = cal.isDateInToday(day)
         let key = DateUtil.dayString(day)
-        let events = model.lib.tasks.filter { ($0.dueDate?.prefix(10)).map(String.init) == key && (filter == "all" || $0.type.rawValue == filter) && $0.courseId.map { id in model.lib.course(id)?.isVisible ?? true } ?? true }
+        let events = model.lib.tasks.filter { !$0.isMultiDay && ($0.dueDate?.prefix(10)).map(String.init) == key && (filter == "all" || $0.type.rawValue == filter) && $0.courseId.map { id in model.lib.course(id)?.isVisible ?? true } ?? true }
             .sorted { ($0.isCompleted ? 1 : 0, $0.sortOrder) < ($1.isCompleted ? 1 : 0, $1.sortOrder) }
         VStack(alignment: .leading, spacing: 3) {
             HStack {
@@ -93,8 +137,10 @@ struct DayCell: View {
                         .popover(isPresented: $adding) { CalendarQuickAdd(day: key) { adding = false }.environment(\.md, md) }
                 }
             }
-            ForEach(events.prefix(3)) { t in EventChip(task: t) }
-            if events.count > 3 { Text("+\(events.count - 3) more").font(.system(size: 10)).foregroundStyle(md.onSurfaceVariant).padding(.leading, 4) }
+            if reserved > 0 { Color.clear.frame(height: CGFloat(reserved) * 21 - 3) }
+            let room = max(0, 3 - reserved)
+            ForEach(events.prefix(room)) { t in EventChip(task: t) }
+            if events.count > room { Text("+\(events.count - room) more").font(.system(size: 10)).foregroundStyle(md.onSurfaceVariant).padding(.leading, 4) }
             Spacer(minLength: 0)
         }
         .padding(4)
@@ -108,23 +154,34 @@ struct EventChip: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.md) var md
     let task: StudyTask
+    var continuesLeft = false
+    var continuesRight = false
     @State private var open = false
     var body: some View {
         let course = model.lib.course(task.courseId)
         let color = course.map { Color(hex: $0.colorHex) } ?? md.primary
         Button { open = true } label: {
-            Text(label(course)).font(.system(size: 10.5, weight: .medium)).lineLimit(1).strikethrough(task.isCompleted)
-                .foregroundStyle(md.onSurface.opacity(task.isCompleted ? 0.5 : 1))
-                .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
-                .background(color.opacity(md.dark ? 0.28 : 0.35), in: RoundedRectangle(cornerRadius: 5))
-                .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 3) }
+            HStack(spacing: 6) {
+                if continuesLeft { Image(systemName: "chevron.left").font(.system(size: 8, weight: .bold)) }
+                Text(label(course)).lineLimit(1).strikethrough(task.isCompleted)
+                Spacer(minLength: 0)
+                if !task.subtasks.isEmpty {
+                    Text("\(task.subtasksDone)/\(task.subtasks.count)").monospacedDigit().opacity(0.8)
+                }
+                if continuesRight { Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)) }
+            }
+            .font(.system(size: 10.5, weight: .medium))
+            .foregroundStyle(md.onSurface.opacity(task.isCompleted ? 0.5 : 1))
+            .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 18, alignment: .leading)
+            .background(color.opacity(md.dark ? 0.28 : 0.35), in: RoundedRectangle(cornerRadius: 5))
+            .overlay(alignment: .leading) { if !continuesLeft { RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 3) } }
         }
         .buttonStyle(.plain)
         .popover(isPresented: $open) { EventDetail(task: task) { open = false }.environmentObject(model).environment(\.md, md) }
     }
     func label(_ c: Course?) -> String {
         let name = c.map { "\($0.name) • " } ?? ""
-        return task.type == .task ? "\(name)\(task.title)" : "\(name)\(task.type.label): \(task.title)"
+        return task.type == .task || task.isMultiDay ? "\(name)\(task.title)" : "\(name)\(task.type.label): \(task.title)"
     }
 }
 
@@ -136,6 +193,11 @@ struct EventDetail: View {
     @State private var date = Date()
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if !task.subtasks.isEmpty, let live = model.lib.task(task.id) {
+                Text(live.title).font(.headline)
+                SubtaskChecklist(task: live).frame(width: 300)
+                Divider()
+            }
             TextField("Title", text: $task.title).textFieldStyle(.roundedBorder).frame(width: 300)
             Segmented(options: StudyType.allCases.map { ($0, $0.label) }, selection: $task.type)
             CoursePicker(courseId: $task.courseId)

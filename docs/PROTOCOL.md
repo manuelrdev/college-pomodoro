@@ -40,7 +40,7 @@ Windows `%APPDATA%\College Pomodoro\pomodoro.sqlite3`.
 | --- | --- |
 | `semesters` | `name`, `is_expanded` (bool), `sort_order` (int) |
 | `courses` | `semester_id`, `name`, `color_hex` (`#RRGGBB`), `is_visible`, `sort_order` |
-| `tasks` | `course_id` (string\|null), `title`, `type` (`task`\|`test`\|`week_study`), `priority` (`none`\|`low`\|`medium`\|`high`), `estimated_pomodoros`, `completed_pomodoros`, `due_date` (`YYYY-MM-DD`\|null), `is_completed`, `completed_at` (ms\|null), `is_someday`, `notes`, `sort_order` |
+| `tasks` | `course_id` (string\|null), `title`, `type` (`task`\|`test`\|`week_study`), `priority` (`none`\|`low`\|`medium`\|`high`), `estimated_pomodoros`, `completed_pomodoros`, `due_date` (`YYYY-MM-DD`\|null), `is_completed`, `completed_at` (ms\|null), `is_someday`, `notes`, `sort_order`, `start_date` (`YYYY-MM-DD`\|null; the item spans start…due; a `week_study` item without it spans due…due+6), `subtasks` (list of `{id, title, done, due}`; the whole list travels with the task) |
 | `focus_sessions` | `task_id`, `course_id`, `mode` (`pomodoro`\|`short_break`\|`long_break`), `duration_seconds`, `started_at` (ms), `ended_at` (ms), `background_id` — append-only |
 | `settings` | single row `id = "settings"`; see `shared/defaults.json` |
 | `profile` | single row `id = "profile"`: `username`, `avatar_jpeg_b64` (≤256 px JPEG), `education` (`high_school`\|`college`\|`""`), `degree_name` |

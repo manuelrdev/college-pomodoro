@@ -11,12 +11,15 @@ public enum SyllabusImport {
     public struct Summary: Equatable {
         public var semester = ""
         public var coursesCreated = 0, coursesMatched = 0, tasksAdded = 0, duplicates = 0, undated = 0
+        /// Existing items that gained subtasks or a start date from this file.
+        public var updated = 0
         public var message: String {
             var s = "Imported \(tasksAdded) item\(tasksAdded == 1 ? "" : "s") into \(semester)"
             let courses = coursesCreated + coursesMatched
             s += " (\(courses) course\(courses == 1 ? "" : "s")"
             if coursesCreated > 0 { s += ", \(coursesCreated) new" }
             s += ")."
+            if updated > 0 { s += " \(updated) existing item\(updated == 1 ? "" : "s") got new subtasks or dates." }
             if duplicates > 0 { s += " \(duplicates) already there, skipped." }
             if undated > 0 { s += " \(undated) without a date went to Someday." }
             return s
@@ -68,6 +71,18 @@ public enum SyllabusImport {
         s.count == 7 && s.hasPrefix("#") && s.dropFirst().allSatisfy(\.isHexDigit) ? s.uppercased() : nil
     }
 
+    static func subtasks(_ it: [String: Any]) -> [Subtask] {
+        (it["subtasks"] as? [Any] ?? []).compactMap { x in
+            if let t = x as? String {
+                let t = t.trimmingCharacters(in: .whitespacesAndNewlines)
+                return t.isEmpty ? nil : Subtask(title: t)
+            }
+            guard let d = x as? [String: Any] else { return nil }
+            let t = str(d, "title")
+            return t.isEmpty ? nil : Subtask(title: String(t.prefix(160)), due: validDay(str(d, "due")))
+        }
+    }
+
     @discardableResult
     public static func apply(_ v: [String: Any], to store: Store) -> Summary {
         let semesters = store.all(Semester.self), courses = store.all(Course.self), tasks = store.all(StudyTask.self)
@@ -97,14 +112,28 @@ public enum SyllabusImport {
                 let nc = Course(semesterId: semId, name: name, colorHex: color, sortOrder: courseOrder)
                 store.save(nc); courseId = nc.id; sum.coursesCreated += 1
             }
-            var seen = Set(tasks.filter { $0.courseId == courseId }.map { "\($0.title.lowercased())|\($0.dueDate ?? "")" })
+            var seen = Set<String>()
+            let existing = tasks.filter { $0.courseId == courseId }
             let code = str(c, "code")
             for it in (c["items"] as? [Any] ?? []).compactMap({ $0 as? [String: Any] }) {
                 let title = str(it, "title")
                 if title.isEmpty { continue }
                 let kind = str(it, "kind")
                 let due = validDay(str(it, "due"))
-                guard seen.insert("\(title.lowercased())|\(due ?? "")").inserted else { sum.duplicates += 1; continue }
+                let start = validDay(str(it, "start")).flatMap { st in due.flatMap { st < $0 ? st : nil } }
+                let subs = subtasks(it)
+                let key = "\(title.lowercased())|\(due ?? "")"
+                guard seen.insert(key).inserted else { sum.duplicates += 1; continue }
+                if var old = existing.first(where: { "\($0.title.lowercased())|\($0.dueDate ?? "")" == key }) {
+                    // Already imported: add what the new file knows that the item doesn't.
+                    var changed = false
+                    if old.startDate == nil, let start { old.startDate = start; changed = true }
+                    for st in subs where !old.subtasks.contains(where: { $0.title.caseInsensitiveCompare(st.title) == .orderedSame }) {
+                        old.subtasks.append(st); changed = true
+                    }
+                    if changed { store.save(old); sum.updated += 1 } else { sum.duplicates += 1 }
+                    continue
+                }
                 var notes: [String] = []
                 if !str(it, "time").isEmpty { notes.append("At \(str(it, "time")).") }
                 if !str(it, "notes").isEmpty { notes.append(str(it, "notes")) }
@@ -116,6 +145,8 @@ public enum SyllabusImport {
                                   priority: Priority(rawValue: str(it, "priority").lowercased()) ?? defaultPriority(kind),
                                   estimatedPomodoros: min(5, max(1, pom)), dueDate: due, isSomeday: due == nil, sortOrder: taskOrder)
                 t.notes = notes.joined(separator: " ")
+                t.startDate = start
+                t.subtasks = subs
                 store.save(t)
                 sum.tasksAdded += 1
             }

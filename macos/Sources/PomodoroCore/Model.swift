@@ -133,6 +133,7 @@ public struct StudyTask: RecordModel, Hashable {
         "id": "", "course_id": NSNull(), "title": "", "type": "task", "priority": "none",
         "estimated_pomodoros": 1, "completed_pomodoros": 0, "due_date": NSNull(), "is_completed": false,
         "completed_at": NSNull(), "is_someday": false, "notes": "", "sort_order": 0,
+        "start_date": NSNull(), "subtasks": [Any](),
     ]
     public var id: String
     public var courseId: String?
@@ -147,10 +148,15 @@ public struct StudyTask: RecordModel, Hashable {
     public var isSomeday: Bool
     public var notes: String
     public var sortOrder: Int
+    /// First day of a multi-day item (YYYY-MM-DD); the item spans start…due on the calendar.
+    public var startDate: String? = nil
+    /// Step-by-step checklist under the item (e.g. the days of a study week).
+    public var subtasks: [Subtask] = []
     enum CodingKeys: String, CodingKey {
-        case id, title, type, priority, notes
+        case id, title, type, priority, notes, subtasks
         case courseId = "course_id", estimatedPomodoros = "estimated_pomodoros", completedPomodoros = "completed_pomodoros"
         case dueDate = "due_date", isCompleted = "is_completed", completedAt = "completed_at", isSomeday = "is_someday", sortOrder = "sort_order"
+        case startDate = "start_date"
     }
     public func encode(to e: Encoder) throws {
         // Always emit nulls explicitly so the other app sees cleared fields.
@@ -161,6 +167,7 @@ public struct StudyTask: RecordModel, Hashable {
         try c.encode(completedPomodoros, forKey: .completedPomodoros); try c.encode(dueDate, forKey: .dueDate)
         try c.encode(isCompleted, forKey: .isCompleted); try c.encode(completedAt, forKey: .completedAt)
         try c.encode(isSomeday, forKey: .isSomeday); try c.encode(sortOrder, forKey: .sortOrder)
+        try c.encode(startDate, forKey: .startDate); try c.encode(subtasks, forKey: .subtasks)
     }
     public init(id: String = UUID().uuidString.lowercased(), courseId: String? = nil, title: String, type: StudyType = .task,
                 priority: Priority = .none, estimatedPomodoros: Int = 1, dueDate: String? = nil, isSomeday: Bool = false, sortOrder: Int = 0) {
@@ -169,6 +176,39 @@ public struct StudyTask: RecordModel, Hashable {
         self.isCompleted = false; self.completedAt = nil; self.isSomeday = isSomeday; self.notes = ""; self.sortOrder = sortOrder
     }
     public var due: Date? { dueDate.flatMap { DateUtil.parseDay(String($0.prefix(10))) } }
+    public var subtasksDone: Int { subtasks.filter(\.done).count }
+
+    /// Days the item covers on the calendar: start…due when a start is set, a whole
+    /// week (due…due+6) for Week Study items without one, otherwise just the due day.
+    public var span: (start: Date, end: Date)? {
+        guard let end = due else { return nil }
+        if let s = startDate.flatMap({ DateUtil.parseDay(String($0.prefix(10))) }), s < end { return (s, end) }
+        if type == .weekStudy, let e = DateUtil.cal.date(byAdding: .day, value: 6, to: end) { return (end, e) }
+        return (end, end)
+    }
+    public var isMultiDay: Bool { span.map { $0.start != $0.end } ?? false }
+}
+
+public struct Subtask: Codable, Hashable, Identifiable {
+    public var id: String
+    public var title: String
+    public var done: Bool
+    public var due: String?
+    public init(id: String = UUID().uuidString.lowercased(), title: String, done: Bool = false, due: String? = nil) {
+        self.id = id; self.title = title; self.done = done; self.due = due
+    }
+    enum CodingKeys: String, CodingKey { case id, title, done, due }
+    public init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: CodingKeys.self)
+        id = (try? c.decode(String.self, forKey: .id)) ?? UUID().uuidString.lowercased()
+        title = (try? c.decode(String.self, forKey: .title)) ?? ""
+        done = (try? c.decode(Bool.self, forKey: .done)) ?? false
+        due = try? c.decodeIfPresent(String.self, forKey: .due)
+    }
+    public func encode(to e: Encoder) throws {
+        var c = e.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id); try c.encode(title, forKey: .title); try c.encode(done, forKey: .done); try c.encode(due, forKey: .due)
+    }
 }
 
 public enum SessionMode: String, Codable { case pomodoro, shortBreak = "short_break", longBreak = "long_break" }
