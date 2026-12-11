@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.4
+- Floating sidebar is now a true frosted-glass card: no column or divider line behind it, the wallpaper runs continuously and shows in an even 10pt gap around the card.
+- The card is translucent midnight-navy glass (with a strong blur on Mac), 16pt rounded corners, a crisp 1px edge all the way round, a faint top highlight and a soft shadow that lifts it off the background.
+- Mac: the window buttons sit inside the card's top-left corner with more room around them.
+
 ## 1.5.3
 - Mac: the floating sidebar runs the full height of the window again, with the close, minimize and zoom buttons tucked inside its top corner.
 - Windows: right-click a course for Move to Folder, Rename, Color, Hide Course and Delete Course and Its Items; right-click a folder to rename or delete it.

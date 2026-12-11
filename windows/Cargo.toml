@@ -1,6 +1,6 @@
 [package]
 name = "college-pomodoro"
-version = "1.5.3"
+version = "1.5.4"
 edition = "2021"
 description = "College Pomodoro & Semester Study Planner (Windows, Rust + Slint)"
 license = "MIT"
