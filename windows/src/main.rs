@@ -2206,7 +2206,20 @@ fn main() -> Result<(), slint::PlatformError> {
         a.ui().set_update_busy(true);
         a.ui().set_update_status(ss(format!("Downloading version {}…", rel.version)));
         std::thread::spawn(move || {
-            let r = pomodoro_core::updater::install_windows(&rel);
+            // Progress in Settings → About (updated at most ~4 times a second).
+            let version = rel.version.clone();
+            let mut last = std::time::Instant::now();
+            let mut progress = |got: u64, total: Option<u64>| {
+                if last.elapsed().as_millis() < 250 { return; }
+                last = std::time::Instant::now();
+                let mb = |b: u64| b as f64 / 1_048_576.0;
+                let text = match total {
+                    Some(t) if t > 0 => format!("Downloading version {version}… {:.1} of {:.1} MB ({}%)", mb(got), mb(t), got * 100 / t),
+                    _ => format!("Downloading version {version}… {:.1} MB", mb(got)),
+                };
+                let _ = slint::invoke_from_event_loop(move || with_app(|a| a.ui().set_update_status(ss(text))));
+            };
+            let r = pomodoro_core::updater::install_windows(&rel, &mut progress);
             let _ = slint::invoke_from_event_loop(move || match r {
                 Ok(()) => {
                     // The new version is already starting; close this one.
