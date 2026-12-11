@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0
+- 20 new timer backgrounds, and the background picker is now split into categories:
+  - Cozy & Atmospheric: Aurora Borealis, Sakura Twilight, Rainy Window, Firefly Meadow, Winter Cabin, Lighthouse Cove.
+  - Japanese & Lo-Fi: Kyoto Pagoda, Torii at Dusk, Bamboo Mist, Midnight Tokyo.
+  - Cosmic & Sci-Fi: Saturn Rings, Solar Eclipse, Nebula Drift, Lunar Base (plus the earlier space scenes).
+  - Engineering & Retro: PCB Midnight, Oscilloscope Glow, Starlight Train, Campfire Pines, Coral Reef Night, Pixel Rain (plus Retro Arcade and the pixel scenes).
+  - Nature & Landscapes: the original mountain, lake and sky scenes. Your own backgrounds sit under "Your Backgrounds".
+- Background names in the picker have a soft shade so they read on light scenes.
+
 ## 1.6.1
 - Focus screen: the status panel stays against the right edge of the window with Floating Panels on (it drifted to the middle on large windows), and it now grows and shrinks with the window.
 
