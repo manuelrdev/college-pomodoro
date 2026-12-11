@@ -14,11 +14,16 @@ struct RootView: View {
                 ZStack(alignment: .topTrailing) {
                     // The timer's scene sits behind the whole window; panels are frosted glass over it.
                     SceneBackdrop()
+                    // Floating sidebar: one even tint over the whole window (no column behind the card),
+                    // so the wallpaper runs continuously and shows in the gap around the floating panel.
+                    if model.settings.floatingSidebar && model.selection != "focus" {
+                        model.colors.background.opacity(0.55).ignoresSafeArea().allowsHitTesting(false).transition(.opacity)
+                    }
                     HStack(spacing: 0) {
                         let floating = model.settings.floatingSidebar
                         VStack(spacing: 0) {
                             // Room for the macOS window buttons (inside the panel when it floats).
-                            Color.clear.frame(height: floating ? 40 : titleRowHeight)
+                            Color.clear.frame(height: floating ? 42 : titleRowHeight)
                             SidebarProfileButton().padding(.horizontal, 12).padding(.bottom, 6)
                             SidebarView()
                         }
@@ -42,7 +47,7 @@ struct RootView: View {
         }
         // The top strip acts like a title bar: drag to move, double-click to fill the screen.
         .overlay(alignment: .top) {
-            TitleBarStrip(insetButtons: model.settings.floatingSidebar).frame(height: titleRowHeight).padding(.leading, 78).padding(.trailing, 48).ignoresSafeArea()
+            TitleBarStrip(insetButtons: model.settings.floatingSidebar).frame(height: titleRowHeight).padding(.leading, 96).padding(.trailing, 48).ignoresSafeArea()
         }
         .background(md.background)
         .environment(\.md, md)
@@ -73,13 +78,15 @@ struct RootView: View {
         .animation(.smooth(duration: 0.35), value: model.status)
         .animation(.smooth(duration: 0.5), value: model.isDark)
         .animation(.smooth(duration: 0.35), value: model.settings.floatingSidebar)
+        .animation(.smooth(duration: 0.35), value: model.selection == "focus")
     }
 
     @ViewBuilder var content: some View {
         switch model.selection {
-        case "calendar": CalendarView().padding(.top, titleRowHeight).glass(model.colors.background, 0.55)
+        // With the floating sidebar the tint is drawn once behind the whole window instead.
+        case "calendar": CalendarView().padding(.top, titleRowHeight).glass(model.colors.background, model.settings.floatingSidebar ? 0 : 0.55)
         case "focus": FocusView()
-        default: TaskListView(key: model.selection).padding(.top, titleRowHeight).glass(model.colors.background, 0.55)
+        default: TaskListView(key: model.selection).padding(.top, titleRowHeight).glass(model.colors.background, model.settings.floatingSidebar ? 0 : 0.55)
         }
     }
 }
@@ -107,22 +114,32 @@ struct SceneBackdrop: View {
 
 extension View {
     /// Side panels: a darker, still see-through tint (the scene's shapes stay visible) with a soft darker edge.
-    /// Floating sidebar: a separate rounded panel. Darker tint (~70%) over a heavy blur so text stands out
-    /// while the scene still shows through softly, a crisp 1px translucent edge and a soft shadow to the right.
+    /// Floating sidebar: frosted dark glass. Midnight-navy tint at 68% over a strong blur, so the wallpaper
+    /// glows through without hurting text contrast; a crisp 1px contour all round, a faint top highlight
+    /// and a soft drop shadow so the card lifts off the background. Content is clipped to the rounded shape.
     func floatingGlass(_ md: Palette) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return self
+            .clipShape(shape)
             .background {
                 ZStack {
-                    Rectangle().fill(.regularMaterial).environment(\.colorScheme, .dark)
-                    Color.black.opacity(md.dark ? 0.55 : 0.45)
-                    md.surfaceLow.opacity(0.18)
+                    Rectangle().fill(.ultraThinMaterial).environment(\.colorScheme, .dark)
+                    Color(red: 18 / 255, green: 24 / 255, blue: 38 / 255).opacity(0.68)
                 }
                 .clipShape(shape)
-                .shadow(color: .black.opacity(0.45), radius: 18, x: 8, y: 4)
+                .shadow(color: .black.opacity(0.45), radius: 16, x: 0, y: 12)
                 .allowsHitTesting(false)
             }
-            .overlay { shape.strokeBorder(Color.white.opacity(0.13), lineWidth: 1).allowsHitTesting(false) }
+            .overlay {
+                ZStack {
+                    shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
+                    // inner top highlight (like inset 0 1px 0 rgba(255,255,255,.08))
+                    shape.inset(by: 1).stroke(
+                        LinearGradient(colors: [Color.white.opacity(0.08), .clear], startPoint: .top, endPoint: .init(x: 0.5, y: 0.04)),
+                        lineWidth: 1)
+                }
+                .allowsHitTesting(false)
+            }
     }
 
     func sideGlass(_ md: Palette, edge: Edge = .trailing) -> some View {
@@ -204,8 +221,9 @@ struct TitleBarStrip: NSViewRepresentable {
                   let zoom = window.standardWindowButton(.zoomButton),
                   let container = close.superview?.superview else { return }
             if defaults == nil { defaults = (close.frame.minX, container.frame.height) }
-            let x = insetButtons ? 18 : defaults!.x
-            let height = insetButtons ? 44 : defaults!.height
+            // Card starts at (10, 10) with a 16pt corner: buttons sit 14pt in from its left edge, centred 26pt from the top.
+            let x = insetButtons ? 24 : defaults!.x
+            let height = insetButtons ? 52 : defaults!.height
             container.frame = NSRect(x: 0, y: window.frame.height - height, width: window.frame.width, height: height)
             let spacing = mini.frame.minX - close.frame.minX
             for (i, b) in [close, mini, zoom].enumerated() {
@@ -243,7 +261,7 @@ struct SidePanel: ViewModifier {
     func body(content: Content) -> some View {
         if floating {
             // Full height; the window buttons are moved inside its top corner (TitleBarStrip).
-            content.floatingGlass(md).padding(.leading, 8).padding(.vertical, 8).padding(.trailing, 4)
+            content.floatingGlass(md).padding(10)
         } else {
             content.sideGlass(md)
         }

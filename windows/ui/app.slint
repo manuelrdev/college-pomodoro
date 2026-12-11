@@ -576,12 +576,20 @@ export component AppWindow inherits Window {
     Image { source: background-image; width: parent.width; height: parent.height; image-fit: cover; }
     // Floating sidebar (Settings → Appearance): one rounded panel behind the profile and the drawer.
     // Slint has no backdrop blur, so the tint is denser (~80%) to keep text crisp over the scene.
+    // Floating: one even tint over the whole window (no column behind the card), so the wallpaper
+    // runs continuously and shows in the gap around the panel.
+    if root.floating-sidebar && view != "focus": Rectangle { background: Theme.md.background.with-alpha(0.55); }
     if root.floating-sidebar: Rectangle {
         x: 10px; y: 10px; width: 272px + root.side-extra; height: parent.height - 20px;
         border-radius: 16px;
-        background: #0c1016.mix(Theme.md.surface-low, 0.75).with-alpha(0.82);
-        border-width: 1px; border-color: #ffffff22;
-        drop-shadow-blur: 22px; drop-shadow-offset-x: 6px; drop-shadow-offset-y: 3px; drop-shadow-color: #00000080;
+        // Frosted midnight-navy glass. Slint has no backdrop blur, so the tint is a little denser
+        // than on the Mac (~78%) to keep text crisp over the scene.
+        background: #121826c7;
+        border-width: 1px; border-color: #ffffff24;
+        drop-shadow-blur: 32px; drop-shadow-offset-y: 12px; drop-shadow-color: #00000073;
+        // faint top highlight
+        Rectangle { x: 14px; y: 1px; width: parent.width - 28px; height: 1px;
+            background: @linear-gradient(90deg, #ffffff00 0%, #ffffff14 20%, #ffffff14 80%, #ffffff00 100%); }
     }
     keys := FocusScope {
     key-pressed(e) => {
@@ -622,7 +630,7 @@ export component AppWindow inherits Window {
                 Rectangle {
                     horizontal-stretch: 1;
                     // On the Focus screen, match the top of the canvas's shading so there is no band.
-                    background: view == "focus" ? #00000026 : Theme.md.background.with-alpha(0.55);
+                    background: root.floating-sidebar ? transparent : (view == "focus" ? #00000026 : Theme.md.background.with-alpha(0.55));
                     animate background { duration: 300ms; easing: ease-in-out; }
                     HorizontalLayout { alignment: end; padding-right: 12px;
                         IconButton { icon: Icons.gear; size: 36px; tooltip: "Settings"; y: (parent.height - self.height) / 2; clicked => { root.open-settings(); } } }
@@ -697,7 +705,7 @@ export component AppWindow inherits Window {
             Rectangle {
                 horizontal-stretch: 1;
                 clip: true;
-                background: view == "focus" ? transparent : Theme.md.background.with-alpha(0.55);
+                background: view == "focus" || root.floating-sidebar ? transparent : Theme.md.background.with-alpha(0.55);
                 animate background { duration: 300ms; easing: ease-in-out; }
 
                 if view != "calendar" && view != "focus": VerticalLayout {
