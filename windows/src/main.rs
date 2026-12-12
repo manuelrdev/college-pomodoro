@@ -2338,7 +2338,7 @@ fn main() -> Result<(), slint::PlatformError> {
     // Developer aid: CPOMO_SNAPSHOT_DIR=<dir> saves PNGs of each main screen, then quits.
     let _snap_timer = std::env::var("CPOMO_SNAPSHOT_DIR").ok().map(|dir| {
         let weak = ui.as_weak();
-        let steps = ["calendar", "week", "menu", "menu2", "editor", "color", "today", "focus", "focusmode", "profile", "settings:1", "settings:4", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
+        let steps = ["calendar", "week", "menu", "menu2", "editor", "color", "today", "focus", "taskmenu", "modemenu", "focusmode", "profile", "settings:1", "settings:4", "settings:5", "import", "onboard:0", "onboard:1", "onboard:2", "onboard:3"];
         let mut i = 0usize;
         let t = slint::Timer::default();
         t.start(slint::TimerMode::Repeated, Duration::from_millis(1500), move || {
@@ -2389,6 +2389,8 @@ fn main() -> Result<(), slint::PlatformError> {
                         a.refresh();
                         if step == "editor" { a.open_editor(&t.id); } else { a.ui().set_show_editor(false); }
                     }
+                } else if step == "taskmenu" || step == "modemenu" {
+                    a.ui().set_test_menu(if step == "taskmenu" { 1 } else { 2 });
                 } else if step == "focusmode" {
                     a.ui().set_show_settings(false);
                     a.view = "focus".into();

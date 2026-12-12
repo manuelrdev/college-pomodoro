@@ -460,6 +460,8 @@ export component AppWindow inherits Window {
     in property <float> progress;
     in property <[string]> focus-task-names: ["No task"];
     in-out property <int> focus-task-index;
+    // Screenshots only: 1 opens the task menu, 2 the timer-mode menu.
+    in property <int> test-menu;
     in-out property <int> mode-index;
     in property <bool> rotate-indicator: true;
     in property <string> pill-task;
@@ -933,17 +935,40 @@ export component AppWindow inherits Window {
                                 opacity: root.focus-mode ? 0 : 1;
                                 animate opacity { duration: 350ms; }
                                 visible: self.opacity > 0.02;
+                                // Task to focus on: one capsule with its own menu, no inner dropdown box.
                                 Rectangle {
-                                    height: 42px;
-                                    border-radius: 21px;
-                                    background: Theme.t.surface.with-alpha(0.72);
+                                    height: 42px; border-radius: 21px;
+                                    background: Theme.t.surface.with-alpha(task-ta.pressed ? 0.9 : (task-ta.has-hover ? 0.82 : 0.72));
+                                    task-ta := TouchArea { mouse-cursor: pointer; clicked => { task-menu.show(); } }
                                     HorizontalLayout {
-                                        padding-left: 14px; padding-right: 14px; spacing: 10px;
+                                        padding-left: 14px; padding-right: 16px; spacing: 10px;
                                         Icon { source: Icons.scope; tint: Theme.t.on-surface; y: (parent.height - self.height) / 2; }
-                                        ComboBox { width: 300px; model: root.focus-task-names; current-index <=> root.focus-task-index;
-                                            selected => { root.set-focus-task(self.current-index); } }
+                                        Text { text: root.focus-task-index >= 0 && root.focus-task-index < root.focus-task-names.length ? root.focus-task-names[root.focus-task-index] : "No task";
+                                            max-width: 340px; overflow: elide; color: Theme.t.on-surface; font-weight: 500; vertical-alignment: center; }
+                                        Icon { source: Icons.chevron-down; tint: Theme.t.on-surface-variant; y: (parent.height - self.height) / 2; width: 12px; height: 12px; }
                                         if rotate-indicator: Rectangle { width: 1px; height: 16px; y: (parent.height - self.height) / 2; background: Theme.t.on-surface.with-alpha(0.25); }
                                         if rotate-indicator: Text { text: "Background changes every session"; font-size: 11px; color: Theme.t.on-surface-variant; vertical-alignment: center; }
+                                    }
+                                    property <int> test-menu: root.test-menu;
+                                    changed test-menu => { if (self.test-menu == 1) { task-menu.show(); } }
+                                    task-menu := PopupWindow {
+                                        x: 0; y: 48px; width: 380px;
+                                        height: min(root.focus-task-names.length * 35px + 12px, 327px);
+                                        Rectangle {
+                                            background: Theme.t.surface-high; border-radius: 14px;
+                                            border-width: 1px; border-color: Theme.t.outline-variant;
+                                            ListView {
+                                                x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+                                                for m[i] in root.focus-task-names: Rectangle {
+                                                    height: 35px; border-radius: 9px;
+                                                    background: ti-ta.has-hover ? Theme.t.on-surface.with-alpha(0.08) : transparent;
+                                                    HorizontalLayout { padding-left: 10px; padding-right: 14px; spacing: 8px;
+                                                        Text { text: m; overflow: elide; color: Theme.t.on-surface; font-weight: i == root.focus-task-index ? 600 : 400; vertical-alignment: center; horizontal-stretch: 1; }
+                                                        if i == root.focus-task-index: Icon { source: Icons.check; tint: Theme.t.primary; y: (parent.height - self.height) / 2; width: 14px; height: 14px; } }
+                                                    ti-ta := TouchArea { mouse-cursor: pointer; clicked => { root.focus-task-index = i; root.set-focus-task(i); task-menu.close(); } }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1010,6 +1035,8 @@ export component AppWindow inherits Window {
                                         Icon { source: Icons.chevron-down; tint: Theme.t.on-surface-variant; y: (parent.height - self.height) / 2; width: 12px; height: 12px; } }
                                     mode-ta := TouchArea { enabled: root.timer-status == 0; mouse-cursor: root.timer-status == 0 ? pointer : default;
                                         clicked => { mode-menu.show(); } }
+                                    property <int> test-menu: root.test-menu;
+                                    changed test-menu => { if (self.test-menu == 2) { mode-menu.show(); } }
                                     mode-menu := PopupWindow {
                                         x: 0; y: -158px; width: 190px; height: 150px;
                                         Rectangle {
