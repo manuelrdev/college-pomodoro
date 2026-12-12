@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.1
+- Windows: the task selector at the top of the Focus screen is one clean rounded pill with its own scrolling menu, matching the Pomodoro mode button (no more box inside the pill).
+
 ## 1.9.0
 - Smooth 60 fps backgrounds on both Mac and Windows, drawn at your screen's full resolution (no more soft, stretched backgrounds on Windows).
 - Pausing no longer freezes the scene: everything glides back to its calm resting pose over a couple of seconds, and starting again eases the motion back in.
