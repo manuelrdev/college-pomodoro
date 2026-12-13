@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.2
+- Much lighter on your computer: the animated background now uses about a third of the CPU it did while the timer runs on Mac, and stops completely when the timer is paused, the window is minimized, hidden or covered (it picks up again the moment you can see it).
+- Windows: the app no longer uses CPU while sitting idle.
+- The background picker draws its thumbnails in the background and frees them when you close it; custom photos and your profile picture take far less memory.
+- More reliable sync: a long Wi-Fi sync is no longer cut off partway, a device on another network is retried calmly instead of constantly, cloud sync files are written in one safe step, and incoming changes are saved together.
+- Windows: the timer counts down by the clock, so it stays exact through sleep and wake.
+
 ## 1.9.1
 - Windows: the task selector at the top of the Focus screen is one clean rounded pill with its own scrolling menu, matching the Pomodoro mode button (no more box inside the pill).
 
