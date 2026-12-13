@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import ImageIO
 import PomodoroCore
 import SwiftUI
 import UserNotifications
@@ -36,7 +37,10 @@ final class AppModel: ObservableObject {
     @Published var showImport = false
     /// Keeps the start screen up while the later steps run, after the name is already saved.
     @Published var onboardingActive = false
-    @Published var syncTick = 0
+    /// Bumped when sync status changes. Kept in its own small object so only the sync views redraw
+    /// (publishing on the model would re-render the whole window every 15 s).
+    let syncTicker = SyncTicker()
+    var syncTick: Int { get { syncTicker.tick } set { syncTicker.tick = newValue } }
     @Published var banner: String?
     @Published var systemDark = true
     @Published var customBackgrounds: [CustomBackground] = []
@@ -62,7 +66,10 @@ final class AppModel: ObservableObject {
     private var cycleCount = 0
     private var ticker: AnyCancellable?
     private var schemeCache: [String: M3.Scheme] = [:]
-    private var imageCache: [String: CGImage] = [:]
+    /// The custom photo on screen, decoded at the screen's size (not the file's), one at a time.
+    private var photoCache: (id: String, image: CGImage)?
+    /// Background picker thumbnails: drawn off the main thread when shown, dropped when the picker closes.
+    let thumbnails = Thumbnails()
 
     var settings: StudySettings { lib.settings }
 
@@ -259,19 +266,11 @@ final class AppModel: ObservableObject {
 
     /// A custom photo background (nil for the built-in scenes, which the backdrop draws itself).
     func customBackground(_ id: String) -> CGImage? {
-        SceneLibrary.scene(id) == nil ? backgroundImage(id) : nil
-    }
-
-    func backgroundImage(_ id: String, width: Int = 1600, height: Int = 1000) -> CGImage? {
-        let key = "\(id)-\(width)"
-        if let img = imageCache[key] { return img }
-        var img: CGImage?
-        if let c = customBackgrounds.first(where: { $0.id == id }) {
-            img = NSImage(contentsOf: c.url)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-        } else if let s = SceneLibrary.scene(id) {
-            img = SceneLibrary.render(s, width: width, height: height)
-        }
-        if let img { imageCache[key] = img }
+        guard SceneLibrary.scene(id) == nil, let c = customBackgrounds.first(where: { $0.id == id }) else { return nil }
+        if let p = photoCache, p.id == id { return p.image }
+        let screen = NSScreen.screens.map { max($0.frame.width, $0.frame.height) * $0.backingScaleFactor }.max() ?? 2880
+        let img = downsampledImage(c.url, maxPixel: Int(screen))
+        photoCache = img.map { (id, $0) }
         return img
     }
 
@@ -282,7 +281,8 @@ final class AppModel: ObservableObject {
     func loadCustomBackgrounds() {
         let files = (try? FileManager.default.contentsOfDirectory(at: backgroundsDir, includingPropertiesForKeys: nil)) ?? []
         customBackgrounds = files.filter { ["jpg", "jpeg", "png"].contains($0.pathExtension.lowercased()) }.sorted { $0.path < $1.path }.compactMap { url in
-            guard let img = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+            // A small decode is all the colour seed needs (not the whole photo).
+            guard let img = downsampledImage(url, maxPixel: 128) else { return nil }
             return CustomBackground(id: "custom:\(url.deletingPathExtension().lastPathComponent)", url: url,
                                     seed: SceneLibrary.seed(of: img, fallback: RGB(110, 152, 163)))
         }
@@ -304,7 +304,8 @@ final class AppModel: ObservableObject {
 
     func removeCustomBackground(_ c: CustomBackground) {
         try? FileManager.default.removeItem(at: c.url)
-        imageCache = imageCache.filter { !$0.key.hasPrefix(c.id) }
+        if photoCache?.id == c.id { photoCache = nil }
+        thumbnails.forget(c.id)
         loadCustomBackgrounds()
         if settings.selectedBackgroundId == c.id { updateSettings { $0.selectedBackgroundId = "misty_lake" } }
     }
@@ -478,6 +479,50 @@ final class AppModel: ObservableObject {
     }
 }
 
+/// Decodes an image file straight to at most `maxPixel` on its long side (ImageIO thumbnailing:
+/// the full-size bitmap is never held in memory).
+func downsampledImage(_ url: URL, maxPixel: Int) -> CGImage? {
+    guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+    let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                                 kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: maxPixel]
+    return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
+}
+
+/// Background picker thumbnails. Each is drawn on a background thread the first time the picker shows
+/// it; all of them are released when the picker closes, so 40 scenes never sit in memory for nothing.
+@MainActor final class Thumbnails: ObservableObject {
+    @Published private(set) var images: [String: CGImage] = [:]
+    private var pending: Set<String> = []
+    private var generation = 0
+
+    func image(_ id: String, photo: URL?) -> CGImage? {
+        if let i = images[id] { return i }
+        guard !pending.contains(id) else { return nil }
+        pending.insert(id)
+        let gen = generation
+        Task.detached(priority: .utility) {
+            let img: CGImage?
+            if let photo { img = downsampledImage(photo, maxPixel: 400) }
+            else if let s = SceneLibrary.scene(id) { img = SceneLibrary.render(s, width: 320, height: 200) }
+            else { img = nil }
+            await MainActor.run { [weak self] in
+                guard let self, gen == self.generation else { return }
+                self.pending.remove(id)
+                if let img { self.images[id] = img }
+            }
+        }
+        return nil
+    }
+
+    func forget(_ id: String) { images[id] = nil; pending.remove(id) }
+
+    func release() {
+        generation += 1
+        pending = []
+        if !images.isEmpty { images = [:] }
+    }
+}
+
 func resizedJPEG(_ img: NSImage, maxSide: CGFloat, quality: CGFloat) -> Data? {
     guard let cg = img.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
     let scale = min(1, maxSide / CGFloat(max(cg.width, cg.height)))
@@ -490,6 +535,10 @@ func resizedJPEG(_ img: NSImage, maxSide: CGFloat, quality: CGFloat) -> Data? {
     return NSBitmapImageRep(cgImage: out).representation(using: .jpeg, properties: [.compressionFactor: quality])
 }
 
+
+final class SyncTicker: ObservableObject {
+    @Published var tick = 0
+}
 
 /// Beats once per second while a timer runs; only timer displays observe it.
 final class TimerClock: ObservableObject {

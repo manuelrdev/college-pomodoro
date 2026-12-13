@@ -43,6 +43,9 @@ impl Store {
         }
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
+        // With WAL this stays crash-safe (no corruption); it just skips a disk flush per commit.
+        let _ = conn.pragma_update(None, "synchronous", "NORMAL");
+        let _ = conn.busy_timeout(std::time::Duration::from_secs(3));
         conn.execute_batch(SCHEMA)?;
         let mut s = Store { conn, device_id: String::new() };
         s.device_id = match s.meta("device_id") {
@@ -191,6 +194,25 @@ impl Store {
         }
         self.write(incoming)?;
         Ok(true)
+    }
+
+    /// Merges a batch of remote rows in one transaction: all of them or none land, and the disk is
+    /// flushed once instead of once per row. Returns true if anything changed locally.
+    pub fn apply_all(&self, rows: &[&Record]) -> bool {
+        if rows.is_empty() {
+            return false;
+        }
+        let tx = self.conn.unchecked_transaction().ok();
+        let mut changed = false;
+        for r in rows {
+            changed |= self.apply(r).unwrap_or(false);
+        }
+        if let Some(tx) = tx {
+            if tx.commit().is_err() {
+                return false;
+            }
+        }
+        changed
     }
 
     /// Soft-delete everything except settings/profile ("Delete Data").

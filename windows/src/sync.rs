@@ -50,6 +50,10 @@ pub struct SyncService {
     last_error: Mutex<Option<String>>,
     dirty_at: AtomicI64,
     syncing: Mutex<()>,
+    /// Paired devices that could not be reached: consecutive failures and when to try again on our own.
+    backoff: Mutex<HashMap<String, (u32, Instant)>>,
+    /// Incoming connections being served (capped, so a flood cannot start unlimited threads).
+    incoming: Arc<std::sync::atomic::AtomicUsize>,
     on_event: Box<dyn Fn(SyncEvent) + Send + Sync>,
     mdns: Mutex<Option<mdns_sd::ServiceDaemon>>,
 }
@@ -144,6 +148,8 @@ impl SyncService {
             last_error: Mutex::new(None),
             dirty_at: AtomicI64::new(0),
             syncing: Mutex::new(()),
+            backoff: Mutex::new(HashMap::new()),
+            incoming: Arc::new(std::sync::atomic::AtomicUsize::new(0)),
             on_event: Box::new(on_event),
             mdns: Mutex::new(None),
         })
@@ -186,11 +192,17 @@ impl SyncService {
                 let me = self.clone();
                 std::thread::spawn(move || {
                     for stream in l.incoming().flatten() {
+                        let busy = me.incoming.clone();
+                        if busy.fetch_add(1, Ordering::SeqCst) >= 8 {
+                            busy.fetch_sub(1, Ordering::SeqCst);
+                            continue; // dropped: the other side retries later
+                        }
                         let me = me.clone();
                         std::thread::spawn(move || {
                             if let Err(e) = me.handle_incoming(stream) {
                                 eprintln!("incoming connection: {e}");
                             }
+                            busy.fetch_sub(1, Ordering::SeqCst);
                         });
                     }
                 });
@@ -201,17 +213,17 @@ impl SyncService {
         let me = self.clone();
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(2));
-            me.sync_all();
+            me.sync_pass(true);
             let mut last_full = Instant::now();
             loop {
                 std::thread::sleep(Duration::from_millis(500));
                 let dirty = me.dirty_at.load(Ordering::Relaxed);
                 if dirty > 0 && now_ms() - dirty > 2000 {
                     me.dirty_at.store(0, Ordering::Relaxed);
-                    me.sync_all();
+                    me.sync_pass(true);
                     last_full = Instant::now();
                 } else if last_full.elapsed() > Duration::from_secs(30) {
-                    me.sync_all();
+                    me.sync_pass(true);
                     last_full = Instant::now();
                 }
             }
@@ -238,6 +250,8 @@ impl SyncService {
                             let name = info.get_fullname().split("._cpomo").next().unwrap_or("").replace("\\032", " ");
                             let addrs: Vec<IpAddr> = info.get_addresses().iter().copied().collect();
                             by_fullname.insert(info.get_fullname().to_string(), id.clone());
+                            // A device that shows up on this network again is worth trying right away.
+                            me.backoff.lock().unwrap().remove(&id);
                             me.discovered.lock().unwrap().insert(
                                 id.clone(),
                                 Discovered { device_id: id, name, addrs, port: info.get_port() },
@@ -283,6 +297,8 @@ impl SyncService {
 
     fn handle_incoming(self: &Arc<Self>, mut s: TcpStream) -> io::Result<()> {
         s.set_read_timeout(Some(Duration::from_secs(30)))?;
+        // A peer that stops reading must not hold this thread forever.
+        s.set_write_timeout(Some(Duration::from_secs(30)))?;
         s.set_nodelay(true).ok();
         let first = recv_json(&mut s)?;
         match first["type"].as_str() {
@@ -352,6 +368,7 @@ impl SyncService {
             .ok_or("No address")?;
         let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(5)).map_err(|e| format!("Cannot reach {host}:{port}: {e}"))?;
         s.set_read_timeout(Some(Duration::from_secs(30))).ok();
+        s.set_write_timeout(Some(Duration::from_secs(30))).ok();
         let sk = StaticSecret::random_from_rng(rand::rngs::OsRng);
         let pk = PublicKey::from(&sk);
         let nonce_j: [u8; 16] = crypto::random_bytes();
@@ -425,14 +442,33 @@ impl SyncService {
 
     /// Sync with every paired device that can be reached. Returns how many succeeded.
     pub fn sync_all(self: &Arc<Self>) -> usize {
+        self.sync_pass(false)
+    }
+
+    /// `automatic`: a background pass, which skips devices that are backing off after failed attempts
+    /// (30 s, 1, 2, 4 … up to 10 minutes) instead of knocking on an unreachable address every time.
+    fn sync_pass(self: &Arc<Self>, automatic: bool) -> usize {
         let _guard = self.syncing.lock().unwrap();
         let peers = self.peers();
         let mut ok = 0;
         let mut err = None;
         for p in peers {
+            if automatic && self.backoff.lock().unwrap().get(&p.device_id).is_some_and(|(_, at)| *at > Instant::now()) {
+                err = Some(format!("{}: not reachable", p.name));
+                continue;
+            }
             match self.sync_peer(&p) {
-                Ok(()) => ok += 1,
-                Err(e) => err = Some(format!("{}: {e}", p.name)),
+                Ok(()) => {
+                    ok += 1;
+                    self.backoff.lock().unwrap().remove(&p.device_id);
+                }
+                Err(e) => {
+                    err = Some(format!("{}: {e}", p.name));
+                    let mut b = self.backoff.lock().unwrap();
+                    let n = b.get(&p.device_id).map(|(n, _)| n + 1).unwrap_or(1);
+                    let wait = (30u64 << (n.min(6) - 1)).min(600);
+                    b.insert(p.device_id.clone(), (n, Instant::now() + Duration::from_secs(wait)));
+                }
             }
         }
         self.online.store(ok > 0, Ordering::Relaxed);
@@ -461,6 +497,7 @@ impl SyncService {
 
     fn initiate_sync(self: &Arc<Self>, mut s: TcpStream, p: &Peer, addr: SocketAddr) -> io::Result<()> {
         s.set_read_timeout(Some(Duration::from_secs(20)))?;
+        s.set_write_timeout(Some(Duration::from_secs(20)))?;
         s.set_nodelay(true).ok();
         let nonce_i: [u8; 16] = crypto::random_bytes();
         send_json(&mut s, &json!({"type":"hello","device_id":self.device_id(),"nonce":B64.encode(nonce_i),"port":self.port()}))?;
@@ -547,14 +584,8 @@ impl SyncService {
     }
 
     fn apply_rows(&self, rows: &[Record]) -> bool {
-        let store = self.store.lock().unwrap();
-        let mut changed = false;
-        for r in rows {
-            if crate::model::ALL_TABLES.contains(&r.table.as_str()) {
-                changed |= store.apply(r).unwrap_or(false);
-            }
-        }
-        changed
+        let rows: Vec<&Record> = rows.iter().filter(|r| crate::model::ALL_TABLES.contains(&r.table.as_str())).collect();
+        self.store.lock().unwrap().apply_all(&rows)
     }
 }
 

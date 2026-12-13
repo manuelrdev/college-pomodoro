@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 const COURSE_COLORS: [&str; 10] = ["#80CBC4", "#F48FB1", "#90CAF9", "#FFCC80", "#A5D6A7", "#CE93D8", "#EF9A9A", "#B0BEC5", "#FFF59D", "#80DEEA"];
 const MODES: [&str; 4] = ["Pomodoro", "Short Break", "Long Break", "Stopwatch"];
@@ -96,8 +96,9 @@ struct TimerState {
     status: i32, // 0 idle, 1 running, 2 paused
     remaining: i64,
     elapsed: i64,
-    end: Option<Instant>,
-    segment_start: Option<Instant>,
+    /// Wall-clock end of the countdown (remaining = end - now), so sleep, wake and slow ticks never drift it.
+    end: Option<SystemTime>,
+    segment_start: Option<SystemTime>,
     focused: i64,
     session_start_ms: i64,
     cycle: i64,
@@ -109,7 +110,7 @@ struct Anim {
     a: scenes::Anim,
     last: Option<std::time::Instant>,
     scene_id: Option<String>,
-    scene: Option<scenes::Scene>,
+    scene: Option<&'static scenes::Scene>,
     /// Background id and physical size the back layer was drawn for.
     back_key: (String, u32, u32),
     back_gen: u64,
@@ -119,14 +120,78 @@ struct Anim {
     idle: bool,
     /// Resolution factor for the front layer, lowered automatically if frames take too long.
     quality: f64,
+    /// How many strips a frame is split into: as few as still draw it in time (each strip costs CPU).
+    strips: usize,
+    frames_since_probe: u32,
     last_start: Option<std::time::Instant>,
+    /// The frame on screen, and the one before it (handed back to the renderer to draw into again,
+    /// so frames don't allocate a new full-window buffer each time).
+    shown: Option<SharedPixelBuffer<Rgba8Pixel>>,
+    spare: Option<SharedPixelBuffer<Rgba8Pixel>>,
+    /// The one long-lived thread that draws frames (none are started per frame).
+    worker: Option<std::sync::mpsc::Sender<FrameJob>>,
+}
+
+struct FrameJob {
+    scene: Option<&'static scenes::Scene>,
+    a: scenes::Anim,
+    w: u32,
+    h: u32,
+    buf: Option<SharedPixelBuffer<Rgba8Pixel>>,
+    at_rest: bool,
+    strips: usize,
 }
 
 impl Default for Anim {
     fn default() -> Self {
         Anim { a: scenes::Anim::default(), last: None, scene_id: None, scene: None, back_key: (String::new(), 0, 0),
-            back_gen: 0, back_busy: false, busy: false, idle: false, quality: 1.0, last_start: None }
+            back_gen: 0, back_busy: false, busy: false, idle: false, quality: 1.0, strips: scenes::strip_range().1, frames_since_probe: 0, last_start: None,
+            shown: None, spare: None, worker: None }
     }
+}
+
+thread_local! {
+    /// Drives the backdrop at up to 60 fps; stopped whenever there is nothing to draw.
+    static ANIM_TIMER: slint::Timer = slint::Timer::default();
+    /// The window is fully covered by other windows (reported by the windowing system).
+    static OCCLUDED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Starts the backdrop loop if it is stopped (cheap to call often).
+fn wake_anim() {
+    ANIM_TIMER.with(|t| {
+        if !t.running() {
+            t.start(slint::TimerMode::Repeated, Duration::from_millis(16), || with_app(|a| a.animate()));
+        }
+    });
+}
+
+fn stop_anim() {
+    ANIM_TIMER.with(|t| t.stop());
+}
+
+/// The frame worker: draws each requested frame into a recycled buffer (all cores), then hands it to
+/// the UI thread and, unless that was the rest pose, asks for the next frame straight away.
+fn spawn_frame_worker() -> std::sync::mpsc::Sender<FrameJob> {
+    let (tx, rx) = std::sync::mpsc::channel::<FrameJob>();
+    std::thread::Builder::new()
+        .name("backdrop".into())
+        .spawn(move || {
+            for job in rx {
+                let start = std::time::Instant::now();
+                let mut buf = match job.buf {
+                    Some(b) if b.width() == job.w && b.height() == job.h => b,
+                    _ => SharedPixelBuffer::<Rgba8Pixel>::new(job.w, job.h),
+                };
+                // If the UI still holds this buffer, this copies it first (never draws over a frame on screen).
+                scenes::render_front_into(job.scene, job.a, buf.make_mut_bytes(), job.w, job.h, job.strips);
+                let ms = start.elapsed().as_secs_f64() * 1000.0;
+                let at_rest = job.at_rest;
+                let _ = slint::invoke_from_event_loop(move || with_app(|app| app.frame_done(buf, ms, at_rest)));
+            }
+        })
+        .expect("backdrop thread");
+    tx
 }
 
 fn premultiplied_image(buf: SharedPixelBuffer<Rgba8Pixel>) -> Image {
@@ -161,7 +226,14 @@ struct App {
     timer: TimerState,
     custom: Vec<CustomBg>,
     anim: Anim,
+    /// Background picker thumbnails by id (only while the picker is open).
     images: HashMap<String, Image>,
+    thumbs_pending: bool,
+    thumbs_gen: u64,
+    /// The custom photo background on screen.
+    photo_cache: Option<(String, Image)>,
+    /// The profile photo, decoded once per change (keyed by a hash of its stored text).
+    avatar_cache: Option<(u64, Image)>,
     course_ids: Vec<Option<String>>,
     focus_ids: Vec<Option<String>>,
     selected_found: Option<String>,
@@ -279,102 +351,192 @@ impl App {
     /// all cores; while one is in flight, ticks are skipped, so a slow PC shows fewer frames rather than
     /// lagging. After a stop the motion eases back to the rest pose and the loop goes idle.
     fn animate(&mut self) {
+        // Minimized, hidden in the tray or covered: draw nothing (the loop restarts when it shows again).
+        let ui = self.ui();
+        let win = ui.window();
+        if win.is_minimized() || !win.is_visible() || OCCLUDED.with(|o| o.get()) {
+            self.anim.last = None;
+            stop_anim();
+            return;
+        }
         let now = std::time::Instant::now();
         let dt = self.anim.last.map(|l| now.duration_since(l).as_secs_f64()).unwrap_or(0.0);
         self.anim.last = Some(now);
         let running = self.timer.status == 1;
         self.anim.a.step(dt, running);
         let bg = self.background_id();
-        let size = self.ui().window().size();
+        let size = win.size();
         let (w, h) = (size.width.max(1), size.height.max(1));
         if self.anim.scene_id.as_deref() != Some(bg.as_str()) {
-            self.anim.scene = scenes::scenes().into_iter().find(|s| s.id == bg);
+            self.anim.scene = scenes::scene(&bg);
             self.anim.scene_id = Some(bg.clone());
             self.anim.idle = false;
-            self.ui().set_background_pixel(self.anim.scene.as_ref().and_then(|s| s.pixel).unwrap_or(0) > 1);
+            self.ui().set_background_pixel(self.anim.scene.and_then(|s| s.pixel).unwrap_or(0) > 1);
         }
         // Back layer: redraw when the background or window size changed (one at a time).
-        let key = (bg.clone(), w, h);
-        if key != self.anim.back_key && !self.anim.back_busy {
-            self.anim.back_key = key;
+        if (self.anim.back_key.0.as_str(), self.anim.back_key.1, self.anim.back_key.2) != (bg.as_str(), w, h) && !self.anim.back_busy {
+            self.anim.back_key = (bg.clone(), w, h);
             self.anim.back_gen += 1;
             self.anim.idle = false;
-            match self.anim.scene.clone() {
+            match self.anim.scene {
                 Some(scene) => {
                     self.anim.back_busy = true;
                     let gen = self.anim.back_gen;
                     std::thread::spawn(move || {
-                        let pm = scenes::render_back(&scene, w, h);
+                        let pm = scenes::render_back(scene, w, h);
                         let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(pm.data(), pm.width(), pm.height());
+                        drop(pm);
                         let _ = slint::invoke_from_event_loop(move || with_app(|a| {
                             a.anim.back_busy = false;
                             if a.anim.back_gen == gen { a.ui().set_background_image(premultiplied_image(buf)); }
+                            wake_anim();
                         }));
                     });
                 }
                 None => {
-                    let img = self.image(&bg, 2560, 1600);
+                    let img = self.photo(&bg);
                     self.ui().set_background_image(img);
                 }
             }
         }
         if !running && self.anim.a.k == 0.0 && self.anim.idle {
+            // At rest and already drawn: nothing moves, so stop the loop until something changes.
+            self.anim.last = None;
+            if !self.anim.back_busy { stop_anim(); }
             return;
         }
         // At most ~60 frames a second: smooth, without wasting the CPU.
         if self.anim.busy || self.anim.last_start.is_some_and(|l| now.duration_since(l).as_secs_f64() < 0.0155) {
             return;
         }
-        self.anim.last_start = Some(now);
-        self.anim.busy = true;
-        let (a, scene) = (self.anim.a, self.anim.scene.clone());
-        let at_rest = !running && a.k == 0.0;
-        let q = if at_rest { 1.0 } else { self.anim.quality };
+        let worker = self.anim.worker.get_or_insert_with(spawn_frame_worker).clone();
+        let at_rest = !running && self.anim.a.k == 0.0;
+        // Quality in steps of 1/8, so the frame size (and its buffer) only changes when a step changes.
+        let q = if at_rest { 1.0 } else { ((self.anim.quality * 8.0).round() / 8.0).clamp(0.5, 1.0) };
         let (fw, fh) = (((w as f64 * q) as u32).max(1), ((h as f64 * q) as u32).max(1));
-        std::thread::spawn(move || {
-            let start = std::time::Instant::now();
-            let pm = match &scene {
-                Some(s) => scenes::render_front(s, a, fw, fh),
-                None => scenes::render_motes(a, fw, fh),
-            };
-            let ms = start.elapsed().as_secs_f64() * 1000.0;
-            let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(pm.data(), pm.width(), pm.height());
-            let _ = slint::invoke_from_event_loop(move || with_app(|app| {
-                app.ui().set_background_moving(premultiplied_image(buf));
-                app.anim.busy = false;
-                if at_rest { app.anim.idle = true; }
-                // Keep ~60 fps: draw the front a little smaller on a slow PC, sharper again when there is time.
-                if ms > 20.0 { app.anim.quality = (app.anim.quality * 0.92).max(0.5); }
-                else if ms < 9.0 { app.anim.quality = (app.anim.quality * 1.04).min(1.0); }
-            }));
-            // Start the next frame as soon as this one is shown (drawing runs back to back, not one per tick).
-            if !at_rest {
-                let _ = slint::invoke_from_event_loop(|| with_app(|app| app.animate()));
-            }
-        });
+        let (fw, fh) = match self.anim.scene { Some(s) => scenes::draw_size(Some(s), fw, fh), None => (fw, fh) };
+        let job = FrameJob { scene: self.anim.scene, a: self.anim.a, w: fw, h: fh, buf: self.anim.spare.take(), at_rest, strips: self.anim.strips };
+        if worker.send(job).is_ok() {
+            self.anim.last_start = Some(now);
+            self.anim.busy = true;
+        } else {
+            self.anim.worker = None;
+        }
     }
 
-    fn image(&mut self, id: &str, w: u32, h: u32) -> Image {
-        let key = format!("{id}-{w}");
-        if let Some(i) = self.images.get(&key) {
+    /// Cheap check from the 4 Hz tick: does the stopped backdrop loop have work again?
+    fn check_anim(&mut self) {
+        let ui = self.ui();
+        let win = ui.window();
+        if win.is_minimized() || !win.is_visible() || OCCLUDED.with(|o| o.get()) { return; }
+        let size = win.size();
+        let changed = self.anim.back_key != (self.background_id(), size.width.max(1), size.height.max(1))
+            || self.anim.scene_id.as_deref() != Some(self.background_id().as_str());
+        if self.timer.status == 1 || self.anim.a.k > 0.0 || !self.anim.idle || changed { wake_anim(); }
+    }
+
+    /// A frame from the worker is ready: show it and keep the previous one for reuse.
+    fn frame_done(&mut self, buf: SharedPixelBuffer<Rgba8Pixel>, ms: f64, at_rest: bool) {
+        self.ui().set_background_moving(premultiplied_image(buf.clone()));
+        self.anim.spare = self.anim.shown.replace(buf);
+        self.anim.busy = false;
+        if at_rest { self.anim.idle = true; }
+        // Keep ~60 fps for the least CPU: a frame drawn in 9–14 ms is on time. Faster than that, use fewer
+        // strips (less total work), then full sharpness; slower, more strips first, and only then a
+        // slightly smaller front layer.
+        let (fewest, most) = scenes::strip_range();
+        self.anim.frames_since_probe += 1;
+        if ms > 14.0 && self.anim.strips < most {
+            self.anim.strips = (self.anim.strips + 2).min(most);
+            self.anim.frames_since_probe = 0;
+        } else if ms > 20.0 {
+            self.anim.quality = (self.anim.quality * 0.92).max(0.5);
+        } else if ms < 9.0 {
+            if self.anim.quality < 1.0 { self.anim.quality = (self.anim.quality * 1.04).min(1.0); }
+            else if self.anim.strips > fewest { self.anim.strips -= 1; }
+        } else if self.anim.frames_since_probe >= 120 && self.anim.strips > fewest {
+            // On time but not fast: every ~2 s try one strip fewer, so a busy moment that pushed the
+            // count up does not keep it there.
+            self.anim.strips -= 1;
+            self.anim.frames_since_probe = 0;
+        }
+        // Start the next frame as soon as this one is shown (drawing runs back to back, not one per tick).
+        if std::env::var_os("CPOMO_FPS_LOG").is_some() {
+            thread_local! { static FPS: std::cell::Cell<(u32, f64, Option<Instant>)> = const { std::cell::Cell::new((0, 0.0, None)) }; }
+            FPS.with(|f| {
+                let (n, total, start) = f.get();
+                let start = start.unwrap_or_else(Instant::now);
+                let (n, total) = (n + 1, total + ms);
+                let el = start.elapsed().as_secs_f64();
+                if el >= 2.0 {
+                    let sz = self.ui().window().size();
+                    println!("fps {:.1}, draw {:.1} ms, quality {:.2}, strips {}, window {}x{}", n as f64 / el, total / n as f64, self.anim.quality, self.anim.strips, sz.width, sz.height);
+                    f.set((0, 0.0, Some(Instant::now())));
+                } else {
+                    f.set((n, total, Some(start)));
+                }
+            });
+        }
+        if !at_rest { self.animate(); } else { wake_anim(); }
+    }
+
+    /// A custom photo background, decoded to at most 2560×1600 (never the full file), one at a time.
+    fn photo(&mut self, id: &str) -> Image {
+        if let Some((pid, img)) = &self.photo_cache {
+            if pid == id { return img.clone(); }
+        }
+        let img = self.custom.iter().find(|c| c.id == id)
+            .and_then(|c| image::open(&c.path).ok())
+            .map(|i| { let i = i.thumbnail(2560, 1600).to_rgba8(); rgba_image(i.as_raw(), i.width(), i.height()) })
+            .unwrap_or_default();
+        self.photo_cache = Some((id.to_string(), img.clone()));
+        img
+    }
+
+    /// A background picker thumbnail if it is ready. Missing ones are drawn together on worker threads
+    /// (never on the UI thread); the gallery refreshes when they arrive. All are dropped when the picker closes.
+    fn thumb(&mut self, id: &str) -> Image {
+        if let Some(i) = self.images.get(id) {
             return i.clone();
         }
-        let img = if let Some(c) = self.custom.iter().find(|c| c.id == id) {
-            image::open(&c.path)
-                .ok()
-                .map(|i| {
-                    let i = i.thumbnail(w * 2, h * 2).to_rgba8();
-                    rgba_image(i.as_raw(), i.width(), i.height())
-                })
-                .unwrap_or_default()
-        } else if let Some(s) = scenes::scenes().into_iter().find(|s| s.id == id) {
-            let pm = scenes::render(&s, w, h);
-            rgba_image(&scenes::to_rgba(&pm), w, h)
-        } else {
-            Image::default()
-        };
-        self.images.insert(key, img.clone());
-        img
+        if !self.thumbs_pending {
+            self.thumbs_pending = true;
+            let want: Vec<(String, Option<PathBuf>)> = scenes::scenes().iter().map(|s| (s.id.clone(), None))
+                .chain(self.custom.iter().map(|c| (c.id.clone(), Some(c.path.clone()))))
+                .filter(|(id, _)| !self.images.contains_key(id))
+                .collect();
+            let gen = self.thumbs_gen;
+            std::thread::spawn(move || {
+                // One after another: each thumbnail is itself drawn on all cores.
+                let done: Vec<(String, SharedPixelBuffer<Rgba8Pixel>)> = want.into_iter().filter_map(|(id, path)| {
+                    let rgba = match path {
+                        Some(p) => image::open(p).ok()?.thumbnail(560, 320).to_rgba8(),
+                        None => {
+                            let pm = scenes::render(scenes::scene(&id)?, 280, 160);
+                            image::RgbaImage::from_raw(280, 160, scenes::to_rgba(&pm))?
+                        }
+                    };
+                    Some((id, SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height())))
+                }).collect();
+                let _ = slint::invoke_from_event_loop(move || with_app(|a| {
+                    if a.thumbs_gen != gen { return; }
+                    a.thumbs_pending = false;
+                    for (id, buf) in done { a.images.insert(id, Image::from_rgba8(buf)); }
+                    a.refresh_settings();
+                }));
+            });
+        }
+        Image::default()
+    }
+
+    /// The picker closed: let go of every thumbnail.
+    fn release_thumbs(&mut self) {
+        self.thumbs_gen += 1;
+        self.thumbs_pending = false;
+        if !self.images.is_empty() {
+            self.images.clear();
+            self.ui().set_scene_rows(model(vec![]));
+        }
     }
 
     fn backgrounds_dir(&self) -> PathBuf {
@@ -427,7 +589,7 @@ impl App {
     }
 
     fn rotate_background(&mut self) {
-        let mut ids: Vec<String> = scenes::scenes().into_iter().map(|s| s.id).collect();
+        let mut ids: Vec<String> = scenes::scenes().iter().map(|s| s.id.clone()).collect();
         ids.extend(self.custom.iter().map(|c| c.id.clone()));
         let cur = self.background_id();
         ids.retain(|i| *i != cur);
@@ -451,18 +613,19 @@ impl App {
             1 => return,
             _ => {}
         }
-        self.timer.segment_start = Some(Instant::now());
+        self.timer.segment_start = Some(SystemTime::now());
         if self.timer.mode != 3 {
-            self.timer.end = Some(Instant::now() + Duration::from_secs(self.timer.remaining as u64));
+            self.timer.end = Some(SystemTime::now() + Duration::from_secs(self.timer.remaining.max(0) as u64));
         }
         self.timer.status = 1;
+        wake_anim();
         self.apply_noise();
         self.refresh();
     }
 
     fn accumulate(&mut self) {
         if let Some(s) = self.timer.segment_start.take() {
-            self.timer.focused += s.elapsed().as_secs_f64().round() as i64;
+            self.timer.focused += s.elapsed().unwrap_or_default().as_secs_f64().round() as i64;
         }
     }
 
@@ -472,7 +635,7 @@ impl App {
         }
         self.accumulate();
         if let Some(e) = self.timer.end.take() {
-            self.timer.remaining = e.saturating_duration_since(Instant::now()).as_secs_f64().ceil() as i64;
+            self.timer.remaining = e.duration_since(SystemTime::now()).unwrap_or_default().as_secs_f64().ceil() as i64;
         }
         self.timer.status = 2;
         self.audio.noise("none", 0.0);
@@ -527,9 +690,9 @@ impl App {
         }
         if self.timer.status == 1 {
             if self.timer.mode == 3 {
-                self.timer.elapsed = self.timer.focused + self.timer.segment_start.map(|s| s.elapsed().as_secs() as i64).unwrap_or(0);
+                self.timer.elapsed = self.timer.focused + self.timer.segment_start.map(|s| s.elapsed().unwrap_or_default().as_secs() as i64).unwrap_or(0);
             } else if let Some(e) = self.timer.end {
-                self.timer.remaining = e.saturating_duration_since(Instant::now()).as_secs_f64().ceil() as i64;
+                self.timer.remaining = e.duration_since(SystemTime::now()).unwrap_or_default().as_secs_f64().ceil() as i64;
                 if self.timer.remaining <= 0 {
                     self.accumulate();
                     self.finish(false);
@@ -981,6 +1144,8 @@ impl App {
     }
 
     fn refresh(&mut self) {
+        // Anything may have changed (background, timer): let the backdrop loop look again.
+        wake_anim();
         let Some(ui) = self.ui.upgrade() else { return };
         self.apply_theme();
         let d = &self.data;
@@ -994,14 +1159,27 @@ impl App {
         ui.set_profile_subtitle(ss(d.profile.subtitle()));
         ui.set_education(ss(if d.profile.education.is_empty() { "college" } else { d.profile.education.as_str() }));
         ui.set_degree_name(ss(&d.profile.degree_name));
-        let avatar = base64::engine::general_purpose::STANDARD
-            .decode(&d.profile.avatar_jpeg_b64)
-            .ok()
-            .and_then(|b| image::load_from_memory(&b).ok())
-            .map(|i| {
-                let i = i.to_rgba8();
-                rgba_image(i.as_raw(), i.width(), i.height())
-            });
+        let avatar = if d.profile.avatar_jpeg_b64.is_empty() { None } else {
+            use std::hash::{Hash, Hasher};
+            let mut hs = std::collections::hash_map::DefaultHasher::new();
+            d.profile.avatar_jpeg_b64.hash(&mut hs);
+            let key = hs.finish();
+            match &self.avatar_cache {
+                Some((k, img)) if *k == key => Some(img.clone()),
+                _ => {
+                    let img = base64::engine::general_purpose::STANDARD
+                        .decode(&d.profile.avatar_jpeg_b64)
+                        .ok()
+                        .and_then(|b| image::load_from_memory(&b).ok())
+                        .map(|i| {
+                            let i = i.to_rgba8();
+                            rgba_image(i.as_raw(), i.width(), i.height())
+                        });
+                    self.avatar_cache = img.clone().map(|i| (key, i));
+                    img
+                }
+            }
+        };
         ui.set_has_avatar(avatar.is_some());
         ui.set_avatar(avatar.unwrap_or_default());
         ui.set_view(ss(&self.view));
@@ -1350,10 +1528,10 @@ impl App {
             let all = scenes::scenes();
             let cats = scenes::categories();
             // Built-in scenes grouped by category (heading row, then rows of four), then your own backgrounds.
-            for cat in &cats {
+            for cat in cats {
                 let mut thumbs: Vec<SceneThumb> = vec![];
                 for sc in all.iter().filter(|s| s.category.as_deref().unwrap_or(&cats[0]) == cat) {
-                    let img = self.image(&sc.id, 280, 160);
+                    let img = self.thumb(&sc.id);
                     thumbs.push(SceneThumb { id: ss(&sc.id), name: ss(&sc.name), img, selected: bg == sc.id, custom: false });
                 }
                 rows.push(SceneRow { title: ss(cat), items: model(vec![]) });
@@ -1362,7 +1540,7 @@ impl App {
             let mut thumbs: Vec<SceneThumb> = vec![];
             let customs: Vec<(String,)> = self.custom.iter().map(|c| (c.id.clone(),)).collect();
             for (id,) in customs {
-                let img = self.image(&id, 280, 160);
+                let img = self.thumb(&id);
                 thumbs.push(SceneThumb { id: ss(&id), name: ss("Custom"), img, selected: bg == id, custom: true });
             }
             thumbs.push(SceneThumb { id: ss("__add"), name: ss(""), img: Image::default(), selected: false, custom: false });
@@ -1651,6 +1829,10 @@ fn main() -> Result<(), slint::PlatformError> {
         custom: vec![],
         anim: Anim::default(),
         images: HashMap::new(),
+        thumbs_pending: false,
+        thumbs_gen: 0,
+        photo_cache: None,
+        avatar_cache: None,
         course_ids: vec![],
         focus_ids: vec![],
         selected_found: None,
@@ -2200,7 +2382,8 @@ fn main() -> Result<(), slint::PlatformError> {
         if let Some(c) = a.custom.iter().find(|c| c.id == id.as_str()) {
             let _ = std::fs::remove_file(&c.path);
         }
-        a.images.retain(|k, _| !k.starts_with(id.as_str()));
+        a.images.remove(id.as_str());
+        if a.photo_cache.as_ref().is_some_and(|(p, _)| p == id.as_str()) { a.photo_cache = None; }
         a.load_custom();
         if a.data.settings.selected_background_id == id.as_str() {
             a.update_settings(|s| s["selected_background_id"] = "misty_lake".into());
@@ -2305,18 +2488,35 @@ fn main() -> Result<(), slint::PlatformError> {
 
     // Re-render the scene gallery when the Appearance tab opens (thumbnails are lazy).
     // Backdrop animation (up to 60 fps while animating; idle at rest).
-    let anim_timer = slint::Timer::default();
-    anim_timer.start(slint::TimerMode::Repeated, Duration::from_millis(16), move || with_app(|a| a.animate()));
+    wake_anim();
+    {
+        // Covered windows draw nothing; a resize or showing again redraws at once.
+        use slint::winit_030::{winit::event::WindowEvent, EventResult, WinitWindowAccessor};
+        ui.window().on_winit_window_event(|_, ev| {
+            match ev {
+                WindowEvent::Occluded(o) => {
+                    OCCLUDED.with(|c| c.set(*o));
+                    if !*o { wake_anim(); }
+                }
+                WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } | WindowEvent::Focused(true) => wake_anim(),
+                _ => {}
+            }
+            EventResult::Propagate
+        });
+    }
     let weak = ui.as_weak();
     let mut last_tab = (false, -1);
     let timer = slint::Timer::default();
     timer.start(slint::TimerMode::Repeated, Duration::from_millis(250), move || {
         with_app(|a| a.tick());
+        // Restart the backdrop loop if something needs drawing (timer running, new background or size, shown again).
+        with_app(|a| a.check_anim());
         if let Some(ui) = weak.upgrade() {
             let tab = (ui.get_show_settings(), ui.get_settings_tab());
             if tab != last_tab {
                 last_tab = tab;
-                with_app(|a| a.refresh_settings());
+                // Leaving the Appearance tab (or closing Settings) frees the background thumbnails.
+                with_app(|a| { if tab != (true, 4) { a.release_thumbs(); } a.refresh_settings(); });
             }
         }
         if let Some(id) = tray_poll() {
@@ -2334,6 +2534,11 @@ fn main() -> Result<(), slint::PlatformError> {
             }
         }
     });
+
+    // Developer aid: CPOMO_START_TIMER=1 opens the Focus screen and starts the timer (CPU measurements).
+    if std::env::var_os("CPOMO_START_TIMER").is_some() {
+        slint::Timer::single_shot(Duration::from_secs(1), || with_app(|a| { a.view = "focus".into(); a.refresh(); a.start(); }));
+    }
 
     // Developer aid: CPOMO_SNAPSHOT_DIR=<dir> saves PNGs of each main screen, then quits.
     let _snap_timer = std::env::var("CPOMO_SNAPSHOT_DIR").ok().map(|dir| {
@@ -2358,6 +2563,7 @@ fn main() -> Result<(), slint::PlatformError> {
                 a.ui().set_show_profile(false);
                 a.ui().set_show_import(false);
                 if step != "editor" { a.ui().set_show_editor(false); }
+                if step != "taskmenu" && step != "modemenu" { a.ui().set_test_menu(0); }
                 if step != "color" { a.ui().set_show_course_color(false); }
                 if !step.starts_with("menu") { a.ui().set_menu_open(false); }
                 if let Some(n) = step.strip_prefix("onboard:") {

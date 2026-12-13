@@ -114,6 +114,26 @@ final class CoreTests: XCTestCase {
     }
 
     /// Frame cost of the animated layer at Retina full-window size (prints only; run with CPOMO_BENCH=1).
+    /// CPU time and wall time per front-layer frame at 3024x1718 (CPOMO_BENCH=1; CPOMO_STRIPS=n).
+    func testFrameCPU() throws {
+        guard ProcessInfo.processInfo.environment["CPOMO_BENCH"] != nil else { return }
+        let strips = Int(ProcessInfo.processInfo.environment["CPOMO_STRIPS"] ?? "") ?? 0
+        _ = strips
+        func cpu() -> Double { var r = rusage(); getrusage(RUSAGE_SELF, &r)
+            return Double(r.ru_utime.tv_sec + r.ru_stime.tv_sec) + Double(r.ru_utime.tv_usec + r.ru_stime.tv_usec) / 1e6 }
+        let surf = try XCTUnwrap(SceneLibrary.makeSurface(width: 3024, height: 1718))
+        var tc = 0.0, tw = 0.0, n = 0
+        for round in 0..<3 {
+            for id in ["misty_lake", "aurora_borealis", "midnight_tokyo", "under_ocean"] {
+                let s = try XCTUnwrap(SceneLibrary.scene(id))
+                let c0 = cpu(), t0 = Date()
+                for f in 0..<40 { let a = SceneLibrary.Anim(t: 3 + Double(f) / 60, tp: 3 + Double(f) / 60, k: 1); SceneLibrary.renderFront(s, a, into: surf, strips: strips) }
+                if round > 0 { tc += cpu() - c0; tw += Date().timeIntervalSince(t0); n += 40 }
+            }
+        }
+        print(String(format: "BENCHCPU cpu %.1f ms/frame, wall %.1f ms/frame", tc * 1000 / Double(n), tw * 1000 / Double(n)))
+    }
+
     func testFrameCost() throws {
         guard ProcessInfo.processInfo.environment["CPOMO_BENCH"] != nil else { return }
         for id in ["misty_lake", "morning_pines", "aurora_borealis", "rainy_window", "midnight_tokyo", "under_ocean", "coral_reef_night", "pcb_midnight"] {

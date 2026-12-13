@@ -6,6 +6,7 @@ use crate::model::{Record, ALL_TABLES};
 use crate::store::{now_ms, Store};
 use crate::sync::SyncEvent;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -66,6 +67,8 @@ pub struct CloudSync {
     force: AtomicBool,
     cycle_lock: Mutex<()>,
     last_cycle: AtomicI64,
+    /// Other devices' snapshot files as last read (modification time and size), with what they said.
+    file_cache: Mutex<HashMap<String, ((Option<std::time::SystemTime>, u64), Device)>>,
 }
 
 /// iCloud for Windows: %USERPROFILE%\iCloudDrive. (On a Mac build: the iCloud Drive folder.)
@@ -131,6 +134,7 @@ impl CloudSync {
             force: AtomicBool::new(false),
             cycle_lock: Mutex::new(()),
             last_cycle: AtomicI64::new(0),
+            file_cache: Mutex::new(HashMap::new()),
         })
     }
 
@@ -244,16 +248,30 @@ impl CloudSync {
             if id == my_id {
                 continue;
             }
+            // An unchanged file (same modification time and size) is not read and parsed again.
+            let stamp = e.metadata().ok().map(|m| (m.modified().ok(), m.len()));
+            if !force {
+                if let (Some(st), Some((cst, dev))) = (stamp, self.file_cache.lock().unwrap().get(id).cloned()) {
+                    if st == cst {
+                        devs.push(dev);
+                        continue;
+                    }
+                }
+            }
             let Ok(bytes) = std::fs::read(e.path()) else { continue };
             let Ok(o) = serde_json::from_slice::<Value>(&bytes) else { continue };
             let upd = o["updated_at"].as_i64().unwrap_or(0);
-            devs.push(Device {
+            let dev = Device {
                 id: id.to_string(),
                 name: o["device_name"].as_str().unwrap_or("Device").to_string(),
                 platform: o["platform"].as_str().unwrap_or("").to_string(),
                 updated_at: upd,
                 is_this: false,
-            });
+            };
+            if let Some(st) = stamp {
+                self.file_cache.lock().unwrap().insert(id.to_string(), (st, dev.clone()));
+            }
+            devs.push(dev);
             let seen_key = format!("cloud_seen_{id}");
             if !force && self.meta(&seen_key).and_then(|s| s.parse::<i64>().ok()) == Some(upd) {
                 continue;
@@ -264,9 +282,8 @@ impl CloudSync {
                 .unwrap_or_default();
             {
                 let store = self.store.lock().unwrap();
-                for r in rows.iter().filter(|r| ALL_TABLES.contains(&r.table.as_str())) {
-                    changed |= store.apply(r).unwrap_or(false);
-                }
+                let rows: Vec<&Record> = rows.iter().filter(|r| ALL_TABLES.contains(&r.table.as_str())).collect();
+                changed |= store.apply_all(&rows);
                 let _ = store.set_meta(&seen_key, &upd.to_string());
             }
         }
@@ -281,7 +298,15 @@ impl CloudSync {
             let o = json!({"format": FORMAT, "app": "College Pomodoro", "device_id": my_id,
                 "device_name": (self.device_name)(), "platform": "windows", "updated_at": now, "rows": rows});
             let tmp = folder.join(format!(".{my_id}.tmp"));
-            let ok = std::fs::write(&tmp, serde_json::to_vec(&o).unwrap_or_default()).is_ok()
+            // Write a temporary file, flush it to disk, then rename it over the old snapshot in one step:
+            // other devices see the old file or the new one, never a half-written one.
+            let write = || -> std::io::Result<()> {
+                use std::io::Write;
+                let mut f = std::fs::File::create(&tmp)?;
+                f.write_all(&serde_json::to_vec(&o).unwrap_or_default())?;
+                f.sync_all()
+            };
+            let ok = write().is_ok()
                 && (std::fs::rename(&tmp, &mine).is_ok() || (std::fs::remove_file(&mine).is_ok() && std::fs::rename(&tmp, &mine).is_ok()));
             if !ok {
                 return self.set_issue("Can't write to the sync folder");

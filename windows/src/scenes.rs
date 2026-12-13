@@ -1,4 +1,5 @@
 //! Procedural focus backgrounds (shared/scenes.json) rendered with tiny-skia.
+use std::sync::{atomic::{AtomicUsize, Ordering}, Condvar, Mutex, OnceLock};
 use crate::theme::Rgb;
 use serde::Deserialize;
 use std::f64::consts::PI;
@@ -139,16 +140,26 @@ struct File {
     categories: Vec<String>,
 }
 
-/// Picker groups, in display order.
-pub fn categories() -> Vec<String> {
-    serde_json::from_str::<File>(SCENES_JSON).unwrap().categories
+/// The scene file, parsed once on first use (parsing it is far too slow to do per frame).
+fn file() -> &'static File {
+    static FILE: std::sync::OnceLock<File> = std::sync::OnceLock::new();
+    FILE.get_or_init(|| serde_json::from_str::<File>(SCENES_JSON).unwrap())
 }
 
-pub fn presets() -> Vec<Preset> {
-    serde_json::from_str::<File>(SCENES_JSON).unwrap().presets
+/// Picker groups, in display order.
+pub fn categories() -> &'static [String] {
+    &file().categories
 }
-pub fn scenes() -> Vec<Scene> {
-    serde_json::from_str::<File>(SCENES_JSON).unwrap().scenes
+
+pub fn presets() -> &'static [Preset] {
+    &file().presets
+}
+pub fn scenes() -> &'static [Scene] {
+    &file().scenes
+}
+/// The scene with this id (built-in scenes only).
+pub fn scene(id: &str) -> Option<&'static Scene> {
+    scenes().iter().find(|s| s.id == id)
 }
 
 pub fn ridge_y(r: &Ridge, x: f64) -> f64 {
@@ -260,23 +271,138 @@ fn tf() -> Transform { Transform::from_translate(0.0, -OFFSET.with(|o| o.get()))
 fn paint(w: u32, h: u32, body: impl Fn(&mut PixmapMut, f32, f32) + Sync) -> Pixmap {
     let (w, h) = (w.max(1), h.max(1));
     let mut pm = Pixmap::new(w, h).unwrap();
-    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-    let bands = if h < 128 { 1 } else { ((h / 48) as usize).clamp(1, threads * 2) };
+    paint_into(pm.data_mut(), w, h, 0, body);
+    pm
+}
+
+/// Clears `data` (premultiplied RGBA, `w`×`h`) and draws `body` into it in horizontal strips, in
+/// parallel on a fixed pool of worker threads (no threads are created per frame, and idle workers sleep
+/// instead of spinning). Each strip clips to itself, so the work divides.
+/// `strips`: how many strips to split the frame into (0 = twice the worker count). Every strip walks the
+/// whole scene (clipped to itself), so more strips finish sooner but cost more CPU in total.
+fn paint_into(data: &mut [u8], w: u32, h: u32, strips: usize, body: impl Fn(&mut PixmapMut, f32, f32) + Sync) {
+    let pool = StripPool::get();
+    let want = if strips == 0 { pool.threads * 2 } else { strips };
+    let bands = if h < 128 { 1 } else { ((h / 48) as usize).clamp(1, want.max(1)) };
     let band_h = (h as usize).div_ceil(bands);
     let row = w as usize * 4;
     let (wf, hf) = (w as f32, h as f32);
-    let body = &body;
-    std::thread::scope(|sc| {
-        for (b, chunk) in pm.data_mut().chunks_mut(band_h * row).enumerate() {
-            sc.spawn(move || {
-                let bh = (chunk.len() / row) as u32;
-                OFFSET.with(|o| o.set((b * band_h) as f32));
-                if let Some(mut p) = PixmapMut::from_bytes(chunk, w, bh) { body(&mut p, wf, hf); }
-                OFFSET.with(|o| o.set(0.0));
-            });
-        }
+    let len = data.len();
+    let base = data.as_mut_ptr() as usize;
+    let bands = len.div_ceil(band_h * row).max(1);
+    pool.run(bands, &|b| {
+        let start = b * band_h * row;
+        let end = (start + band_h * row).min(len);
+        // SAFETY: every band index is handed out exactly once and the bands do not overlap; `run`
+        // returns only after every band is finished, while `data` is still mutably borrowed here.
+        let chunk = unsafe { std::slice::from_raw_parts_mut((base as *mut u8).add(start), end - start) };
+        chunk.fill(0);
+        let bh = (chunk.len() / row) as u32;
+        OFFSET.with(|o| o.set((b * band_h) as f32));
+        if let Some(mut p) = PixmapMut::from_bytes(chunk, w, bh) { body(&mut p, wf, hf); }
+        OFFSET.with(|o| o.set(0.0));
     });
-    pm
+}
+
+/// A fixed set of worker threads that run the strips of one frame at a time.
+struct StripPool {
+    threads: usize,
+    /// One frame at a time (the frame, back-layer and thumbnail threads all draw through here).
+    run_lock: Mutex<()>,
+    state: Mutex<PoolJob>,
+    wake: Condvar,
+    finished: Condvar,
+}
+
+#[derive(Default)]
+struct PoolJob {
+    generation: u64,
+    /// The current job's task, with its lifetime erased (valid until `active` drops to 0).
+    task: Option<(usize, usize)>,
+    count: usize,
+    /// Workers still busy with the current job.
+    active: usize,
+}
+
+static NEXT_BAND: AtomicUsize = AtomicUsize::new(0);
+
+impl StripPool {
+    fn get() -> &'static StripPool {
+        static POOL: OnceLock<StripPool> = OnceLock::new();
+        POOL.get_or_init(|| {
+            let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(1, 16);
+            let pool = StripPool { threads, run_lock: Mutex::new(()), state: Mutex::new(PoolJob::default()), wake: Condvar::new(), finished: Condvar::new() };
+            for i in 1..threads {
+                let _ = std::thread::Builder::new().name(format!("strips-{i}")).spawn(|| StripPool::get().worker());
+            }
+            pool
+        })
+    }
+
+    fn worker(&self) {
+        let mut seen = 0u64;
+        loop {
+            let (task, count) = {
+                let mut st = self.state.lock().unwrap();
+                while st.generation == seen { st = self.wake.wait(st).unwrap(); }
+                seen = st.generation;
+                match st.task { Some(t) => (t, st.count), None => continue }
+            };
+            // SAFETY: `run` keeps the closure alive until this worker reports back below.
+            let f: &(dyn Fn(usize) + Sync) = unsafe { std::mem::transmute::<(usize, usize), &(dyn Fn(usize) + Sync)>(task) };
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| Self::drain(f, count)));
+            let mut st = self.state.lock().unwrap();
+            st.active -= 1;
+            if st.active == 0 { self.finished.notify_all(); }
+        }
+    }
+
+    fn drain(f: &(dyn Fn(usize) + Sync), count: usize) {
+        loop {
+            let i = NEXT_BAND.fetch_add(1, Ordering::SeqCst);
+            if i >= count { break; }
+            f(i);
+        }
+    }
+
+    /// Calls `f(0..count)` spread over all workers and this thread; returns when all are done.
+    fn run(&self, count: usize, f: &(dyn Fn(usize) + Sync)) {
+        let _one = self.run_lock.lock().unwrap_or_else(|e| e.into_inner());
+        if count <= 1 || self.threads == 1 {
+            for i in 0..count { f(i); }
+            return;
+        }
+        NEXT_BAND.store(0, Ordering::SeqCst);
+        {
+            let mut st = self.state.lock().unwrap();
+            // SAFETY: the reference is only used by workers until `active` is back to 0, which is
+            // awaited below before `f` goes out of scope.
+            st.task = Some(unsafe { std::mem::transmute::<&(dyn Fn(usize) + Sync), (usize, usize)>(f) });
+            st.count = count;
+            st.active = self.threads - 1;
+            st.generation += 1;
+        }
+        self.wake.notify_all();
+        Self::drain(f, count);
+        let mut st = self.state.lock().unwrap();
+        while st.active > 0 { st = self.finished.wait(st).unwrap(); }
+        st.task = None;
+    }
+}
+
+/// The front layer at `a` drawn straight into `data` (premultiplied RGBA at `draw_size`; motes when
+/// `scene` is None): the caller's buffer is reused, so no frame-sized allocation per frame.
+pub fn render_front_into(scene: Option<&Scene>, a: Anim, data: &mut [u8], w: u32, h: u32, strips: usize) {
+    match scene {
+        Some(s) => paint_into(data, w, h, strips, |pm, wf, hf| draw_front(pm, s, a, wf, hf)),
+        None => paint_into(data, w, h, strips, |pm, wf, hf| draw_motes(pm, a, wf, hf)),
+    }
+}
+
+/// Strip counts the frame loop chooses between: (fewest, most).
+pub fn strip_range() -> (usize, usize) {
+    let t = StripPool::get().threads;
+    ((t / 2).max(2), t * 2)
 }
 
 /// Whole scene at rest, `w`×`h` (thumbnails and previews; pixel art upscaled without smoothing).
@@ -1138,6 +1264,63 @@ mod tests {
 
 #[cfg(test)]
 mod bench {
+    use super::*;
+
+    fn cpu_secs() -> f64 {
+        let out = std::process::Command::new("ps").args(["-o", "time=", "-p", &std::process::id().to_string()]).output().unwrap();
+        let t = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        t.split(':').fold(0.0, |acc, p| acc * 60.0 + p.parse::<f64>().unwrap_or(0.0))
+    }
+
+    /// The pre-1.9.2 way: new scoped threads for every frame.
+    fn paint_scoped(data: &mut [u8], w: u32, h: u32, body: impl Fn(&mut PixmapMut, f32, f32) + Sync) {
+        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+        let bands = if h < 128 { 1 } else { ((h / 48) as usize).clamp(1, threads * 2) };
+        let band_h = (h as usize).div_ceil(bands);
+        let row = w as usize * 4;
+        let body = &body;
+        std::thread::scope(|sc| {
+            for (b, chunk) in data.chunks_mut(band_h * row).enumerate() {
+                sc.spawn(move || {
+                    chunk.fill(0);
+                    let bh = (chunk.len() / row) as u32;
+                    OFFSET.with(|o| o.set((b * band_h) as f32));
+                    if let Some(mut p) = PixmapMut::from_bytes(chunk, w, bh) { body(&mut p, w as f32, h as f32); }
+                    OFFSET.with(|o| o.set(0.0));
+                });
+            }
+        });
+    }
+
+    /// CPU time and wall time per frame: fixed strip pool vs threads per frame (same process, alternating).
+    #[test]
+    #[ignore]
+    fn frame_cpu() {
+        let (w, h) = (2640u32, 1654u32);
+        let mut buf = vec![0u8; (w * h * 4) as usize];
+        let ids = ["misty_lake", "aurora_borealis", "midnight_tokyo", "under_ocean"];
+        let mut tot = [(0.0, 0.0); 2];
+        let strips = std::env::var("CPOMO_STRIPS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        for round in 0..3 {
+            for (m, name) in ["pool", "scoped"].iter().enumerate() {
+                let (c0, t0) = (cpu_secs(), std::time::Instant::now());
+                let mut n = 0;
+                for id in ids {
+                    let s = scene(id).unwrap();
+                    for k in 0..40 {
+                        let a = Anim { t: 3.0 + k as f64 / 60.0, tp: 3.0 + k as f64 / 60.0, k: 1.0 };
+                        if m == 0 { render_front_into(Some(s), a, &mut buf, w, h, strips) } else { paint_scoped(&mut buf, w, h, |pm, wf, hf| draw_front(pm, s, a, wf, hf)) }
+                        n += 1;
+                    }
+                }
+                let (cpu, wall) = ((cpu_secs() - c0) * 1000.0 / n as f64, t0.elapsed().as_secs_f64() * 1000.0 / n as f64);
+                tot[m].0 += cpu; tot[m].1 += wall;
+                println!("round {round} {name}: cpu {cpu:.1} ms/frame, wall {wall:.1} ms/frame");
+            }
+        }
+        println!("avg pool cpu {:.1} wall {:.1} | scoped cpu {:.1} wall {:.1}", tot[0].0 / 3.0, tot[0].1 / 3.0, tot[1].0 / 3.0, tot[1].1 / 3.0);
+    }
+
     #[test]
     #[ignore]
     fn frame_cost() {

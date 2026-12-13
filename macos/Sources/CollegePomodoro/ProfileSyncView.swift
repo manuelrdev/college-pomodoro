@@ -6,6 +6,7 @@ import SwiftUI
 /// Profile card → Cloud Sync card (iCloud Drive / Google Drive, synced devices, optional Wi‑Fi) → footer.
 struct ProfileView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var syncTicker: SyncTicker
     @Environment(\.md) var md
     @Environment(\.dismiss) var dismiss
     @State private var name = ""
@@ -145,7 +146,7 @@ struct ProfileView: View {
     // MARK: cloud sync
 
     var cloudCard: some View {
-        let _ = model.syncTick
+        let _ = syncTicker.tick
         let cloud = model.cloud
         let provider = cloud.provider
         return GlassCard {

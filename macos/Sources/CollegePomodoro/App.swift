@@ -20,6 +20,7 @@ struct CollegePomodoroApp: App {
         WindowGroup("College Pomodoro", id: "main") {
             RootView()
                 .environmentObject(model)
+                .environmentObject(model.syncTicker)
                 .frame(minWidth: 1040, minHeight: 680)
         }
         .windowStyle(.hiddenTitleBar)

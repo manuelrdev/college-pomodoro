@@ -199,12 +199,22 @@ struct CircleCheck: View {
 }
 
 struct Avatar: View {
+    /// Decoded photos by their stored text, so the JPEG is not decoded again on every redraw.
+    private static let cache: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.countLimit = 4; return c }()
+    static func decoded(_ b64: String) -> NSImage? {
+        guard !b64.isEmpty else { return nil }
+        if let i = cache.object(forKey: b64 as NSString) { return i }
+        guard let data = Data(base64Encoded: b64), let img = NSImage(data: data) else { return nil }
+        cache.setObject(img, forKey: b64 as NSString)
+        return img
+    }
+
     @Environment(\.md) var md
     let profile: Profile
     var size: CGFloat = 30
     var body: some View {
         Group {
-            if let data = Data(base64Encoded: profile.avatarJpegB64), let img = NSImage(data: data) {
+            if let img = Self.decoded(profile.avatarJpegB64) {
                 Image(nsImage: img).resizable().scaledToFill()
             } else {
                 Group {

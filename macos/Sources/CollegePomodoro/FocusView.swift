@@ -30,8 +30,13 @@ struct FocusCanvas: View {
     /// Focus mode: the minimal controls show for a moment after the mouse moves.
     @State private var showControls = false
     @State private var hideTask: Task<Void, Never>?
+    @State private var lastPoke = PokeTime()
 
     func revealControls() {
+        // Mouse moves arrive many times a second: restart the hide countdown at most ~3 times a second.
+        let now = Date()
+        if showControls, now.timeIntervalSince(lastPoke.date) < 0.3 { return }
+        lastPoke.date = now
         withAnimation(.easeOut(duration: 0.25)) { showControls = true }
         hideTask?.cancel()
         hideTask = Task { @MainActor in
@@ -384,3 +389,6 @@ struct Forest: View {
         }
     }
 }
+
+/// When the focus-mode controls were last revealed (a class, so updating it does not redraw the view).
+final class PokeTime { var date = Date.distantPast }

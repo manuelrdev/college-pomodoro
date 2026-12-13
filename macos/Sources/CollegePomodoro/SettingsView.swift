@@ -96,6 +96,7 @@ struct GeneralTab: View {
 
 struct SyncSection: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var syncTicker: SyncTicker
     @Environment(\.md) var md
     var initialMode: String? = nil
     /// Inside the Profile & Sync sheet: no section title, the status row is shown by the sheet itself.
@@ -109,7 +110,7 @@ struct SyncSection: View {
     @State private var deviceName = ""
 
     var body: some View {
-        let _ = model.syncTick
+        let _ = syncTicker.tick
         if compact {
             VStack(alignment: .leading, spacing: 0) { rows(statusRow: true) }
         } else {
@@ -381,6 +382,7 @@ struct AppearanceTab: View {
         }
         Section2(title: "Timer Background") {
             ToggleRow(title: "Change background every new session", isOn: settingBinding(model, \.rotateBackgroundEverySession))
+                .onDisappear { model.thumbnails.release() }
             Divider()
             // Built-in scenes grouped by category, then your own backgrounds.
             ForEach(SceneLibrary.categories, id: \.self) { cat in
@@ -425,9 +427,7 @@ struct AppearanceTab: View {
         let on = model.settings.selectedBackgroundId == id
         return Button { model.updateSettings { $0.selectedBackgroundId = id } } label: {
             ZStack(alignment: .bottomLeading) {
-                if let img = model.backgroundImage(id, width: 320, height: 200) {
-                    Image(decorative: img, scale: 1).resizable().scaledToFill().frame(height: 78).clipped()
-                }
+                ThumbImage(thumbs: model.thumbnails, id: id, photo: model.customBackgrounds.first { $0.id == id }?.url)
                 // Soft dark shade under the name so it reads on light scenes too.
                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom).frame(height: 30)
                 Text(name).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white).shadow(radius: 2).padding(6)
@@ -436,6 +436,20 @@ struct AppearanceTab: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.row))
             .overlay(RoundedRectangle(cornerRadius: Radius.row).stroke(on ? md.primary : .clear, lineWidth: 3))
         }.buttonStyle(.plain)
+    }
+}
+
+/// One picker thumbnail; only it redraws when its picture arrives.
+struct ThumbImage: View {
+    @ObservedObject var thumbs: Thumbnails
+    let id: String
+    let photo: URL?
+    var body: some View {
+        if let img = thumbs.image(id, photo: photo) {
+            Image(decorative: img, scale: 1).resizable().scaledToFill().frame(height: 78).clipped().transition(.opacity)
+        } else {
+            Color.black.opacity(0.15).frame(height: 78)
+        }
     }
 }
 

@@ -104,13 +104,38 @@ public enum SceneLibrary {
         return v - floor(v)
     }
 
+    /// One shared sRGB colour space (creating one per draw call showed up in frame profiles).
+    static let srgb = CGColorSpace(name: CGColorSpace.sRGB)!
+
+    /// Every colour the scene file uses, parsed once. Read-only after start-up, so the parallel strip
+    /// renderers can look colours up without a lock (no string parsing inside the 60 fps loop).
+    private static let rgbTable: [String: (CGFloat, CGFloat, CGFloat)] = {
+        var t: [String: (CGFloat, CGFloat, CGFloat)] = [:]
+        let src = SharedData.scenes
+        var i = src.startIndex
+        while let r = src[i...].firstIndex(of: "#") {
+            let end = src.index(r, offsetBy: 7, limitedBy: src.endIndex) ?? src.endIndex
+            let hex = String(src[r..<end])
+            if t[hex] == nil, let c = RGB(hex: hex) { t[hex] = (CGFloat(c.r) / 255, CGFloat(c.g) / 255, CGFloat(c.b) / 255) }
+            i = src.index(after: r)
+        }
+        // Colours written in the drawing code itself.
+        for hex in ["#000000", "#10202A", "#141A1F", "#74D0F5", "#BDF0FF", "#C8F06A", "#D2EAF4", "#D7F3FF", "#D8FFB0", "#F4FFB8", "#FFB040", "#FFFFFF"]
+        where t[hex] == nil {
+            if let c = RGB(hex: hex) { t[hex] = (CGFloat(c.r) / 255, CGFloat(c.g) / 255, CGFloat(c.b) / 255) }
+        }
+        return t
+    }()
+
     static func color(_ hex: String, _ a: Double = 1) -> CGColor {
+        let alpha = CGFloat(max(0, min(1, a)))
+        if let c = rgbTable[hex] { return CGColor(srgbRed: c.0, green: c.1, blue: c.2, alpha: alpha) }
         let c = RGB(hex: hex) ?? RGB(128, 128, 128)
-        return CGColor(srgbRed: CGFloat(c.r) / 255, green: CGFloat(c.g) / 255, blue: CGFloat(c.b) / 255, alpha: CGFloat(max(0, min(1, a))))
+        return CGColor(srgbRed: CGFloat(c.r) / 255, green: CGFloat(c.g) / 255, blue: CGFloat(c.b) / 255, alpha: alpha)
     }
 
     static func vgrad(_ ctx: CGContext, _ y0: CGFloat, _ y1: CGFloat, _ stops: [(CGFloat, CGColor)], clip: CGRect) {
-        let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: stops.map(\.1) as CFArray, locations: stops.map(\.0))!
+        let g = CGGradient(colorsSpace: srgb, colors: stops.map(\.1) as CFArray, locations: stops.map(\.0))!
         ctx.saveGState(); ctx.clip(to: clip)
         ctx.drawLinearGradient(g, start: CGPoint(x: 0, y: y0), end: CGPoint(x: 0, y: y1), options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
         ctx.restoreGState()
@@ -152,7 +177,7 @@ public enum SceneLibrary {
         guard let img = paint(width: w, height: h, { ctx, W, H in drawBack(ctx, s, W, H); drawFront(ctx, s, .rest, W, H) }) else { return nil }
         if w == width && h == height { return img }
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+                                  space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         ctx.interpolationQuality = .none
         ctx.draw(img, in: CGRect(x: 0, y: 0, width: width, height: height))
         return ctx.makeImage()
@@ -182,19 +207,21 @@ public enum SceneLibrary {
         let props: [CFString: Any] = [kIOSurfaceWidth: width, kIOSurfaceHeight: height, kIOSurfaceBytesPerElement: 4,
                                       kIOSurfacePixelFormat: 0x4247_5241 /* 'BGRA' */]
         guard let surf = IOSurfaceCreate(props as CFDictionary) else { return nil }
-        if let cs = CGColorSpace(name: CGColorSpace.sRGB), let pl = cs.copyPropertyList() {
+        if let pl = srgb.copyPropertyList() {
             IOSurfaceSetValue(surf, kIOSurfaceColorSpace, pl)
         }
         return surf
     }
 
     /// The front layer at `a` drawn straight into `surf` (sized with `drawSize`); motes when `s` is nil.
-    public static func renderFront(_ s: FocusScene?, _ a: Anim, into surf: IOSurfaceRef) {
+    /// `strips`: how many strips to split the frame into (0 = twice the core count). Every strip walks
+    /// the whole scene clipped to itself, so more strips finish sooner but cost more CPU in total.
+    public static func renderFront(_ s: FocusScene?, _ a: Anim, into surf: IOSurfaceRef, strips stripCount: Int = 0) {
         IOSurfaceLock(surf, [], nil)
         defer { IOSurfaceUnlock(surf, [], nil) }
         let w = IOSurfaceGetWidth(surf), h = IOSurfaceGetHeight(surf), bpr = IOSurfaceGetBytesPerRow(surf)
         let base = IOSurfaceGetBaseAddress(surf)
-        strips(base, width: w, height: h, bytesPerRow: bpr,
+        strips(base, width: w, height: h, bytesPerRow: bpr, count: stripCount,
                info: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) { ctx, W, H in
             if let s { drawFront(ctx, s, a, W, H) } else { drawMotes(ctx, a, W, H) }
         }
@@ -202,10 +229,17 @@ public enum SceneLibrary {
 
     /// Clears `base` and draws `body` into it in horizontal strips, in parallel on all cores (each strip
     /// clips to itself, so the work divides). Top-left origin.
-    static func strips(_ base: UnsafeMutableRawPointer, width: Int, height: Int, bytesPerRow bpr: Int, info: UInt32,
+    /// Strip counts the frame loop chooses between: (fewest, most).
+    public static var stripRange: (Int, Int) {
+        let n = ProcessInfo.processInfo.activeProcessorCount
+        return (max(2, n / 2), n * 2)
+    }
+
+    static func strips(_ base: UnsafeMutableRawPointer, width: Int, height: Int, bytesPerRow bpr: Int, count: Int = 0, info: UInt32,
                        _ body: (CGContext, CGFloat, CGFloat) -> Void) {
-        let space = CGColorSpace(name: CGColorSpace.sRGB)!
-        let bands = height < 128 ? 1 : min(max(1, height / 48), ProcessInfo.processInfo.activeProcessorCount * 2)
+        let space = srgb
+        let want = count > 0 ? count : ProcessInfo.processInfo.activeProcessorCount * 2
+        let bands = height < 128 ? 1 : min(max(1, height / 48), want)
         let bandH = (height + bands - 1) / bands
         DispatchQueue.concurrentPerform(iterations: bands) { b in
             let y0 = b * bandH, h = min(bandH, height - y0)
@@ -227,7 +261,7 @@ public enum SceneLibrary {
         guard width > 0, height > 0 else { return nil }
         let bpr = width * 4, size = bpr * height
         let data = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 64)
-        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let space = srgb
         let info = CGImageAlphaInfo.premultipliedLast.rawValue
         strips(data, width: width, height: height, bytesPerRow: bpr, info: info, body)
         guard let provider = CGDataProvider(dataInfo: nil, data: data, size: size, releaseData: { _, p, _ in p.deallocate() }) else {
@@ -335,7 +369,7 @@ public enum SceneLibrary {
                     let hx = 0.15 + 0.7 * hash(n, 41), hy = 0.08 + 0.3 * hash(n, 42)
                     let head = CGPoint(x: CGFloat(hx + 0.18 * p) * W, y: CGFloat(hy + 0.10 * p) * H)
                     let tail = CGPoint(x: head.x - 0.09 * W, y: head.y - 0.05 * H)
-                    let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color("#FFFFFF", 0), color("#FFFFFF", 0.8 * sin(p * .pi) * k)] as CFArray, locations: [0, 1])!
+                    let g = CGGradient(colorsSpace: srgb, colors: [color("#FFFFFF", 0), color("#FFFFFF", 0.8 * sin(p * .pi) * k)] as CFArray, locations: [0, 1])!
                     ctx.saveGState()
                     ctx.setLineWidth(max(1, W / 700)); ctx.setLineCap(.round)
                     ctx.move(to: tail); ctx.addLine(to: head); ctx.replacePathWithStrokedPath(); ctx.clip()
@@ -461,7 +495,7 @@ public enum SceneLibrary {
         // Oscilloscope scan beam.
         if let sc = s.scan, k > 0.001 {
             let x = CGFloat(frac(tp * 0.12)) * W
-            let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color(sc, 0), color(sc, 0.22 * k)] as CFArray, locations: [0, 1])!
+            let g = CGGradient(colorsSpace: srgb, colors: [color(sc, 0), color(sc, 0.22 * k)] as CFArray, locations: [0, 1])!
             ctx.saveGState(); ctx.clip(to: CGRect(x: x - 0.08 * W, y: 0, width: 0.08 * W, height: H))
             ctx.drawLinearGradient(g, start: CGPoint(x: x - 0.08 * W, y: 0), end: CGPoint(x: x, y: 0), options: [])
             ctx.restoreGState()
@@ -699,7 +733,7 @@ public enum SceneLibrary {
     }
 
     static func radial(_ ctx: CGContext, _ c: CGPoint, _ r: CGFloat, _ stops: [(CGFloat, CGColor)]) {
-        let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: stops.map(\.1) as CFArray, locations: stops.map(\.0))!
+        let g = CGGradient(colorsSpace: srgb, colors: stops.map(\.1) as CFArray, locations: stops.map(\.0))!
         ctx.drawRadialGradient(g, startCenter: c, startRadius: 0, endCenter: c, endRadius: r, options: [])
     }
 
@@ -744,7 +778,7 @@ public enum SceneLibrary {
         let p = CGMutablePath()
         p.move(to: tail); p.addLine(to: CGPoint(x: head.x + nx, y: head.y + ny)); p.addLine(to: CGPoint(x: head.x - nx, y: head.y - ny)); p.closeSubpath()
         ctx.saveGState(); ctx.addPath(p); ctx.clip()
-        let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [color(m.color, 0), color(m.color, 0.9 * alpha)] as CFArray, locations: [0, 1])!
+        let g = CGGradient(colorsSpace: srgb, colors: [color(m.color, 0), color(m.color, 0.9 * alpha)] as CFArray, locations: [0, 1])!
         ctx.drawLinearGradient(g, start: tail, end: head, options: [])
         ctx.restoreGState()
         radial(ctx, head, w * 3, [(0, color("#FFFFFF", 0.9 * alpha)), (1, color(m.color, 0))])
@@ -831,7 +865,7 @@ public enum SceneLibrary {
             let len = 0.05 + 0.12 * hash(d, 33)
             let al = (0.10 + 0.12 * hash(d, 35)) * (1 + 0.35 * a.k * sin(a.t * 1.6 + d))
             let rect = CGRect(x: CGFloat(x) * W, y: CGFloat(yy) * H, width: CGFloat(len) * W, height: max(1.5, H / 500))
-            let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
+            let g = CGGradient(colorsSpace: srgb,
                                colors: [color("#D2EAF4", 0), color("#D2EAF4", al), color("#D2EAF4", 0)] as CFArray, locations: [0, 0.5, 1])!
             ctx.saveGState(); ctx.clip(to: rect)
             ctx.drawLinearGradient(g, start: CGPoint(x: rect.minX, y: 0), end: CGPoint(x: rect.maxX, y: 0), options: [])
@@ -902,7 +936,7 @@ public enum SceneLibrary {
         let w = 96, h = 54
         var px = [UInt8](repeating: 0, count: w * h * 4)
         guard let ctx = CGContext(data: &px, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
-                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return fallback }
+                                  space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return fallback }
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         return M3.extractSeed(rgba: px, fallback: fallback)
     }

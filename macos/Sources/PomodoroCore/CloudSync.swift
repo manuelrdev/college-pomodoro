@@ -107,6 +107,9 @@ public final class CloudSync: @unchecked Sendable {
     public func syncNow() { Task.detached { [weak self] in self?.cycle(force: true) } }
 
     private let cycleLock = NSLock()
+    /// Other devices' snapshot files as last read (modification date and size), with what they said.
+    /// An unchanged file is not read and parsed again on every pass. Guarded by `cycleLock`.
+    private var fileCache: [String: (modified: Date, size: Int, device: CloudDevice)] = [:]
 
     /// Read everyone else's snapshot (merging what is newer), then write ours if anything changed.
     func cycle(force: Bool) {
@@ -132,16 +135,20 @@ public final class CloudSync: @unchecked Sendable {
             let id = String(name.dropLast(5))
             if id == store.deviceId { continue }
             let url = folder.appendingPathComponent(name)
+            let attrs = try? fm.attributesOfItem(atPath: url.path)
+            let modified = attrs?[.modificationDate] as? Date ?? .distantPast, size = (attrs?[.size] as? NSNumber)?.intValue ?? -1
+            if !force, let c = fileCache[id], c.modified == modified, c.size == size { devs.append(c.device); continue }
             guard let data = try? Data(contentsOf: url),
                   let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
             let upd = (o["updated_at"] as? NSNumber)?.int64Value ?? 0
-            devs.append(CloudDevice(id: id, name: o["device_name"] as? String ?? "Device", platform: o["platform"] as? String ?? "",
-                                    updatedAt: upd, isThis: false))
+            let dev = CloudDevice(id: id, name: o["device_name"] as? String ?? "Device", platform: o["platform"] as? String ?? "",
+                                  updatedAt: upd, isThis: false)
+            devs.append(dev)
+            fileCache[id] = (modified, size, dev)
             let seenKey = "cloud_seen_\(id)"
             if !force, Int64(store.meta(seenKey) ?? "") == upd { continue }
-            for w in (o["rows"] as? [[String: Any]]) ?? [] {
-                if let r = Record(wire: w), Tables.all.contains(r.table) { changed = store.apply(r) || changed }
-            }
+            let records = ((o["rows"] as? [[String: Any]]) ?? []).compactMap(Record.init(wire:)).filter { Tables.all.contains($0.table) }
+            changed = store.applyAll(records) || changed
             store.setMeta(seenKey, String(upd))
         }
         let now = DateUtil.nowMs()
@@ -153,10 +160,12 @@ public final class CloudSync: @unchecked Sendable {
                                     "device_name": deviceName(), "platform": platform, "updated_at": now, "rows": rows]
             do {
                 let data = try JSONSerialization.data(withJSONObject: o)
+                // Write a temporary file, flush it to disk, then rename it over the old snapshot in one step:
+                // other devices see either the old file or the new one, never a half-written or missing file.
                 let tmp = folder.appendingPathComponent(".\(store.deviceId).tmp")
                 try data.write(to: tmp)
-                _ = try? fm.removeItem(at: mine)
-                try fm.moveItem(at: tmp, to: mine)
+                if let h = try? FileHandle(forWritingTo: tmp) { try? h.synchronize(); try? h.close() }
+                guard rename(tmp.path, mine.path) == 0 else { throw SyncError("rename failed (\(errno))") }
                 store.setMeta("cloud_written_seq", String(seq))
             } catch {
                 setIssue("Can't write to the sync folder"); return

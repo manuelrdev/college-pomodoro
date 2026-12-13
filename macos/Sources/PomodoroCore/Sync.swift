@@ -23,25 +23,27 @@ final class FramedConnection: @unchecked Sendable {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             let lock = NSLock()
             var done = false
-            let finish: (Result<Void, Error>) -> Void = { r in
+            /// Returns false if the attempt was already settled (connected, failed or timed out).
+            let finish: (Result<Void, Error>) -> Bool = { r in
                 lock.lock(); defer { lock.unlock() }
-                if done { return }
+                if done { return false }
                 done = true
                 cont.resume(with: r)
+                return true
             }
             conn.stateUpdateHandler = { [weak self] state in
                 switch state {
-                case .ready: finish(.success(()))
-                case .failed(let e): finish(.failure(e))
-                case .waiting(let e): finish(.failure(e)); self?.conn.cancel()
-                case .cancelled: finish(.failure(SyncError("connection cancelled")))
+                case .ready: _ = finish(.success(()))
+                case .failed(let e): _ = finish(.failure(e))
+                case .waiting(let e): _ = finish(.failure(e)); self?.conn.cancel()
+                case .cancelled: _ = finish(.failure(SyncError("connection cancelled")))
                 default: break
                 }
             }
             conn.start(queue: queue)
             queue.asyncAfter(deadline: .now() + timeout) { [weak self] in
-                finish(.failure(SyncError("timed out connecting")))
-                self?.conn.cancel()
+                // Only a connection that never got through is cancelled; a live sync is left alone.
+                if finish(.failure(SyncError("timed out connecting"))) { self?.conn.cancel() }
             }
         }
     }
@@ -145,6 +147,8 @@ public final class SyncService: @unchecked Sendable {
     private var _lastError: String?
     private var dirtyAt: Date?
     private var syncing = false
+    /// Paired devices that could not be reached: consecutive failures and when to try again on our own.
+    private var backoff: [String: (failures: Int, retryAt: Date)] = [:]
     public private(set) var port: UInt16 = 0
 
     public init(store: Store, onEvent: @escaping (SyncEvent) -> Void = { _ in }) {
@@ -177,9 +181,9 @@ public final class SyncService: @unchecked Sendable {
                 let dirty = self.q.sync { self.dirtyAt }
                 if let d = dirty, Date().timeIntervalSince(d) > 2 {
                     self.q.sync { self.dirtyAt = nil }
-                    await self.syncAll(); lastFull = Date()
+                    await self.syncAll(automatic: true); lastFull = Date()
                 } else if Date().timeIntervalSince(lastFull) > 30 {
-                    await self.syncAll(); lastFull = Date()
+                    await self.syncAll(automatic: true); lastFull = Date()
                 }
             }
         }
@@ -230,7 +234,11 @@ public final class SyncService: @unchecked Sendable {
                 if case .service(let n, _, _, _) = r.endpoint { name = n }
                 found[id] = DiscoveredDevice(id: id, name: name, endpoint: r.endpoint)
             }
-            self.q.sync { self._discovered = found }
+            // A device that shows up on this network again is worth trying right away.
+            self.q.sync {
+                for id in found.keys where self._discovered[id] == nil { self.backoff[id] = nil }
+                self._discovered = found
+            }
             self.onEvent(.statusChanged)
         }
         b.start(queue: DispatchQueue(label: "cpomo.browser"))
@@ -349,14 +357,27 @@ public final class SyncService: @unchecked Sendable {
     // MARK: sync
 
     @discardableResult
-    public func syncAll() async -> Int {
+    /// `automatic`: a background pass, which skips devices that are backing off after failed attempts
+    /// (30 s, 1, 2, 4 … up to 10 minutes) instead of knocking on an unreachable address every time.
+    public func syncAll(automatic: Bool = false) async -> Int {
         let busy: Bool = q.sync { if syncing { return true }; syncing = true; return false }
         if busy { return 0 }
         defer { q.sync { syncing = false } }
         var ok = 0
         var err: String?
+        let now = Date()
         for p in store.peers() {
-            do { try await syncPeer(p); ok += 1 } catch { err = "\(p.name): \(error.localizedDescription)" }
+            if automatic, let b = q.sync(execute: { backoff[p.deviceId] }), b.retryAt > now { err = "\(p.name): not reachable"; continue }
+            do {
+                try await syncPeer(p); ok += 1
+                q.sync { backoff[p.deviceId] = nil }
+            } catch {
+                err = "\(p.name): \(error.localizedDescription)"
+                q.sync {
+                    let n = (backoff[p.deviceId]?.failures ?? 0) + 1
+                    backoff[p.deviceId] = (n, Date().addingTimeInterval(min(600, 30 * pow(2, Double(min(n, 6) - 1)))))
+                }
+            }
         }
         q.sync { _online = ok > 0; _lastError = ok > 0 ? nil : err }
         onEvent(.statusChanged)
@@ -446,10 +467,7 @@ public final class SyncService: @unchecked Sendable {
     }
 
     private func applyRows(_ rows: Any?) -> Bool {
-        var changed = false
-        for o in (rows as? [[String: Any]]) ?? [] {
-            if let r = Record(wire: o), Tables.all.contains(r.table) { changed = store.apply(r) || changed }
-        }
-        return changed
+        let records = ((rows as? [[String: Any]]) ?? []).compactMap(Record.init(wire:)).filter { Tables.all.contains($0.table) }
+        return store.applyAll(records)
     }
 }

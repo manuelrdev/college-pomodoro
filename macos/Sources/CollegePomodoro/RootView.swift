@@ -71,10 +71,10 @@ struct RootView: View {
             SyllabusImportSheet().environmentObject(model).environment(\.md, md)
         }
         .sheet(isPresented: $model.showProfile) {
-            ProfileView().environmentObject(model).environment(\.md, md)
+            ProfileView().environmentObject(model).environmentObject(model.syncTicker).environment(\.md, md)
         }
         .sheet(isPresented: $model.showSettings) {
-            SettingsView().environmentObject(model).environment(\.md, md)
+            SettingsView().environmentObject(model).environmentObject(model.syncTicker).environment(\.md, md)
         }
         .overlay(alignment: .top) {
             if let b = model.banner {
@@ -150,6 +150,9 @@ final class LiveSceneView: NSView {
     private var backSize = CGSize.zero, backGen = 0
     /// Resolution factor for the front layer, lowered automatically if frames take too long.
     private var quality = 1.0
+    /// How many strips a frame is split into: as few as still draw it in time (each strip costs CPU).
+    private var stripCount = SceneLibrary.stripRange.1
+    private var framesSinceProbe = 0
     private static let queue = DispatchQueue(label: "cpomo.scene", qos: .userInteractive)
     /// CPOMO_FPS_LOG=1: print frames drawn per second (testing only).
     private static let fpsLog = ProcessInfo.processInfo.environment["CPOMO_FPS_LOG"] != nil
@@ -206,9 +209,13 @@ final class LiveSceneView: NSView {
         }
     }
 
+    /// Covered by other windows, minimized or on another Space: no frames are drawn until it shows again.
+    private var hiddenFromView: Bool { !(window?.occlusionState.contains(.visible) ?? false) }
+    private var occlusionObserver: NSObjectProtocol?
+
     private func wake() {
         idle = false
-        guard window != nil else { return }
+        guard window != nil, !hiddenFromView else { return }
         if link == nil {
             let l = displayLink(target: self, selector: #selector(tick(_:)))
             l.add(to: .main, forMode: .common)
@@ -219,8 +226,19 @@ final class LiveSceneView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        if window == nil { link?.invalidate(); link = nil } else { wake() }
+        if let o = occlusionObserver { NotificationCenter.default.removeObserver(o); occlusionObserver = nil }
+        if let w = window {
+            occlusionObserver = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: w, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                if self.hiddenFromView { self.link?.isPaused = true; self.lastTime = nil } else { self.wake() }
+            }
+            wake()
+        } else {
+            link?.invalidate(); link = nil
+        }
     }
+
+    deinit { if let o = occlusionObserver { NotificationCenter.default.removeObserver(o) } }
 
     private var ticks = 0
     @objc private func tick(_ l: CADisplayLink) { ticks += 1; kick() }
@@ -234,22 +252,26 @@ final class LiveSceneView: NSView {
         anim.step(dt: dt, running: running)
         // At rest and already drawn: nothing moves, so stop the loop until the timer starts again.
         if anim.k == 0 && !running && idle { link?.isPaused = true; lastTime = nil; return }
+        // Nobody can see it: stop drawing (the occlusion observer wakes the loop when it shows again).
+        if hiddenFromView { link?.isPaused = true; lastTime = nil; return }
         // At most ~60 frames a second (also on 120 Hz displays): smooth, without wasting the CPU.
         guard !busy, bounds.width > 1, now - lastStart >= 0.0155 else { return }
         lastStart = now
         busy = true
         let a = anim, size = pixelSize, scene = scene
         let atRest = a.k == 0 && !running
-        let q = atRest ? 1 : quality
+        // Quality in steps of 1/8, so the surfaces are only reallocated when a step changes (not every frame).
+        let q = atRest ? 1 : max(0.5, min(1, (quality * 8).rounded() / 8))
         let (w, h) = SceneLibrary.drawSize(scene, width: max(1, Int(size.width * q)), height: max(1, Int(size.height * q)))
         // Three surfaces in rotation: one on screen, one queued, one being drawn.
         if surfaceSize != (w, h) { surfaces = (0..<3).compactMap { _ in SceneLibrary.makeSurface(width: w, height: h) }; surfaceSize = (w, h) }
         guard surfaces.count == 3 else { busy = false; return }
         surfaceIndex = (surfaceIndex + 1) % 3
         let surf = surfaces[surfaceIndex]
+        let strips = stripCount
         Self.queue.async { [weak self] in
             let start = CACurrentMediaTime()
-            SceneLibrary.renderFront(scene, a, into: surf)
+            SceneLibrary.renderFront(scene, a, into: surf, strips: strips)
             let ms = (CACurrentMediaTime() - start) * 1000
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -259,14 +281,27 @@ final class LiveSceneView: NSView {
                 self.busy = false
                 if atRest { self.idle = true }
                 if !atRest { DispatchQueue.main.async { self.kick() } }
-                // Keep ~60 fps: draw the front a little smaller on a slow Mac, sharper again when there is time.
-                if ms > 20 { self.quality = max(0.5, self.quality * 0.92) } else if ms < 9 { self.quality = min(1, self.quality * 1.04) }
+                // Keep ~60 fps for the least CPU: a frame drawn in 9–14 ms is on time. Faster than that, use fewer
+                // strips (less total work), then full sharpness; slower, more strips first, and only then a
+                // slightly smaller front layer.
+                let (fewest, most) = SceneLibrary.stripRange
+                self.framesSinceProbe += 1
+                if ms > 14 && self.stripCount < most { self.stripCount = min(most, self.stripCount + 2); self.framesSinceProbe = 0 }
+                else if ms > 20 { self.quality = max(0.5, self.quality * 0.92) }
+                else if ms < 9 {
+                    if self.quality < 1 { self.quality = min(1, self.quality * 1.04) }
+                    else if self.stripCount > fewest { self.stripCount -= 1 }
+                } else if self.framesSinceProbe >= 120 && self.stripCount > fewest {
+                    // On time but not fast: every ~2 s try one strip fewer, so a busy moment that pushed the
+                    // count up does not keep it there.
+                    self.stripCount -= 1; self.framesSinceProbe = 0
+                }
                 if Self.fpsLog {
                     self.frames += 1; self.frameMs += ms
                     let el = CACurrentMediaTime() - self.fpsStart
                     if el >= 2 {
-                        print(String(format: "fps %.1f, link %.1f/s, draw %.1f ms, size %dx%d, quality %.2f, k %.2f", Double(self.frames) / el,
-                                     Double(self.ticks) / el, self.frameMs / Double(max(1, self.frames)), w, h, q, a.k))
+                        print(String(format: "fps %.1f, link %.1f/s, draw %.1f ms, size %dx%d, quality %.2f, strips %d, k %.2f", Double(self.frames) / el,
+                                     Double(self.ticks) / el, self.frameMs / Double(max(1, self.frames)), w, h, q, strips, a.k))
                         self.ticks = 0
                         fflush(stdout)
                         self.frames = 0; self.frameMs = 0; self.fpsStart = CACurrentMediaTime()

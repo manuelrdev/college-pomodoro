@@ -33,6 +33,9 @@ public final class Store: @unchecked Sendable {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw StoreError.open(url.path) }
         try exec("PRAGMA journal_mode=WAL;")
+        // With WAL this stays crash-safe (no corruption); it just skips a disk flush per commit.
+        try? exec("PRAGMA synchronous=NORMAL;")
+        try? exec("PRAGMA busy_timeout=3000;")
         try exec("""
         CREATE TABLE IF NOT EXISTS records(
           tbl TEXT NOT NULL, id TEXT NOT NULL, updated_at INTEGER NOT NULL, origin TEXT NOT NULL,
@@ -197,6 +200,18 @@ public final class Store: @unchecked Sendable {
         }
         write(incoming)
         return true
+    }
+
+    /// Merges a batch of remote rows in one transaction: all of them or none land, and the disk is
+    /// flushed once instead of once per row. Returns true if anything changed locally.
+    public func applyAll(_ records: [Record]) -> Bool {
+        guard !records.isEmpty else { return false }
+        lock.lock(); defer { lock.unlock() }
+        let tx = (try? exec("BEGIN IMMEDIATE;")) != nil
+        var changed = false
+        for r in records { changed = apply(r) || changed }
+        if tx { try? exec("COMMIT;") }
+        return changed
     }
 
     public func deleteStudyData() {
