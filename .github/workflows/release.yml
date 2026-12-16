@@ -1,7 +1,7 @@
 # Push a tag like v1.0.1 (scripts/release.sh does it) to build both apps and publish
-# one GitHub release with CollegePomodoro-windows-x64.exe, CollegePomodoro-macos.zip
-# and SHA256SUMS.txt, plus the Windows installer CollegePomodoro-Setup-x64.exe.
-# The apps' "Check update" button installs from that release.
+# one GitHub release with the installers (CollegePomodoro-Setup-x64.exe for Windows,
+# CollegePomodoro-macos.dmg for Mac), the files "Check update" installs from
+# (CollegePomodoro-windows-x64.exe, CollegePomodoro-macos.zip) and SHA256SUMS.txt.
 # Run it by hand (workflow_dispatch) to build and check everything without publishing.
 name: release
 on:
@@ -52,8 +52,14 @@ jobs:
       - run: ./scripts/make-app.sh
         working-directory: macos
       - run: ditto -c -k --keepParent "macos/dist/College Pomodoro.app" CollegePomodoro-macos.zip
+      - name: Build the disk image (Mac installer)
+        run: macos/scripts/make-dmg.sh "macos/dist/College Pomodoro.app" CollegePomodoro-macos.dmg
       - uses: actions/upload-artifact@v4
-        with: { name: macos, path: CollegePomodoro-macos.zip }
+        with:
+          name: macos
+          path: |
+            CollegePomodoro-macos.zip
+            CollegePomodoro-macos.dmg
   publish:
     needs: [windows, macos]
     if: startsWith(github.ref, 'refs/tags/')
@@ -62,7 +68,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
-      - run: cd dist && sha256sum CollegePomodoro-windows-x64.exe CollegePomodoro-Setup-x64.exe CollegePomodoro-macos.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: cd dist && sha256sum CollegePomodoro-windows-x64.exe CollegePomodoro-Setup-x64.exe CollegePomodoro-macos.zip CollegePomodoro-macos.dmg > SHA256SUMS.txt && cat SHA256SUMS.txt
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
